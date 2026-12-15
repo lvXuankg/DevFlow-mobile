@@ -1,0 +1,32 @@
+schema: spec-driven
+
+context: |
+  DevFlow Mobile is an Expo SDK 58 / React Native 0.88 / TypeScript / Expo Router app using NativeWind v5 (Tailwind CSS v4), Zustand, TanStack Query, and Expo SecureStore.
+  It connects to the DevFlow Spring Boot backend (../DevFlow/backend) via REST (/api/v1/*) with RFC 7807 ProblemDetail errors and WebSocket/STOMP (/ws).
+  Visual source of truth is the DevFlow Dawn Figma file (fileKey: kFW8USUMieMkrjsyhRy3m8, 35 screens SCR-01..35, 44 modals MOD-01..44, Dark + Daylight Light themes).
+  Every change is tied to one Trello mobile ticket (M-<id>) on board "Nhóm 25". Name the change m-<id>-<slug>, for example m-001-dawn-design-system.
+  Write OpenSpec artifacts in English. Vietnamese is fine in chat discussion and user-facing mobile UI copy.
+
+rules:
+  proposal:
+    - Link the Trello card (M-<id>) and quote its acceptance criteria.
+    - List the exact Figma screen/modal node IDs (SCR-*, MOD-*) in scope and state what is out of scope.
+    - Flag any backend prerequisite (such as M-003) if an endpoint does not exist yet in ../DevFlow/backend.
+  specs:
+    - Write requirements as observable behaviour (navigation, UI states, API calls, STOMP updates, SecureStore/offline persistence).
+    - Every requirement must cover failure, empty, loading, and offline or RFC 7807 error paths.
+  design:
+    - Name all Expo Router routes, Zustand stores, TanStack Query keys, and exact backend endpoints (including If-Match/ETag where required).
+    - Cover Dark and Light (DevFlow Dawn) theme tokens, safe-area/keyboard handling, security (SecureStore, no secrets in EXPO_PUBLIC_*, deep-link validation), and accessibility.
+  tasks:
+    - Put tests alongside implementation tasks and keep route files under src/app/ thin.
+    - End with a verification group: npm run typecheck, npm run lint, npm test (when configured), npx expo export --platform android, and openspec validate.
+
+operations:
+  apply:
+    guidance:
+      - Branch from latest origin/develop (or origin/main) as feature/M-<id>-<slug>.
+      - Commit per task group with Conventional Commits; never add AI co-author trailers.
+  archive:
+    guidance:
+      - Archive only after the PR is merged and update the Trello card checklist.
