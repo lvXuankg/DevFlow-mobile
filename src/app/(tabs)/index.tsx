@@ -3,6 +3,7 @@ import { Link } from 'expo-router';
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 
 import { StatusBadge } from '@/components/status-badge';
+import { Button } from '@/components/ui';
 import { authApi } from '@/lib/api-client';
 import { API_BASE_URL } from '@/lib/env';
 import { useAuthStore } from '@/stores/auth-store';
@@ -85,16 +86,15 @@ export default function HomeScreen() {
           </Text>
         ) : null}
 
-        <Pressable
+        <Button
+          label="Kiểm tra lại kết nối"
+          variant="primary"
+          size="lg"
+          fullWidth
+          loading={isChecking}
           onPress={handleRefresh}
-          disabled={isChecking}
-          className="mt-2 items-center justify-center rounded-xl bg-brand-500 px-4 py-3 active:bg-brand-600 disabled:opacity-60">
-          {isChecking ? (
-            <ActivityIndicator color="#ffffff" size="small" />
-          ) : (
-            <Text className="text-sm font-semibold text-white">Kiểm tra lại kết nối</Text>
-          )}
-        </Pressable>
+          className="mt-2"
+        />
       </View>
 
       <View className="gap-3 rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">

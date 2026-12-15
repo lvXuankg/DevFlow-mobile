@@ -1,0 +1,201 @@
+import * as Haptics from 'expo-haptics';
+import {
+  Pressable,
+  StyleSheet,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
+
+import { AppText, Icon, type IconName } from '@/components/ui';
+import { SPACING, useDevFlowTheme, type DevFlowColors } from '@/theme';
+
+export type SyncBannerState = 'online' | 'offline' | 'error';
+
+export interface SyncBannerProps {
+  state: SyncBannerState;
+  /** Hide banner automatically when `state === 'online'`. Defaults to `false` so design previews/tests can render online explicitly. */
+  hideWhenOnline?: boolean;
+  /** Override default localized status text. */
+  message?: string;
+  /** Pending offline mutation count shown in the default offline message. */
+  pendingCount?: number;
+  /** Formatted timestamp (e.g. `"21:40"`) shown in the default offline message. */
+  lastSyncedAt?: string;
+  retryLabel?: string;
+  onRetry?: () => void;
+  testID?: string;
+  className?: string;
+  style?: StyleProp<ViewStyle>;
+}
+
+const SYNC_BANNER_META: Record<
+  SyncBannerState,
+  {
+    bgKey: keyof DevFlowColors;
+    fgKey: keyof DevFlowColors;
+    icon: IconName;
+  }
+> = {
+  online: {
+    bgKey: 'successBg',
+    fgKey: 'successFg',
+    icon: 'CheckCircle',
+  },
+  offline: {
+    bgKey: 'warningBg',
+    fgKey: 'warningFg',
+    icon: 'WifiOff',
+  },
+  error: {
+    bgKey: 'dangerBg',
+    fgKey: 'dangerFg',
+    icon: 'AlertCircle',
+  },
+};
+
+function resolveBannerMessage(
+  state: SyncBannerState,
+  message: string | undefined,
+  pendingCount: number | undefined,
+  lastSyncedAt: string | undefined,
+): string {
+  if (message) {
+    return message;
+  }
+
+  switch (state) {
+    case 'online':
+      return 'Đã đồng bộ';
+    case 'offline': {
+      const hasPending = typeof pendingCount === 'number' && pendingCount > 0;
+      if (hasPending && lastSyncedAt) {
+        return `Mất mạng · ${pendingCount} mục chờ đồng bộ · ${lastSyncedAt}`;
+      }
+      if (hasPending) {
+        return `Mất mạng · ${pendingCount} mục chờ đồng bộ`;
+      }
+      if (lastSyncedAt) {
+        return `Mất mạng · Dữ liệu lúc ${lastSyncedAt}`;
+      }
+      return 'Mất mạng · Đang hiển thị dữ liệu đã lưu';
+    }
+    case 'error':
+      return 'Đang kết nối lại…';
+  }
+}
+
+export function SyncBanner({
+  state,
+  hideWhenOnline = false,
+  message,
+  pendingCount,
+  lastSyncedAt,
+  retryLabel = 'Thử lại',
+  onRetry,
+  testID,
+  className,
+  style,
+}: SyncBannerProps) {
+  const { colors } = useDevFlowTheme();
+
+  if (state === 'online' && hideWhenOnline) {
+    return null;
+  }
+
+  const meta = SYNC_BANNER_META[state];
+  const backgroundColor = colors[meta.bgKey];
+  const foregroundColor = colors[meta.fgKey];
+  const resolvedMessage = resolveBannerMessage(
+    state,
+    message,
+    pendingCount,
+    lastSyncedAt,
+  );
+  const showRetryAction = state !== 'online' && Boolean(onRetry);
+
+  const handleRetry = () => {
+    if (!onRetry) {
+      return;
+    }
+    if (process.env.EXPO_OS !== 'web') {
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    }
+    onRetry();
+  };
+
+  return (
+    <View
+      accessibilityRole={state === 'online' ? 'text' : 'alert'}
+      accessibilityLiveRegion={state === 'online' ? 'none' : 'polite'}
+      testID={testID}
+      className={className}
+      style={[
+        styles.container,
+        { backgroundColor },
+        style,
+      ]}>
+      <View style={styles.leftRow}>
+        <Icon
+          name={meta.icon}
+          size={14}
+          color={foregroundColor}
+          testID={testID ? `${testID}-icon` : undefined}
+        />
+        <AppText
+          variant="microCaption"
+          color={foregroundColor}
+          numberOfLines={1}
+          ellipsizeMode="tail"
+          style={styles.message}>
+          {resolvedMessage}
+        </AppText>
+      </View>
+
+      {showRetryAction ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={retryLabel}
+          hitSlop={{ top: 10, bottom: 10, left: 12, right: 12 }}
+          onPress={handleRetry}
+          testID={testID ? `${testID}-retry` : undefined}
+          style={({ pressed }) => [
+            styles.retryButton,
+            { opacity: pressed ? 0.72 : 1 },
+          ]}>
+          <AppText
+            variant="labelSmall"
+            color={foregroundColor}
+            numberOfLines={1}>
+            {retryLabel}
+          </AppText>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    minHeight: 34,
+    paddingHorizontal: SPACING.lg,
+    paddingVertical: 6,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: SPACING.md,
+  },
+  leftRow: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  message: {
+    flex: 1,
+  },
+  retryButton: {
+    flexShrink: 0,
+    justifyContent: 'center',
+  },
+});

@@ -3,13 +3,213 @@
 @import 'tailwindcss/utilities.css';
 @import 'nativewind/theme';
 
+/* DevFlow Dawn — Semantic CSS Variables (Daylight Light default on :root, Dark in .dark & prefers-color-scheme: dark) */
+:root,
+.light {
+  /* Surfaces & Overlays */
+  --df-bg-canvas: #f6f7f8;
+  --df-bg-surface: #ffffff;
+  --df-bg-surface-elevated: #eeeeee;
+  --df-bg-surface-column: #e9ecf0;
+  --df-bg-surface-interactive: #e1e5ea;
+  --df-bg-glass: #ffffff;
+  --df-bg-scrim: #22283188;
+
+  /* Borders */
+  --df-border-subtle: #22283126;
+  --df-border-strong: #22283165;
+
+  /* Text */
+  --df-text-primary: #222831;
+  --df-text-secondary: #393e46;
+  --df-text-muted: #535f70;
+  --df-text-disabled: #677383;
+  --df-text-on-brand: #ffffff;
+
+  /* Brand Accents */
+  --df-brand-primary: #775200;
+  --df-brand-primary-hover: #563800;
+  --df-brand-primary-subtle: #fff0c8;
+  --df-brand-violet: #365372;
+  --df-brand-violet-subtle: #e8eef5;
+  --df-brand-cyan: #225b83;
+
+  /* Workflow Status */
+  --df-status-todo: #535f70;
+  --df-status-in-progress: #225b83;
+  --df-status-in-review: #385470;
+  --df-status-done: #196442;
+
+  /* Semantic Feedback */
+  --df-success-fg: #196442;
+  --df-success-bg: #e2f3e9;
+  --df-warning-fg: #92400e;
+  --df-warning-bg: #ffeddc;
+  --df-danger-fg: #a62426;
+  --df-danger-bg: #ffe8e6;
+  --df-info-fg: #225b83;
+  --df-info-bg: #e1f0fc;
+  --df-teal-fg: #155d59;
+  --df-teal-bg: #dff2f1;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) {
+    --df-bg-canvas: #161a20;
+    --df-bg-surface: #222831;
+    --df-bg-surface-elevated: #303740;
+    --df-bg-surface-column: #1b2027;
+    --df-bg-surface-interactive: #393e46;
+    --df-bg-glass: #1c2128;
+    --df-bg-scrim: #090c10bd;
+
+    --df-border-subtle: #aebdcb22;
+    --df-border-strong: #aebdcb52;
+
+    --df-text-primary: #f8f9fa;
+    --df-text-secondary: #d8dde4;
+    --df-text-muted: #adb7c3;
+    --df-text-disabled: #818c98;
+    --df-text-on-brand: #222831;
+
+    --df-brand-primary: #ffd369;
+    --df-brand-primary-hover: #ffe3a1;
+    --df-brand-primary-subtle: #ffd36920;
+    --df-brand-violet: #b5c9e3;
+    --df-brand-violet-subtle: #b5c9e31f;
+    --df-brand-cyan: #9fc8ea;
+
+    --df-status-todo: #adb7c3;
+    --df-status-in-progress: #9fc8ea;
+    --df-status-in-review: #bccde1;
+    --df-status-done: #88d7b3;
+
+    --df-success-fg: #88d7b3;
+    --df-success-bg: #88d7b31a;
+    --df-warning-fg: #ffb477;
+    --df-warning-bg: #ffb4771a;
+    --df-danger-fg: #ff938d;
+    --df-danger-bg: #ff8e891a;
+    --df-info-fg: #9fc8ea;
+    --df-info-bg: #9fc8ea1a;
+    --df-teal-fg: #84d5cf;
+    --df-teal-bg: #84d5cf1a;
+  }
+}
+
+.dark {
+  --df-bg-canvas: #161a20;
+  --df-bg-surface: #222831;
+  --df-bg-surface-elevated: #303740;
+  --df-bg-surface-column: #1b2027;
+  --df-bg-surface-interactive: #393e46;
+  --df-bg-glass: #1c2128;
+  --df-bg-scrim: #090c10bd;
+
+  --df-border-subtle: #aebdcb22;
+  --df-border-strong: #aebdcb52;
+
+  --df-text-primary: #f8f9fa;
+  --df-text-secondary: #d8dde4;
+  --df-text-muted: #adb7c3;
+  --df-text-disabled: #818c98;
+  --df-text-on-brand: #222831;
+
+  --df-brand-primary: #ffd369;
+  --df-brand-primary-hover: #ffe3a1;
+  --df-brand-primary-subtle: #ffd36920;
+  --df-brand-violet: #b5c9e3;
+  --df-brand-violet-subtle: #b5c9e31f;
+  --df-brand-cyan: #9fc8ea;
+
+  --df-status-todo: #adb7c3;
+  --df-status-in-progress: #9fc8ea;
+  --df-status-in-review: #bccde1;
+  --df-status-done: #88d7b3;
+
+  --df-success-fg: #88d7b3;
+  --df-success-bg: #88d7b31a;
+  --df-warning-fg: #ffb477;
+  --df-warning-bg: #ffb4771a;
+  --df-danger-fg: #ff938d;
+  --df-danger-bg: #ff8e891a;
+  --df-info-fg: #9fc8ea;
+  --df-info-bg: #9fc8ea1a;
+  --df-teal-fg: #84d5cf;
+  --df-teal-bg: #84d5cf1a;
+}
+
+@theme inline {
+  /* Semantic Colors bound inline to --df-* so VariableContextProvider updates both Native & Web immediately */
+  --color-canvas: var(--df-bg-canvas);
+  --color-surface: var(--df-bg-surface);
+  --color-surface-elevated: var(--df-bg-surface-elevated);
+  --color-surface-column: var(--df-bg-surface-column);
+  --color-surface-interactive: var(--df-bg-surface-interactive);
+  --color-glass: var(--df-bg-glass);
+  --color-scrim: var(--df-bg-scrim);
+
+  --color-border-subtle: var(--df-border-subtle);
+  --color-border-strong: var(--df-border-strong);
+
+  --color-ink-primary: var(--df-text-primary);
+  --color-ink-secondary: var(--df-text-secondary);
+  --color-ink-muted: var(--df-text-muted);
+  --color-ink-disabled: var(--df-text-disabled);
+  --color-ink-on-brand: var(--df-text-on-brand);
+
+  --color-brand-primary: var(--df-brand-primary);
+  --color-brand-primary-hover: var(--df-brand-primary-hover);
+  --color-brand-primary-subtle: var(--df-brand-primary-subtle);
+  --color-brand-violet: var(--df-brand-violet);
+  --color-brand-violet-subtle: var(--df-brand-violet-subtle);
+  --color-brand-cyan: var(--df-brand-cyan);
+
+  --color-status-todo: var(--df-status-todo);
+  --color-status-in-progress: var(--df-status-in-progress);
+  --color-status-in-review: var(--df-status-in-review);
+  --color-status-done: var(--df-status-done);
+
+  --color-success-fg: var(--df-success-fg);
+  --color-success-bg: var(--df-success-bg);
+  --color-warning-fg: var(--df-warning-fg);
+  --color-warning-bg: var(--df-warning-bg);
+  --color-danger-fg: var(--df-danger-fg);
+  --color-danger-bg: var(--df-danger-bg);
+  --color-info-fg: var(--df-info-fg);
+  --color-info-bg: var(--df-info-bg);
+  --color-teal-fg: var(--df-teal-fg);
+  --color-teal-bg: var(--df-teal-bg);
+}
+
 @theme {
-  --color-brand-50: #eff6ff;
-  --color-brand-100: #dbeafe;
-  --color-brand-500: #2563eb;
-  --color-brand-600: #1d4ed8;
-  --color-brand-700: #1e40af;
-  --color-surface: #ffffff;
-  --color-surface-subtle: #f8fafc;
-  --color-border-subtle: #e2e8f0;
+  /* Spacing Scale (Figma VariableCollectionId:8:14) */
+  --spacing-df-0: 0px;
+  --spacing-df-xxs: 2px;
+  --spacing-df-xs: 4px;
+  --spacing-df-sm: 8px;
+  --spacing-df-md: 12px;
+  --spacing-df-lg: 16px;
+  --spacing-df-xl: 20px;
+  --spacing-df-2xl: 24px;
+  --spacing-df-3xl: 32px;
+
+  /* Border Radius Scale */
+  --radius-df-none: 0px;
+  --radius-df-micro: 6px;
+  --radius-df-sm: 8px;
+  --radius-df-md: 12px;
+  --radius-df-lg: 16px;
+  --radius-df-xl: 24px;
+  --radius-df-full: 9999px;
+
+  /* Loaded DevFlow Dawn Font Families */
+  --font-display: PlusJakartaSans_700Bold;
+  --font-display-extrabold: PlusJakartaSans_800ExtraBold;
+  --font-sans: Inter_400Regular;
+  --font-sans-medium: Inter_500Medium;
+  --font-sans-semibold: Inter_600SemiBold;
+  --font-sans-bold: Inter_700Bold;
+  --font-mono: JetBrainsMono_400Regular;
+  --font-mono-bold: JetBrainsMono_700Bold;
 }
