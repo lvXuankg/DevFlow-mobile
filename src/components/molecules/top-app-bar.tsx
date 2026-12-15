@@ -12,6 +12,7 @@ import { Badge } from '@/components/ui/badge';
 import { BrandMark } from '@/components/ui/brand-mark';
 import { Icon, type IconName } from '@/components/ui/icon';
 import { AppText } from '@/components/ui/text';
+import { useSyncStore } from '@/stores/sync-store';
 import { useDevFlowTheme } from '@/theme/theme-provider';
 import { RADIUS, SPACING, type DevFlowColors } from '@/theme/tokens';
 
@@ -60,7 +61,11 @@ export interface TopAppBarProps {
   onPressNotifications?: () => void;
   /** Explicit right-side circular icon actions (44x44pt each). Pass `[]` to hide default actions. */
   rightActions?: readonly TopAppBarAction[];
-  /** Apply top safe-area inset padding via `useSafeAreaInsets().top`. Defaults to `true`. */
+  /**
+   * Apply top safe-area inset padding via `useSafeAreaInsets().top`.
+   * When omitted, automatically applies `insets.top` while online and skips it
+   * when `GlobalSyncBannerHost` (`syncState !== 'online'`) already consumes the top inset.
+   */
   includeTopInset?: boolean;
   backgroundColor?: string;
   testID?: string;
@@ -97,13 +102,18 @@ export function TopAppBar({
   onPressMore,
   onPressNotifications,
   rightActions,
-  includeTopInset = true,
+  includeTopInset,
   backgroundColor,
   testID,
   style,
 }: TopAppBarProps) {
   const { colors } = useDevFlowTheme();
   const insets = useSafeAreaInsets();
+  const isGlobalSyncBannerVisible = useSyncStore(
+    (state) => state.syncState !== 'online',
+  );
+  const shouldApplyTopInset =
+    includeTopInset !== undefined ? includeTopInset : !isGlobalSyncBannerVisible;
   const resolvedBackground = backgroundColor ?? colors.bgCanvas;
 
   const resolvedRightActions: readonly TopAppBarAction[] = (() => {
@@ -183,7 +193,7 @@ export function TopAppBar({
         styles.wrapper,
         {
           backgroundColor: resolvedBackground,
-          paddingTop: includeTopInset ? insets.top : 0,
+          paddingTop: shouldApplyTopInset ? insets.top : 0,
         },
         style,
       ]}>

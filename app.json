@@ -19,7 +19,22 @@
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "category": ["BROWSABLE", "DEFAULT"],
+          "data": [
+            { "scheme": "devflow", "host": "verify-email" },
+            { "scheme": "devflow", "host": "reset-password" },
+            { "scheme": "devflow", "host": "oauth" },
+            { "scheme": "devflow", "host": "invite" },
+            { "scheme": "devflow", "host": "tasks" },
+            { "scheme": "devflow", "host": "boards" },
+            { "scheme": "devflow", "host": "notifications" }
+          ]
+        }
+      ]
     },
     "web": {
       "output": "static",

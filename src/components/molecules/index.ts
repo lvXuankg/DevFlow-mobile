@@ -54,3 +54,4 @@ export {
   type TopAppBarVariant,
 } from './top-app-bar';
 export { UndoToast, type UndoToastProps } from './undo-toast';
+export * from './board-sub-nav';
