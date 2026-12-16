@@ -74,6 +74,8 @@ export function ToggleSwitch({
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}
       accessibilityState={{ checked: value, disabled }}
+      aria-checked={value}
+      aria-disabled={disabled}
       disabled={disabled}
       hitSlop={{ top: 9, bottom: 9, left: 0, right: 0 }}
       onPress={handlePress}

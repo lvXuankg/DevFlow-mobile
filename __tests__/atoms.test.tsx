@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import * as Haptics from 'expo-haptics';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { StatusBadge } from '@/components/status-badge';
 import {
@@ -418,82 +418,117 @@ describe('DevFlow Dawn Atoms & Primitives', () => {
   });
 
   describe('ToggleSwitch', () => {
-    it('toggles off -> on with switch accessibility role, state, and exact track dimensions', async () => {
+    it('toggles off -> on with switch accessibility role, state, web ARIA props, and exact track dimensions', async () => {
       const onValueChange = jest.fn();
-
-      const { rerender } = await render(
-        <DevFlowThemeProvider forcedScheme="dark">
-          <ToggleSwitch
-            value={false}
-            onValueChange={onValueChange}
-            accessibilityLabel="Bật thông báo"
-            testID="notify-switch"
-          />
-        </DevFlowThemeProvider>,
+      const pressableSpy = jest.spyOn(
+        Pressable as unknown as { type: (props: Record<string, unknown>) => unknown },
+        'type',
       );
 
-      const switchControl = screen.getByTestId('notify-switch');
-      expect(switchControl.props.accessibilityRole).toBe('switch');
-      expect(switchControl.props.accessibilityState).toEqual({
-        checked: false,
-        disabled: false,
-      });
-      expect(StyleSheet.flatten(switchControl.props.style)).toMatchObject({
-        width: 46,
-        height: 26,
-        backgroundColor: DARK_COLORS.bgSurfaceInteractive,
-      });
+      try {
+        const { rerender } = await render(
+          <DevFlowThemeProvider forcedScheme="dark">
+            <ToggleSwitch
+              value={false}
+              onValueChange={onValueChange}
+              accessibilityLabel="Bật thông báo"
+              testID="notify-switch"
+            />
+          </DevFlowThemeProvider>,
+        );
 
-      await fireEvent.press(switchControl);
-      expect(onValueChange).toHaveBeenCalledWith(true);
+        const switchControl = screen.getByTestId('notify-switch');
+        expect(switchControl.props.accessibilityRole).toBe('switch');
+        expect(switchControl.props.accessibilityState).toEqual({
+          checked: false,
+          disabled: false,
+        });
+        expect(switchControl).not.toBeChecked();
+        expect(pressableSpy.mock.lastCall?.[0]).toMatchObject({
+          accessibilityRole: 'switch',
+          'aria-checked': false,
+          'aria-disabled': false,
+        });
+        expect(StyleSheet.flatten(switchControl.props.style)).toMatchObject({
+          width: 46,
+          height: 26,
+          backgroundColor: DARK_COLORS.bgSurfaceInteractive,
+        });
 
-      await rerender(
-        <DevFlowThemeProvider forcedScheme="dark">
-          <ToggleSwitch
-            value={true}
-            onValueChange={onValueChange}
-            accessibilityLabel="Bật thông báo"
-            testID="notify-switch"
-          />
-        </DevFlowThemeProvider>,
-      );
+        await fireEvent.press(switchControl);
+        expect(onValueChange).toHaveBeenCalledWith(true);
 
-      const onSwitch = screen.getByTestId('notify-switch');
-      expect(onSwitch.props.accessibilityState).toEqual({
-        checked: true,
-        disabled: false,
-      });
-      expect(StyleSheet.flatten(onSwitch.props.style)).toMatchObject({
-        backgroundColor: DARK_COLORS.brandPrimary,
-      });
+        await rerender(
+          <DevFlowThemeProvider forcedScheme="dark">
+            <ToggleSwitch
+              value={true}
+              onValueChange={onValueChange}
+              accessibilityLabel="Bật thông báo"
+              testID="notify-switch"
+            />
+          </DevFlowThemeProvider>,
+        );
 
-      await fireEvent.press(onSwitch);
-      expect(onValueChange).toHaveBeenCalledWith(false);
+        const onSwitch = screen.getByTestId('notify-switch');
+        expect(onSwitch.props.accessibilityState).toEqual({
+          checked: true,
+          disabled: false,
+        });
+        expect(onSwitch).toBeChecked();
+        expect(pressableSpy.mock.lastCall?.[0]).toMatchObject({
+          accessibilityRole: 'switch',
+          'aria-checked': true,
+          'aria-disabled': false,
+        });
+        expect(StyleSheet.flatten(onSwitch.props.style)).toMatchObject({
+          backgroundColor: DARK_COLORS.brandPrimary,
+        });
+
+        await fireEvent.press(onSwitch);
+        expect(onValueChange).toHaveBeenCalledWith(false);
+      } finally {
+        pressableSpy.mockRestore();
+      }
     });
 
     it('does not invoke onValueChange when disabled', async () => {
       const onValueChange = jest.fn();
-
-      await render(
-        <DevFlowThemeProvider forcedScheme="light">
-          <ToggleSwitch
-            value={false}
-            disabled
-            onValueChange={onValueChange}
-            accessibilityLabel="Chế độ ngoại tuyến"
-            testID="disabled-switch"
-          />
-        </DevFlowThemeProvider>,
+      const pressableSpy = jest.spyOn(
+        Pressable as unknown as { type: (props: Record<string, unknown>) => unknown },
+        'type',
       );
 
-      const control = screen.getByTestId('disabled-switch');
-      expect(control.props.accessibilityState).toEqual({
-        checked: false,
-        disabled: true,
-      });
+      try {
+        await render(
+          <DevFlowThemeProvider forcedScheme="light">
+            <ToggleSwitch
+              value={false}
+              disabled
+              onValueChange={onValueChange}
+              accessibilityLabel="Chế độ ngoại tuyến"
+              testID="disabled-switch"
+            />
+          </DevFlowThemeProvider>,
+        );
 
-      await fireEvent.press(control);
-      expect(onValueChange).not.toHaveBeenCalled();
+        const control = screen.getByTestId('disabled-switch');
+        expect(control.props.accessibilityState).toEqual({
+          checked: false,
+          disabled: true,
+        });
+        expect(control).not.toBeChecked();
+        expect(control).toBeDisabled();
+        expect(pressableSpy.mock.lastCall?.[0]).toMatchObject({
+          accessibilityRole: 'switch',
+          'aria-checked': false,
+          'aria-disabled': true,
+        });
+
+        await fireEvent.press(control);
+        expect(onValueChange).not.toHaveBeenCalled();
+      } finally {
+        pressableSpy.mockRestore();
+      }
     });
   });
 });

@@ -81,6 +81,14 @@ export function DawnEmailSent({
     backgroundColor: STATE_PALETTE.sky,
   };
 
+  const svgA11yProps =
+    process.env.EXPO_OS !== 'web'
+      ? ({
+          accessibilityElementsHidden: true,
+          importantForAccessibility: 'no-hide-descendants',
+        } as const)
+      : ({ 'aria-hidden': true } as const);
+
   return (
     <View
       accessible
@@ -94,8 +102,7 @@ export function DawnEmailSent({
         viewBox={VIEWBOX}
         fill="none"
         preserveAspectRatio={preserveAspectRatio}
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
+        {...svgA11yProps}
         testID={testID ? `${testID}-svg` : undefined}>
         <Defs>
           <ClipPath id={clipId}>

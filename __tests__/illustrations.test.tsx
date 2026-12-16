@@ -67,6 +67,9 @@ describe('DevFlow Dawn SVG Illustrations', () => {
       const svg = screen.getByTestId('dawn-hero-svg', { includeHiddenElements: true });
       expect(svg.props.viewBox).toBe('0 0 780 360');
       expect(svg.props.preserveAspectRatio).toBe('xMidYMid slice');
+      expect(svg.props.accessibilityElementsHidden).toBe(true);
+      expect(svg.props.importantForAccessibility).toBe('no-hide-descendants');
+      expect(svg.props['aria-hidden']).toBeUndefined();
 
       const tree = screen.toJSON() as SerializedNode | null;
       const paths = collectNodes(tree, (n) => n.props?.accessibilityLabel === 'Path');
@@ -151,6 +154,9 @@ describe('DevFlow Dawn SVG Illustrations', () => {
 
       const svg = screen.getByTestId('dawn-email-svg', { includeHiddenElements: true });
       expect(svg.props.viewBox).toBe('0 0 465 240');
+      expect(svg.props.accessibilityElementsHidden).toBe(true);
+      expect(svg.props.importantForAccessibility).toBe('no-hide-descendants');
+      expect(svg.props['aria-hidden']).toBeUndefined();
 
       const tree = screen.toJSON() as SerializedNode | null;
       const paths = collectNodes(tree, (n) => n.props?.accessibilityLabel === 'Path');
@@ -202,6 +208,9 @@ describe('DevFlow Dawn SVG Illustrations', () => {
 
       const svg = screen.getByTestId('dawn-board-svg', { includeHiddenElements: true });
       expect(svg.props.viewBox).toBe('0 0 465 240');
+      expect(svg.props.accessibilityElementsHidden).toBe(true);
+      expect(svg.props.importantForAccessibility).toBe('no-hide-descendants');
+      expect(svg.props['aria-hidden']).toBeUndefined();
 
       const tree = screen.toJSON() as SerializedNode | null;
       const paths = collectNodes(tree, (n) => n.props?.accessibilityLabel === 'Path');
@@ -254,6 +263,9 @@ describe('DevFlow Dawn SVG Illustrations', () => {
 
       const svg = screen.getByTestId('dawn-offline-svg', { includeHiddenElements: true });
       expect(svg.props.viewBox).toBe('0 0 465 240');
+      expect(svg.props.accessibilityElementsHidden).toBe(true);
+      expect(svg.props.importantForAccessibility).toBe('no-hide-descendants');
+      expect(svg.props['aria-hidden']).toBeUndefined();
 
       const tree = screen.toJSON() as SerializedNode | null;
       const paths = collectNodes(tree, (n) => n.props?.accessibilityLabel === 'Path');
