@@ -2,10 +2,13 @@ import { create } from 'zustand';
 
 import { authApi, setUnauthorizedHandler } from '@/lib/api-client';
 import { queryClient } from '@/lib/query-client';
+import { stompClient } from '@/lib/stomp-client';
 import { tokenStorage } from '@/lib/token-storage';
+import { useSyncStore } from '@/stores/sync-store';
+import { useWorkspaceStore } from '@/stores/workspace-store';
 import type { UserSummary } from '@/types/auth';
 
-interface AuthState {
+export interface AuthState {
   user: UserSummary | null;
   isHydrated: boolean;
   isAuthenticated: boolean;
@@ -14,9 +17,17 @@ interface AuthState {
   signOut: () => Promise<void>;
 }
 
+function resetPerUserState() {
+  queryClient.clear();
+  useWorkspaceStore.getState().reset();
+  useSyncStore.getState().reset();
+}
+
 export const useAuthStore = create<AuthState>((set) => {
   setUnauthorizedHandler(() => {
-    queryClient.clear();
+    void tokenStorage.clearTokens();
+    void stompClient.disconnectAndClear();
+    resetPerUserState();
     set({ user: null, isAuthenticated: false, isHydrated: true });
   });
 
@@ -36,7 +47,11 @@ export const useAuthStore = create<AuthState>((set) => {
         const user = await authApi.getCurrentUser();
         set({ user, isAuthenticated: true, isHydrated: true });
       } catch {
-        await tokenStorage.clearTokens();
+        await Promise.allSettled([
+          tokenStorage.clearTokens(),
+          stompClient.disconnectAndClear(),
+        ]);
+        resetPerUserState();
         set({ user: null, isAuthenticated: false, isHydrated: true });
       }
     },
@@ -48,8 +63,11 @@ export const useAuthStore = create<AuthState>((set) => {
     },
 
     async signOut() {
-      await tokenStorage.clearTokens();
-      queryClient.clear();
+      await Promise.allSettled([
+        tokenStorage.clearTokens(),
+        stompClient.disconnectAndClear(),
+      ]);
+      resetPerUserState();
       set({ user: null, isAuthenticated: false, isHydrated: true });
     },
   };

@@ -159,7 +159,7 @@ export function BottomTabBar({
 const styles = StyleSheet.create({
   outerWrapper: {
     width: '100%',
-    paddingHorizontal: 14,
+    paddingHorizontal: SPACING.md,
     paddingTop: SPACING.sm,
     alignItems: 'center',
   },
@@ -180,7 +180,7 @@ const styles = StyleSheet.create({
     minHeight: 44,
     height: 48,
     borderRadius: COMPONENT_RADIUS.tabPill,
-    paddingHorizontal: SPACING.xs,
+    paddingHorizontal: SPACING.xxs,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 2,

@@ -1,14 +1,27 @@
 import NetInfo from '@react-native-community/netinfo';
-import { QueryClient, onlineManager } from '@tanstack/react-query';
+import { QueryClient, focusManager, onlineManager } from '@tanstack/react-query';
+import { AppState, type AppStateStatus } from 'react-native';
 
-import { ApiError } from '@/lib/problem-detail';
+import { ApiError, isAbortError } from '@/lib/problem-detail';
 
 if (process.env.EXPO_OS !== 'web') {
   onlineManager.setEventListener((setOnline) =>
     NetInfo.addEventListener((state) => {
-      setOnline(Boolean(state.isConnected ?? true));
+      const isOnline =
+        state.isConnected !== false && state.isInternetReachable !== false;
+      setOnline(isOnline);
     }),
   );
+
+  focusManager.setEventListener((setFocused) => {
+    const subscription = AppState.addEventListener('change', (status: AppStateStatus) => {
+      setFocused(status === 'active');
+    });
+
+    return () => {
+      subscription.remove();
+    };
+  });
 }
 
 export const queryClient = new QueryClient({
@@ -17,7 +30,15 @@ export const queryClient = new QueryClient({
       staleTime: 60_000,
       gcTime: 5 * 60_000,
       retry: (failureCount, error) => {
-        if (error instanceof ApiError && error.status >= 400 && error.status < 500) {
+        if (isAbortError(error)) {
+          return false;
+        }
+        if (
+          error instanceof ApiError &&
+          error.status >= 400 &&
+          error.status < 500 &&
+          error.status !== 408
+        ) {
           return false;
         }
         return failureCount < 2;

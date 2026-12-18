@@ -1,5 +1,10 @@
 import { API_BASE_URL } from '@/lib/env';
-import { ApiError, readJsonResponse } from '@/lib/problem-detail';
+import {
+  ApiError,
+  createAbortError,
+  isAbortError,
+  readJsonResponse,
+} from '@/lib/problem-detail';
 import { tokenStorage } from '@/lib/token-storage';
 import type {
   AuthHealthResponse,
@@ -9,22 +14,55 @@ import type {
   WorkspaceSummary,
 } from '@/types/auth';
 
-const REQUEST_TIMEOUT_MS = 10_000;
+export const DEFAULT_REQUEST_TIMEOUT_MS = 10_000;
 
-type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
-interface RequestOptions {
+export interface RequestOptions {
   method?: HttpMethod;
   body?: unknown;
   signal?: AbortSignal;
   authenticated?: boolean;
+  headers?: Record<string, string>;
+  ifMatch?: string;
+  idempotencyKey?: string;
+  timeoutMs?: number;
 }
+
+export type ApiClientCallOptions = Omit<RequestOptions, 'method' | 'body'>;
+
+export interface ApiResponseWithMeta<T> {
+  data: T;
+  etag: string | null;
+  status: number;
+  headers: Headers;
+}
+
+type TokenRefreshListener = (accessToken: string) => void;
 
 let inFlightRefresh: Promise<string | null> | null = null;
 let unauthorizedHandler: (() => void) | null = null;
+const tokenRefreshListeners = new Set<TokenRefreshListener>();
 
-export function setUnauthorizedHandler(handler: (() => void) | null) {
+export function setUnauthorizedHandler(handler: (() => void) | null): void {
   unauthorizedHandler = handler;
+}
+
+export function subscribeTokenRefresh(listener: TokenRefreshListener): () => void {
+  tokenRefreshListeners.add(listener);
+  return () => {
+    tokenRefreshListeners.delete(listener);
+  };
+}
+
+function notifyTokenRefresh(accessToken: string): void {
+  for (const listener of [...tokenRefreshListeners]) {
+    try {
+      listener(accessToken);
+    } catch {
+      // Keep single-flight refresh resilient if an individual listener throws.
+    }
+  }
 }
 
 function buildUrl(path: string): string {
@@ -32,37 +70,114 @@ function buildUrl(path: string): string {
   return `${API_BASE_URL}${normalizedPath}`;
 }
 
-async function rawRequest<T>(
-  path: string,
-  { method = 'GET', body, signal, token }: RequestOptions & { token?: string | null },
-): Promise<T> {
-  const controller = new AbortController();
-  let timedOut = false;
+function isAbortSignal(value: unknown): value is AbortSignal {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'aborted' in value &&
+    typeof (value as { aborted?: unknown }).aborted === 'boolean'
+  );
+}
 
-  const timeoutId = setTimeout(() => {
-    timedOut = true;
-    controller.abort();
-  }, REQUEST_TIMEOUT_MS);
+function normalizeCallOptions(
+  signalOrOptions?: AbortSignal | ApiClientCallOptions,
+): ApiClientCallOptions {
+  if (!signalOrOptions) {
+    return {};
+  }
+  if (isAbortSignal(signalOrOptions)) {
+    return { signal: signalOrOptions };
+  }
+  return signalOrOptions;
+}
 
-  const onCallerAbort = () => controller.abort(signal?.reason);
-  if (signal) {
-    if (signal.aborted) {
-      clearTimeout(timeoutId);
-      throw new ApiError('Yêu cầu đã bị hủy.', 0);
-    }
-    signal.addEventListener('abort', onCallerAbort, { once: true });
+function buildHeaders({
+  body,
+  customHeaders,
+  ifMatch,
+  idempotencyKey,
+  token,
+}: {
+  body: unknown;
+  customHeaders?: Record<string, string>;
+  ifMatch?: string;
+  idempotencyKey?: string;
+  token?: string | null;
+}): Record<string, string> {
+  const headers: Record<string, string> = {
+    Accept: 'application/json, application/problem+json',
+  };
+
+  if (body !== undefined) {
+    headers['Content-Type'] = 'application/json';
   }
 
+  if (customHeaders) {
+    for (const [key, value] of Object.entries(customHeaders)) {
+      if (key.trim().length > 0) {
+        headers[key] = value;
+      }
+    }
+  }
+
+  if (ifMatch !== undefined && ifMatch.length > 0) {
+    headers['If-Match'] = ifMatch;
+  }
+
+  if (idempotencyKey !== undefined && idempotencyKey.length > 0) {
+    headers['Idempotency-Key'] = idempotencyKey;
+  }
+
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+
+  return headers;
+}
+
+async function rawRequestWithMeta<T>(
+  path: string,
+  {
+    method = 'GET',
+    body,
+    signal,
+    headers: customHeaders,
+    ifMatch,
+    idempotencyKey,
+    timeoutMs = DEFAULT_REQUEST_TIMEOUT_MS,
+    token,
+  }: RequestOptions & { token?: string | null },
+): Promise<ApiResponseWithMeta<T>> {
+  if (signal?.aborted) {
+    throw createAbortError();
+  }
+
+  const controller = new AbortController();
+  let timedOut = false;
+  let callerAborted = false;
+
+  let timeoutId: ReturnType<typeof setTimeout> | null = null;
+  if (timeoutMs > 0) {
+    timeoutId = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, timeoutMs);
+  }
+
+  const onCallerAbort = () => {
+    callerAborted = true;
+    controller.abort(signal?.reason);
+  };
+  signal?.addEventListener('abort', onCallerAbort, { once: true });
+
   try {
-    const headers: Record<string, string> = {
-      Accept: 'application/json, application/problem+json',
-    };
-    if (body !== undefined) {
-      headers['Content-Type'] = 'application/json';
-    }
-    if (token) {
-      headers.Authorization = `Bearer ${token}`;
-    }
+    const headers = buildHeaders({
+      body,
+      customHeaders,
+      ifMatch,
+      idempotencyKey,
+      token,
+    });
 
     const response = await fetch(buildUrl(path), {
       method,
@@ -71,10 +186,26 @@ async function rawRequest<T>(
       signal: controller.signal,
     });
 
-    return await readJsonResponse<T>(response);
+    const data = await readJsonResponse<T>(response);
+    const etag = response.headers?.get('etag') ?? null;
+
+    return {
+      data,
+      etag,
+      status: response.status,
+      headers: response.headers,
+    };
   } catch (error) {
     if (timedOut) {
-      throw new ApiError('Máy chủ phản hồi quá lâu. Vui lòng thử lại.', 0);
+      throw new ApiError('Máy chủ phản hồi quá lâu. Vui lòng thử lại.', 408, {
+        status: 408,
+        code: 'REQUEST_TIMEOUT',
+        title: 'Request Timeout',
+        detail: 'Máy chủ phản hồi quá lâu. Vui lòng thử lại.',
+      });
+    }
+    if (callerAborted || signal?.aborted || isAbortError(error)) {
+      throw createAbortError();
     }
     if (error instanceof ApiError) {
       throw error;
@@ -82,14 +213,22 @@ async function rawRequest<T>(
     throw new ApiError(
       `Không kết nối được máy chủ (${API_BASE_URL}). Kiểm tra mạng hoặc EXPO_PUBLIC_API_URL.`,
       0,
+      {
+        status: 0,
+        code: 'NETWORK_ERROR',
+        title: 'Network Error',
+        detail: `Không kết nối được máy chủ (${API_BASE_URL}). Kiểm tra mạng hoặc EXPO_PUBLIC_API_URL.`,
+      },
     );
   } finally {
-    clearTimeout(timeoutId);
+    if (timeoutId !== null) {
+      clearTimeout(timeoutId);
+    }
     signal?.removeEventListener('abort', onCallerAbort);
   }
 }
 
-async function refreshAccessTokenSingleFlight(): Promise<string | null> {
+export async function refreshAccessTokenSingleFlight(): Promise<string | null> {
   if (!inFlightRefresh) {
     inFlightRefresh = (async () => {
       const { refreshToken } = await tokenStorage.getTokens();
@@ -97,12 +236,13 @@ async function refreshAccessTokenSingleFlight(): Promise<string | null> {
         return null;
       }
       try {
-        const refreshed = await rawRequest<AuthResponse>('/api/v1/auth/refresh', {
+        const refreshed = await rawRequestWithMeta<AuthResponse>('/api/v1/auth/refresh', {
           method: 'POST',
           body: { refreshToken },
         });
-        await tokenStorage.saveTokens(refreshed.accessToken, refreshed.refreshToken);
-        return refreshed.accessToken;
+        await tokenStorage.saveTokens(refreshed.data.accessToken, refreshed.data.refreshToken);
+        notifyTokenRefresh(refreshed.data.accessToken);
+        return refreshed.data.accessToken;
       } catch {
         await tokenStorage.clearTokens();
         unauthorizedHandler?.();
@@ -115,37 +255,90 @@ async function refreshAccessTokenSingleFlight(): Promise<string | null> {
   return inFlightRefresh;
 }
 
-export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+export async function apiRequestWithMeta<T>(
+  path: string,
+  options: RequestOptions = {},
+): Promise<ApiResponseWithMeta<T>> {
   const { authenticated = true, ...rest } = options;
   if (!authenticated) {
-    return rawRequest<T>(path, rest);
+    return rawRequestWithMeta<T>(path, rest);
+  }
+
+  if (rest.signal?.aborted) {
+    throw createAbortError();
   }
 
   const { accessToken } = await tokenStorage.getTokens();
   try {
-    return await rawRequest<T>(path, { ...rest, token: accessToken });
+    return await rawRequestWithMeta<T>(path, { ...rest, token: accessToken });
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) {
       const nextAccessToken = await refreshAccessTokenSingleFlight();
+      if (rest.signal?.aborted) {
+        throw createAbortError();
+      }
       if (nextAccessToken) {
-        return rawRequest<T>(path, { ...rest, token: nextAccessToken });
+        return rawRequestWithMeta<T>(path, { ...rest, token: nextAccessToken });
       }
     }
     throw error;
   }
 }
 
+export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const response = await apiRequestWithMeta<T>(path, options);
+  return response.data;
+}
+
 export const apiClient = {
-  get: <T>(path: string, signal?: AbortSignal) =>
-    apiRequest<T>(path, { method: 'GET', signal }),
-  post: <T>(path: string, body?: unknown, signal?: AbortSignal) =>
-    apiRequest<T>(path, { method: 'POST', body, signal }),
-  put: <T>(path: string, body?: unknown, signal?: AbortSignal) =>
-    apiRequest<T>(path, { method: 'PUT', body, signal }),
-  patch: <T>(path: string, body?: unknown, signal?: AbortSignal) =>
-    apiRequest<T>(path, { method: 'PATCH', body, signal }),
-  delete: <T>(path: string, signal?: AbortSignal) =>
-    apiRequest<T>(path, { method: 'DELETE', signal }),
+  get: <T>(path: string, signalOrOptions?: AbortSignal | ApiClientCallOptions) =>
+    apiRequest<T>(path, { method: 'GET', ...normalizeCallOptions(signalOrOptions) }),
+  post: <T>(path: string, body?: unknown, signalOrOptions?: AbortSignal | ApiClientCallOptions) =>
+    apiRequest<T>(path, { method: 'POST', body, ...normalizeCallOptions(signalOrOptions) }),
+  put: <T>(path: string, body?: unknown, signalOrOptions?: AbortSignal | ApiClientCallOptions) =>
+    apiRequest<T>(path, { method: 'PUT', body, ...normalizeCallOptions(signalOrOptions) }),
+  patch: <T>(path: string, body?: unknown, signalOrOptions?: AbortSignal | ApiClientCallOptions) =>
+    apiRequest<T>(path, { method: 'PATCH', body, ...normalizeCallOptions(signalOrOptions) }),
+  delete: <T>(path: string, signalOrOptions?: AbortSignal | ApiClientCallOptions) =>
+    apiRequest<T>(path, { method: 'DELETE', ...normalizeCallOptions(signalOrOptions) }),
+
+  getWithMeta: <T>(path: string, signalOrOptions?: AbortSignal | ApiClientCallOptions) =>
+    apiRequestWithMeta<T>(path, { method: 'GET', ...normalizeCallOptions(signalOrOptions) }),
+  postWithMeta: <T>(
+    path: string,
+    body?: unknown,
+    signalOrOptions?: AbortSignal | ApiClientCallOptions,
+  ) =>
+    apiRequestWithMeta<T>(path, {
+      method: 'POST',
+      body,
+      ...normalizeCallOptions(signalOrOptions),
+    }),
+  putWithMeta: <T>(
+    path: string,
+    body?: unknown,
+    signalOrOptions?: AbortSignal | ApiClientCallOptions,
+  ) =>
+    apiRequestWithMeta<T>(path, {
+      method: 'PUT',
+      body,
+      ...normalizeCallOptions(signalOrOptions),
+    }),
+  patchWithMeta: <T>(
+    path: string,
+    body?: unknown,
+    signalOrOptions?: AbortSignal | ApiClientCallOptions,
+  ) =>
+    apiRequestWithMeta<T>(path, {
+      method: 'PATCH',
+      body,
+      ...normalizeCallOptions(signalOrOptions),
+    }),
+  deleteWithMeta: <T>(path: string, signalOrOptions?: AbortSignal | ApiClientCallOptions) =>
+    apiRequestWithMeta<T>(path, {
+      method: 'DELETE',
+      ...normalizeCallOptions(signalOrOptions),
+    }),
 };
 
 export const authApi = {

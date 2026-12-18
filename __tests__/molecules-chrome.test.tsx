@@ -213,6 +213,12 @@ describe('DevFlow Dawn Chrome & Overlay Molecules', () => {
       expect(screen.getByText('Không gian')).toBeOnTheScreen();
 
       expect(
+        StyleSheet.flatten(screen.getByTestId('main-tabs').props.style),
+      ).toMatchObject({
+        paddingHorizontal: 12,
+      });
+
+      expect(
         StyleSheet.flatten(screen.getByTestId('main-tabs-capsule').props.style),
       ).toMatchObject({
         height: 58,
@@ -228,6 +234,7 @@ describe('DevFlow Dawn Chrome & Overlay Molecules', () => {
       expect(StyleSheet.flatten(boardTab.props.style)).toMatchObject({
         backgroundColor: DARK_COLORS.brandPrimary,
         borderRadius: COMPONENT_RADIUS.tabPill,
+        paddingHorizontal: 2,
       });
 
       expect(inboxTab.props.accessibilityState).toEqual({ selected: false });
