@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import {
-  ActivityIndicator,
   KeyboardAvoidingView,
   Pressable,
   ScrollView,
@@ -10,6 +9,7 @@ import {
 } from 'react-native';
 
 import { StatusBadge } from '@/components/status-badge';
+import { Button } from '@/components/ui';
 import { ApiError } from '@/lib/problem-detail';
 import { useAuthStore } from '@/stores/auth-store';
 
@@ -141,16 +141,14 @@ export default function AccountScreen() {
             </View>
           ) : null}
 
-          <Pressable
+          <Button
+            label="Đăng nhập"
+            variant="primary"
+            size="lg"
+            fullWidth
+            loading={submitting}
             onPress={() => void handleSignIn()}
-            disabled={submitting}
-            className="items-center justify-center rounded-xl bg-brand-500 px-4 py-3.5 active:bg-brand-600 disabled:opacity-60">
-            {submitting ? (
-              <ActivityIndicator color="#ffffff" size="small" />
-            ) : (
-              <Text className="text-sm font-semibold text-white">Đăng nhập</Text>
-            )}
-          </Pressable>
+          />
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
