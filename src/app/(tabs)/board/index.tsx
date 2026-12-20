@@ -1,4 +1,4 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { type Href, useLocalSearchParams, useRouter } from 'expo-router';
 
 import { BoardWorkspaceScreen } from '@/components/board/board-workspace-screen';
 
@@ -12,6 +12,18 @@ export default function BoardTabRoute() {
       onOpenTask={(taskId) =>
         router.push({ pathname: '/tasks/[taskId]', params: { taskId } })
       }
+      onNavigateBoardSection={(targetBoardId, section) => {
+        const qs = targetBoardId
+          ? `?boardId=${encodeURIComponent(targetBoardId)}`
+          : '';
+        const pathname =
+          section === 'plan'
+            ? '/(tabs)/board/planning'
+            : section === 'reports'
+              ? '/(tabs)/board/reports'
+              : '/(tabs)/board/automation';
+        router.push(`${pathname}${qs}` as Href);
+      }}
       onNavigateBoardAdmin={(targetBoardId, destination) => {
         switch (destination) {
           case 'insights':

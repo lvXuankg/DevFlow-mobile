@@ -123,6 +123,10 @@ type ColumnTaskCacheSnapshot = [QueryKey, TaskPageResponse | undefined][];
 export interface BoardWorkspaceScreenProps {
   boardId?: string;
   onOpenTask: (taskId: string) => void;
+  onNavigateBoardSection?: (
+    boardId: string | undefined,
+    section: Exclude<BoardSubNavKey, 'board'>,
+  ) => void;
   onNavigateBoardAdmin?: (boardId: string, destination: BoardAdminDestination) => void;
   onSwitchWorkspace?: () => void;
 }
@@ -155,6 +159,7 @@ function restoreColumnTaskSnapshot(
 export function BoardWorkspaceScreen({
   boardId: routeBoardId,
   onOpenTask,
+  onNavigateBoardSection,
   onNavigateBoardAdmin,
   onSwitchWorkspace,
 }: BoardWorkspaceScreenProps) {
@@ -1062,6 +1067,21 @@ export function BoardWorkspaceScreen({
     [showNotice, t],
   );
 
+  const handleSelectSubNav = useCallback(
+    (section: BoardSubNavKey) => {
+      if (section === 'board') {
+        setActiveSection('board');
+        return;
+      }
+      if (onNavigateBoardSection) {
+        onNavigateBoardSection(effectiveBoardId ?? undefined, section);
+        return;
+      }
+      setActiveSection(section);
+    },
+    [effectiveBoardId, onNavigateBoardSection],
+  );
+
   // MOD-13 More Menu destination routing
   const handleSelectMoreDestination = useCallback(
     (destination: BoardMoreMenuDestination) => {
@@ -1071,6 +1091,10 @@ export function BoardWorkspaceScreen({
         destination === 'reports' ||
         destination === 'automation'
       ) {
+        if (onNavigateBoardSection) {
+          onNavigateBoardSection(effectiveBoardId ?? undefined, destination);
+          return;
+        }
         setActiveSection(destination);
         showNotice('info', t('common.comingSoon'));
         return;
@@ -1080,7 +1104,7 @@ export function BoardWorkspaceScreen({
       }
       onNavigateBoardAdmin?.(effectiveBoardId, destination);
     },
-    [effectiveBoardId, onNavigateBoardAdmin, showNotice, t],
+    [effectiveBoardId, onNavigateBoardAdmin, onNavigateBoardSection, showNotice, t],
   );
 
   const handleSelectView = (nextView: BoardViewMode) => {
@@ -1732,7 +1756,7 @@ export function BoardWorkspaceScreen({
       <View style={styles.subNavWrap}>
         <BoardSubNav
           activeSection={activeSection}
-          onSelect={setActiveSection}
+          onSelect={handleSelectSubNav}
           testID="board-screen-sub-nav"
         />
       </View>

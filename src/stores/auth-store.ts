@@ -67,8 +67,10 @@ export interface AuthState {
 }
 
 type BeforeSignOutHook = () => Promise<void>;
+type PerUserResetHook = () => void;
 
 const beforeSignOutHooks = new Set<BeforeSignOutHook>();
+const perUserResetHooks = new Set<PerUserResetHook>();
 
 /**
  * Registers a best-effort async hook executed BEFORE tokens are cleared on
@@ -79,6 +81,18 @@ export function registerBeforeSignOutHook(hook: BeforeSignOutHook): () => void {
   beforeSignOutHooks.add(hook);
   return () => {
     beforeSignOutHooks.delete(hook);
+  };
+}
+
+/**
+ * Registers a synchronous reset hook executed inside `resetPerUserState()` on
+ * sign-out or 401 refresh failure (avoids circular imports from auth-store).
+ * Returns an unsubscribe function.
+ */
+export function registerPerUserResetHook(hook: PerUserResetHook): () => void {
+  perUserResetHooks.add(hook);
+  return () => {
+    perUserResetHooks.delete(hook);
   };
 }
 
@@ -195,6 +209,13 @@ function resetPerUserState(resetWorkspace = true): void {
     useWorkspaceStore.getState().reset();
   }
   useSyncStore.getState().reset();
+  for (const hook of [...perUserResetHooks]) {
+    try {
+      hook();
+    } catch {
+      // Never block sign-out or 401 cleanup if an optional reset hook throws.
+    }
+  }
 }
 
 export const useAuthStore = create<AuthState>((set, get) => {

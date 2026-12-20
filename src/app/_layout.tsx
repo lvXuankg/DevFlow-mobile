@@ -11,6 +11,7 @@ import { StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { BiometricAppLockObserver } from '@/components/account';
 import { AppStatusBar } from '@/components/molecules';
 import {
   GlobalSyncBannerHost,
@@ -21,12 +22,26 @@ import {
 import { parseDeepLink, type ParsedDeepLink } from '@/lib/deep-links';
 import { queryClient } from '@/lib/query-client';
 import { stompClient } from '@/lib/stomp-client';
-import { useAuthStore } from '@/stores/auth-store';
+import { resetAiChatStore } from '@/stores/ai-chat-store';
+import { registerPerUserResetHook, useAuthStore } from '@/stores/auth-store';
+import { resetDiscoveryStore } from '@/stores/discovery-store';
 import { useLocaleStore } from '@/stores/locale-store';
+import { registerAccountWipeHook, useSecurityStore } from '@/stores/security-store';
 import { useThemeStore } from '@/stores/theme-store';
 import { DEVFLOW_FONTS, DevFlowThemeProvider, useDevFlowTheme } from '@/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
+
+function resetPhase4EphemeralStores(): void {
+  resetDiscoveryStore();
+  resetAiChatStore();
+}
+
+function resetPhase4PerUserStores(): void {
+  useSecurityStore.getState().reset();
+  resetDiscoveryStore();
+  resetAiChatStore();
+}
 
 function RootNavigationShell({ isAppReady }: { isAppReady: boolean }) {
   const { colors } = useDevFlowTheme();
@@ -134,9 +149,14 @@ function RootNavigationShell({ isAppReady }: { isAppReady: boolean }) {
             name="tasks/[taskId]"
             options={{ presentation: 'modal' }}
           />
+          <Stack.Screen
+            name="ai-chat"
+            options={{ presentation: 'modal' }}
+          />
           <Stack.Screen name="dev-kit" />
         </Stack>
       </View>
+      <BiometricAppLockObserver />
       <GlobalUndoToastHost />
     </View>
   );
@@ -150,6 +170,15 @@ export default function RootLayout() {
   const isLocaleHydrated = useLocaleStore((state) => state.isHydrated);
   const hydrateAuth = useAuthStore((state) => state.hydrate);
   const isAuthHydrated = useAuthStore((state) => state.isHydrated);
+
+  useEffect(() => {
+    const unregisterWipe = registerAccountWipeHook(resetPhase4EphemeralStores);
+    const unregisterPerUserReset = registerPerUserResetHook(resetPhase4PerUserStores);
+    return () => {
+      unregisterWipe();
+      unregisterPerUserReset();
+    };
+  }, []);
 
   useEffect(() => {
     void hydrateTheme();
