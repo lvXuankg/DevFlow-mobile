@@ -354,3 +354,178 @@ jest.mock('react-native-css', () => {
     useUnstableNativeVariable: jest.fn(() => undefined),
   };
 });
+
+jest.mock('expo-local-authentication', () => ({
+  hasHardwareAsync: jest.fn(async () => true),
+  supportedAuthenticationTypesAsync: jest.fn(async () => [1, 2]),
+  isEnrolledAsync: jest.fn(async () => true),
+  getEnrolledLevelAsync: jest.fn(async () => 3),
+  authenticateAsync: jest.fn(async () => ({ success: true })),
+  cancelAuthenticate: jest.fn(async () => undefined),
+  AuthenticationType: {
+    FINGERPRINT: 1,
+    FACIAL_RECOGNITION: 2,
+    IRIS: 3,
+  },
+  SecurityLevel: {
+    NONE: 0,
+    SECRET: 1,
+    BIOMETRIC: 2,
+    BIOMETRIC_WEAK: 2,
+    BIOMETRIC_STRONG: 3,
+  },
+}));
+
+jest.mock('expo-crypto', () => {
+  const nodeCrypto = require('node:crypto');
+
+  const fillBytes = (byteCount: number) => {
+    const buffer = nodeCrypto.randomBytes(byteCount);
+    return new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+  };
+
+  const mapAlgorithm = (algorithm: string) => {
+    switch (algorithm) {
+      case 'SHA-1':
+        return 'sha1';
+      case 'SHA-384':
+        return 'sha384';
+      case 'SHA-512':
+        return 'sha512';
+      case 'MD5':
+        return 'md5';
+      default:
+        return 'sha256';
+    }
+  };
+
+  return {
+    CryptoDigestAlgorithm: {
+      SHA1: 'SHA-1',
+      SHA256: 'SHA-256',
+      SHA384: 'SHA-384',
+      SHA512: 'SHA-512',
+      MD2: 'MD2',
+      MD4: 'MD4',
+      MD5: 'MD5',
+    },
+    CryptoEncoding: {
+      HEX: 'hex',
+      BASE64: 'base64',
+    },
+    getRandomBytes: jest.fn((byteCount: number) => fillBytes(byteCount)),
+    getRandomBytesAsync: jest.fn(async (byteCount: number) => fillBytes(byteCount)),
+    getRandomValues: jest.fn(<T extends ArrayBufferView>(typedArray: T): T => {
+      const view = new Uint8Array(
+        typedArray.buffer,
+        typedArray.byteOffset,
+        typedArray.byteLength,
+      );
+      nodeCrypto.randomFillSync(view);
+      return typedArray;
+    }),
+    randomUUID: jest.fn(() => nodeCrypto.randomUUID()),
+    digestStringAsync: jest.fn(
+      async (
+        algorithm: string,
+        data: string,
+        options?: { encoding?: 'hex' | 'base64' },
+      ) => {
+        const encoding = options?.encoding === 'base64' ? 'base64' : 'hex';
+        return nodeCrypto.createHash(mapAlgorithm(algorithm)).update(data, 'utf8').digest(encoding);
+      },
+    ),
+    digest: jest.fn(async (algorithm: string, data: ArrayBuffer | ArrayBufferView) => {
+      const bytes = ArrayBuffer.isView(data)
+        ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength)
+        : new Uint8Array(data);
+      const out = nodeCrypto.createHash(mapAlgorithm(algorithm)).update(bytes).digest();
+      return out.buffer.slice(out.byteOffset, out.byteOffset + out.byteLength);
+    }),
+  };
+});
+
+jest.mock('expo-notifications', () => {
+  const createSubscription = () => ({ remove: jest.fn() });
+  return {
+    AndroidImportance: {
+      UNKNOWN: 0,
+      UNSPECIFIED: 1,
+      NONE: 2,
+      MIN: 3,
+      LOW: 4,
+      DEFAULT: 5,
+      HIGH: 6,
+      MAX: 7,
+    },
+    AndroidNotificationVisibility: {
+      UNKNOWN: 0,
+      PUBLIC: 1,
+      PRIVATE: 2,
+      SECRET: 3,
+    },
+    IosAuthorizationStatus: {
+      NOT_DETERMINED: 0,
+      DENIED: 1,
+      AUTHORIZED: 2,
+      PROVISIONAL: 3,
+      EPHEMERAL: 4,
+    },
+    setNotificationHandler: jest.fn(),
+    getPermissionsAsync: jest.fn(async () => ({
+      status: 'granted',
+      granted: true,
+      canAskAgain: true,
+      expires: 'never',
+    })),
+    requestPermissionsAsync: jest.fn(async () => ({
+      status: 'granted',
+      granted: true,
+      canAskAgain: true,
+      expires: 'never',
+    })),
+    getExpoPushTokenAsync: jest.fn(async () => ({
+      type: 'expo',
+      data: 'ExponentPushToken[mock-token-123456]',
+    })),
+    getDevicePushTokenAsync: jest.fn(async () => ({
+      type: 'fcm',
+      data: 'mock-device-token',
+    })),
+    getNotificationChannelsAsync: jest.fn(async () => []),
+    getNotificationChannelAsync: jest.fn(async () => null),
+    setNotificationChannelAsync: jest.fn(async () => null),
+    deleteNotificationChannelAsync: jest.fn(async () => undefined),
+    getBadgeCountAsync: jest.fn(async () => 0),
+    setBadgeCountAsync: jest.fn(async () => true),
+    dismissNotificationAsync: jest.fn(async () => undefined),
+    dismissAllNotificationsAsync: jest.fn(async () => undefined),
+    scheduleNotificationAsync: jest.fn(async () => 'mock-notification-id'),
+    cancelScheduledNotificationAsync: jest.fn(async () => undefined),
+    cancelAllScheduledNotificationsAsync: jest.fn(async () => undefined),
+    addNotificationReceivedListener: jest.fn(() => createSubscription()),
+    addNotificationResponseReceivedListener: jest.fn(() => createSubscription()),
+    useLastNotificationResponse: jest.fn(() => null),
+  };
+});
+
+jest.mock('react-native-webview', () => {
+  const ReactLib = require('react');
+  const { View } = require('react-native');
+
+  const WebView = ReactLib.forwardRef(
+    (props: Record<string, unknown>, ref: unknown) =>
+      ReactLib.createElement(View, {
+        ...props,
+        ref,
+        testID: props.testID ?? 'mock-webview',
+      }),
+  );
+  WebView.displayName = 'WebView';
+
+  return {
+    __esModule: true,
+    default: WebView,
+    WebView,
+  };
+});
