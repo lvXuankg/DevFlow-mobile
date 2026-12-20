@@ -1,12 +1,12 @@
 import { useRouter } from 'expo-router';
 
-import { WorkspaceShellScreen } from '@/components/shell';
+import { WorkspaceHubScreen } from '@/components/workspace';
 
 export default function WorkspaceTabRoute() {
   const router = useRouter();
 
   return (
-    <WorkspaceShellScreen
+    <WorkspaceHubScreen
       onOpenDevKit={__DEV__ ? () => router.push('/dev-kit') : undefined}
     />
   );

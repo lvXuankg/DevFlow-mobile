@@ -4,6 +4,12 @@ export default function WorkspaceLayout() {
   return (
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Screen name="index" />
+      <Stack.Screen name="members" />
+      <Stack.Screen name="github-connections" />
+      <Stack.Screen name="git-outbox" />
+      <Stack.Screen name="profile" />
+      <Stack.Screen name="pat-mcp" />
+      <Stack.Screen name="security" />
     </Stack>
   );
 }
