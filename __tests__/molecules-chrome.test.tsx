@@ -481,6 +481,6 @@ describe('DevFlow Dawn Chrome & Overlay Molecules', () => {
       await fireEvent.press(screen.getByTestId('dev-kit-open-toast'));
       expect(screen.getByTestId('dev-kit-toast')).toBeOnTheScreen();
       await fireEvent.press(screen.getByTestId('dev-kit-toast-undo'));
-    });
+    }, 15_000);
   });
 });

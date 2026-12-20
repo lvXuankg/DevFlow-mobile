@@ -1,17 +1,58 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 
-import { BoardShellScreen } from '@/components/shell';
+import { BoardWorkspaceScreen } from '@/components/board/board-workspace-screen';
 
 export default function BoardTabRoute() {
   const router = useRouter();
   const { boardId } = useLocalSearchParams<{ boardId?: string }>();
 
   return (
-    <BoardShellScreen
+    <BoardWorkspaceScreen
       boardId={typeof boardId === 'string' ? boardId : undefined}
       onOpenTask={(taskId) =>
         router.push({ pathname: '/tasks/[taskId]', params: { taskId } })
       }
+      onNavigateBoardAdmin={(targetBoardId, destination) => {
+        switch (destination) {
+          case 'insights':
+            router.push({
+              pathname: '/boards/[boardId]/insights',
+              params: { boardId: targetBoardId },
+            });
+            break;
+          case 'archived':
+            router.push({
+              pathname: '/boards/[boardId]/archived',
+              params: { boardId: targetBoardId },
+            });
+            break;
+          case 'labels':
+            router.push({
+              pathname: '/boards/[boardId]/labels',
+              params: { boardId: targetBoardId },
+            });
+            break;
+          case 'custom-fields':
+            router.push({
+              pathname: '/boards/[boardId]/custom-fields',
+              params: { boardId: targetBoardId },
+            });
+            break;
+          case 'export':
+            router.push({
+              pathname: '/boards/[boardId]/export',
+              params: { boardId: targetBoardId },
+            });
+            break;
+          case 'settings':
+            router.push({
+              pathname: '/boards/[boardId]/settings',
+              params: { boardId: targetBoardId },
+            });
+            break;
+        }
+      }}
+      onSwitchWorkspace={() => router.push('/(tabs)/workspace')}
     />
   );
 }

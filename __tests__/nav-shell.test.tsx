@@ -253,9 +253,9 @@ describe('M-002 Navigation Shell', () => {
 
       expect(screen.getAllByText('DEV-101').length).toBeGreaterThanOrEqual(2);
       expect(screen.getByText('Tổng quan')).toBeOnTheScreen();
-      expect(screen.getByText('Bình luận')).toBeOnTheScreen();
+      expect(screen.getByText('Trao đổi')).toBeOnTheScreen();
       expect(screen.getByText('Tệp đính kèm')).toBeOnTheScreen();
-      expect(screen.getByText('Git & CI')).toBeOnTheScreen();
+      expect(screen.getByText('Mã nguồn')).toBeOnTheScreen();
       expect(screen.getByTestId('task-detail-panel-overview')).toBeOnTheScreen();
 
       await fireEvent.press(screen.getByTestId('task-detail-tab-comments'));

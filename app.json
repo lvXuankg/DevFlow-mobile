@@ -23,15 +23,39 @@
       "intentFilters": [
         {
           "action": "VIEW",
-          "category": ["BROWSABLE", "DEFAULT"],
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ],
           "data": [
-            { "scheme": "devflow", "host": "verify-email" },
-            { "scheme": "devflow", "host": "reset-password" },
-            { "scheme": "devflow", "host": "oauth" },
-            { "scheme": "devflow", "host": "invite" },
-            { "scheme": "devflow", "host": "tasks" },
-            { "scheme": "devflow", "host": "boards" },
-            { "scheme": "devflow", "host": "notifications" }
+            {
+              "scheme": "devflow",
+              "host": "verify-email"
+            },
+            {
+              "scheme": "devflow",
+              "host": "reset-password"
+            },
+            {
+              "scheme": "devflow",
+              "host": "oauth"
+            },
+            {
+              "scheme": "devflow",
+              "host": "invite"
+            },
+            {
+              "scheme": "devflow",
+              "host": "tasks"
+            },
+            {
+              "scheme": "devflow",
+              "host": "boards"
+            },
+            {
+              "scheme": "devflow",
+              "host": "notifications"
+            }
           ]
         }
       ]
@@ -65,7 +89,8 @@
             "backgroundColor": "#161A20"
           }
         }
-      ]
+      ],
+      "expo-sharing"
     ],
     "experiments": {
       "typedRoutes": true,

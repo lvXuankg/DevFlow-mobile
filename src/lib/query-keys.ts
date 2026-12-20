@@ -27,6 +27,8 @@ export const queryKeys = {
     list: () => ['workspaces', 'list'] as const,
     detail: (workspaceId: string) => ['workspaces', 'detail', workspaceId] as const,
     members: (workspaceId: string) => ['workspaces', workspaceId, 'members'] as const,
+    membersSearch: (workspaceId: string, query: string, page = 0, size = 20) =>
+      ['workspaces', workspaceId, 'members', { q: query, page, size }] as const,
     invitations: (workspaceId: string) => ['workspaces', workspaceId, 'invitations'] as const,
   },
 
@@ -55,11 +57,30 @@ export const queryKeys = {
   boards: {
     all: ['boards'] as const,
     byWorkspace: (workspaceId: string) => ['boards', 'workspace', workspaceId] as const,
+    byWorkspaceList: (workspaceId: string, includeArchived = false, page = 0, size = 20) =>
+      ['boards', 'workspace', workspaceId, { includeArchived, page, size }] as const,
     detail: (boardId: string) => ['boards', 'detail', boardId] as const,
     columns: (boardId: string) => ['boards', boardId, 'columns'] as const,
+    columnTasksRoot: (boardId: string) => ['boards', boardId, 'column-tasks'] as const,
+    columnTasks: (boardId: string, columnId: string, page = 0, size = 20) =>
+      ['boards', boardId, 'column-tasks', columnId, { page, size }] as const,
     labels: (boardId: string) => ['boards', boardId, 'labels'] as const,
+    customFields: (boardId: string) => ['boards', boardId, 'custom-fields'] as const,
+    filterPresets: (boardId: string) => ['boards', boardId, 'filter-presets'] as const,
+    taskTemplates: (boardId: string) => ['boards', boardId, 'task-templates'] as const,
     presence: (boardId: string) => ['boards', boardId, 'presence'] as const,
+    scheduleRoot: (boardId: string) => ['boards', boardId, 'schedule'] as const,
+    schedule: (boardId: string, from: string, to: string) =>
+      ['boards', boardId, 'schedule', { from, to }] as const,
+    progressRoot: (boardId: string) => ['boards', boardId, 'progress'] as const,
+    progress: (boardId: string, days: number) =>
+      ['boards', boardId, 'progress', days] as const,
+    activityRoot: (boardId: string) => ['boards', boardId, 'activity'] as const,
+    activity: (boardId: string, page = 0, size = 20) =>
+      ['boards', boardId, 'activity', { page, size }] as const,
     archived: (boardId: string) => ['boards', boardId, 'archived'] as const,
+    archivedPage: (boardId: string, page = 0, size = 20) =>
+      ['boards', boardId, 'archived', { page, size }] as const,
     automations: (boardId: string) => ['boards', boardId, 'automations'] as const,
   },
 
@@ -71,11 +92,20 @@ export const queryKeys = {
       ['tasks', 'my-tasks', workspaceId ?? 'all', filters ?? {}] as const,
     me: (workspaceId?: string | null, filters?: QueryFilterParams) =>
       ['tasks', 'me', workspaceId ?? 'all', filters ?? {}] as const,
+    search: (workspaceId: string, query: string, page = 0, size = 20) =>
+      ['tasks', 'search', workspaceId, { q: query, page, size }] as const,
     detail: (taskId: string) => ['tasks', 'detail', taskId] as const,
+    watchers: (taskId: string) => ['tasks', taskId, 'watchers'] as const,
+    customFields: (taskId: string) => ['tasks', taskId, 'custom-fields'] as const,
+    links: (taskId: string) => ['tasks', taskId, 'links'] as const,
     comments: (taskId: string) => ['tasks', taskId, 'comments'] as const,
+    commentsPage: (taskId: string, page = 0, size = 20) =>
+      ['tasks', taskId, 'comments', { page, size }] as const,
     attachments: (taskId: string) => ['tasks', taskId, 'attachments'] as const,
     checklist: (taskId: string) => ['tasks', taskId, 'checklist'] as const,
     activity: (taskId: string) => ['tasks', taskId, 'activity'] as const,
+    activityPage: (taskId: string, page = 0, size = 20) =>
+      ['tasks', taskId, 'activity', { page, size }] as const,
   },
 
   sprints: {
@@ -106,6 +136,20 @@ export const queryKeys = {
     taskSummaries: (workspaceId: string, taskIds: readonly string[]) =>
       ['gitci', 'task-summaries', workspaceId, [...taskIds].sort()] as const,
     taskLinks: (taskId: string) => ['gitci', 'task', taskId] as const,
+    taskActivity: (
+      workspaceId: string,
+      taskId: string,
+      commitsLimit = 20,
+      prsLimit = 20,
+      ciRunsLimit = 10,
+    ) =>
+      [
+        'gitci',
+        'task-activity',
+        workspaceId,
+        taskId,
+        { commitsLimit, prsLimit, ciRunsLimit },
+      ] as const,
     pullRequests: (scopeId: string, taskId?: string, page?: number) =>
       taskId === undefined
         ? (['gitci', 'prs', scopeId] as const)

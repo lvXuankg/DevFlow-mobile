@@ -3,6 +3,7 @@ import {
   ApiError,
   createAbortError,
   isAbortError,
+  parseProblemDetail,
   readJsonResponse,
 } from '@/lib/problem-detail';
 import { tokenStorage } from '@/lib/token-storage';
@@ -33,6 +34,16 @@ export type ApiClientCallOptions = Omit<RequestOptions, 'method' | 'body'>;
 
 export interface ApiResponseWithMeta<T> {
   data: T;
+  etag: string | null;
+  status: number;
+  headers: Headers;
+}
+
+export interface BinaryApiResponseWithMeta {
+  data: ArrayBuffer;
+  contentType: string | null;
+  contentDisposition: string | null;
+  cacheControl: string | null;
   etag: string | null;
   status: number;
   headers: Headers;
@@ -135,9 +146,12 @@ function buildHeaders({
   return headers;
 }
 
-async function rawRequestWithMeta<T>(
+async function executeWithTimeout<T>(
   path: string,
-  {
+  options: RequestOptions & { token?: string | null },
+  parseResponse: (response: Response) => Promise<T>,
+): Promise<T> {
+  const {
     method = 'GET',
     body,
     signal,
@@ -146,8 +160,8 @@ async function rawRequestWithMeta<T>(
     idempotencyKey,
     timeoutMs = DEFAULT_REQUEST_TIMEOUT_MS,
     token,
-  }: RequestOptions & { token?: string | null },
-): Promise<ApiResponseWithMeta<T>> {
+  } = options;
+
   if (signal?.aborted) {
     throw createAbortError();
   }
@@ -186,15 +200,7 @@ async function rawRequestWithMeta<T>(
       signal: controller.signal,
     });
 
-    const data = await readJsonResponse<T>(response);
-    const etag = response.headers?.get('etag') ?? null;
-
-    return {
-      data,
-      etag,
-      status: response.status,
-      headers: response.headers,
-    };
+    return await parseResponse(response);
   } catch (error) {
     if (timedOut) {
       throw new ApiError('Máy chủ phản hồi quá lâu. Vui lòng thử lại.', 408, {
@@ -226,6 +232,56 @@ async function rawRequestWithMeta<T>(
     }
     signal?.removeEventListener('abort', onCallerAbort);
   }
+}
+
+async function rawRequestWithMeta<T>(
+  path: string,
+  options: RequestOptions & { token?: string | null },
+): Promise<ApiResponseWithMeta<T>> {
+  return executeWithTimeout(path, options, async (response) => {
+    const data = await readJsonResponse<T>(response);
+    const etag = response.headers?.get('etag') ?? null;
+
+    return {
+      data,
+      etag,
+      status: response.status,
+      headers: response.headers,
+    };
+  });
+}
+
+async function rawBinaryRequestWithMeta(
+  path: string,
+  options: RequestOptions & { token?: string | null },
+): Promise<BinaryApiResponseWithMeta> {
+  return executeWithTimeout(path, options, async (response) => {
+    if (!response.ok) {
+      const errorText = await response.text().catch(() => '');
+      let parsed: unknown;
+      if (errorText.length > 0) {
+        try {
+          parsed = JSON.parse(errorText);
+        } catch {
+          parsed = undefined;
+        }
+      }
+      const problem = parseProblemDetail(parsed, response.status, response.headers);
+      const message = problem.detail || problem.title || 'Yêu cầu không thành công.';
+      throw new ApiError(message, response.status, problem);
+    }
+
+    const data = await response.arrayBuffer();
+    return {
+      data,
+      contentType: response.headers?.get('content-type') ?? null,
+      contentDisposition: response.headers?.get('content-disposition') ?? null,
+      cacheControl: response.headers?.get('cache-control') ?? null,
+      etag: response.headers?.get('etag') ?? null,
+      status: response.status,
+      headers: response.headers,
+    };
+  });
 }
 
 export async function refreshAccessTokenSingleFlight(): Promise<string | null> {
@@ -285,6 +341,36 @@ export async function apiRequestWithMeta<T>(
   }
 }
 
+export async function apiRequestBinaryWithMeta(
+  path: string,
+  options: RequestOptions = {},
+): Promise<BinaryApiResponseWithMeta> {
+  const { authenticated = true, ...rest } = options;
+  if (!authenticated) {
+    return rawBinaryRequestWithMeta(path, rest);
+  }
+
+  if (rest.signal?.aborted) {
+    throw createAbortError();
+  }
+
+  const { accessToken } = await tokenStorage.getTokens();
+  try {
+    return await rawBinaryRequestWithMeta(path, { ...rest, token: accessToken });
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) {
+      const nextAccessToken = await refreshAccessTokenSingleFlight();
+      if (rest.signal?.aborted) {
+        throw createAbortError();
+      }
+      if (nextAccessToken) {
+        return rawBinaryRequestWithMeta(path, { ...rest, token: nextAccessToken });
+      }
+    }
+    throw error;
+  }
+}
+
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const response = await apiRequestWithMeta<T>(path, options);
   return response.data;
@@ -293,6 +379,8 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
 export const apiClient = {
   get: <T>(path: string, signalOrOptions?: AbortSignal | ApiClientCallOptions) =>
     apiRequest<T>(path, { method: 'GET', ...normalizeCallOptions(signalOrOptions) }),
+  getBinaryWithMeta: (path: string, signalOrOptions?: AbortSignal | ApiClientCallOptions) =>
+    apiRequestBinaryWithMeta(path, { method: 'GET', ...normalizeCallOptions(signalOrOptions) }),
   post: <T>(path: string, body?: unknown, signalOrOptions?: AbortSignal | ApiClientCallOptions) =>
     apiRequest<T>(path, { method: 'POST', body, ...normalizeCallOptions(signalOrOptions) }),
   put: <T>(path: string, body?: unknown, signalOrOptions?: AbortSignal | ApiClientCallOptions) =>
