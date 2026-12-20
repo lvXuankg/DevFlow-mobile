@@ -5,6 +5,7 @@ export default function InboxLayout() {
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Screen name="index" />
       <Stack.Screen name="notifications" />
+      <Stack.Screen name="preferences" options={{ headerShown: false }} />
     </Stack>
   );
 }

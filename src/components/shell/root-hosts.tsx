@@ -1,12 +1,22 @@
-import { useSegments } from 'expo-router';
+import { useQueryClient } from '@tanstack/react-query';
+import * as Notifications from 'expo-notifications';
+import { useRootNavigationState, useRouter, useSegments, type Href } from 'expo-router';
+import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { SyncBanner, UndoToast } from '@/components/molecules';
 import { getIntlLocale, type AppLocale } from '@/i18n';
+import { applyRealtimeNotificationToCache } from '@/lib/notifications-realtime';
+import {
+  resolvePushNotificationRoute,
+  unregisterCurrentPushDevice,
+} from '@/lib/push-notifications';
 import { stompClient } from '@/lib/stomp-client';
+import { registerBeforeSignOutHook, useAuthStore } from '@/stores/auth-store';
 import { useLocaleStore } from '@/stores/locale-store';
+import { useNotificationSnoozeStore } from '@/stores/notification-snooze-store';
 import { useSyncStore } from '@/stores/sync-store';
 import { SPACING, useDevFlowTheme } from '@/theme';
 
@@ -32,11 +42,137 @@ function formatSyncTime(isoTimestamp: string | null, locale: AppLocale): string 
   }
 }
 
+function useRootRuntimeHosts(): void {
+  const queryClient = useQueryClient();
+  const router = useRouter();
+  const segments = useSegments();
+  const rootNavigationState = useRootNavigationState();
+
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const isLocked = useAuthStore((state) => {
+    const authState = state as typeof state & {
+      isLocked?: boolean;
+      status?: string;
+    };
+    return authState.isLocked === true || authState.status === 'locked';
+  });
+
+  const isNavigationReady = Boolean(rootNavigationState?.key);
+  const isNavigationReadyRef = useRef(isNavigationReady);
+  const pendingPushRouteRef = useRef<Href | null>(null);
+  const previousAuthenticatedRef = useRef(isAuthenticated);
+
+  useEffect(() => {
+    isNavigationReadyRef.current = isNavigationReady;
+  }, [isNavigationReady]);
+
+  useEffect(() => {
+    if (previousAuthenticatedRef.current && !isAuthenticated) {
+      pendingPushRouteRef.current = null;
+    }
+    previousAuthenticatedRef.current = isAuthenticated;
+  }, [isAuthenticated]);
+
+  useEffect(() => {
+    return registerBeforeSignOutHook(async () => {
+      try {
+        await unregisterCurrentPushDevice();
+      } finally {
+        useNotificationSnoozeStore.getState().clearAll();
+      }
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!isNavigationReady || !isLocked) {
+      return;
+    }
+    if (segments[0] === '(auth)' && segments[1] === 'biometric-lock') {
+      return;
+    }
+    router.replace('/(auth)/biometric-lock');
+  }, [isLocked, isNavigationReady, router, segments]);
+
+  useEffect(() => {
+    if (!isAuthenticated || isLocked) {
+      return;
+    }
+    return stompClient.subscribeNotifications((message) => {
+      applyRealtimeNotificationToCache(queryClient, message);
+    });
+  }, [isAuthenticated, isLocked, queryClient]);
+
+  useEffect(() => {
+    if (
+      process.env.EXPO_OS === 'web' ||
+      typeof Notifications.addNotificationResponseReceivedListener !== 'function'
+    ) {
+      return;
+    }
+
+    let subscription: { remove: () => void } | null = null;
+    try {
+      subscription = Notifications.addNotificationResponseReceivedListener(
+        (response) => {
+          const rawData = response?.notification?.request?.content?.data;
+          const data =
+            typeof rawData === 'object' && rawData !== null && !Array.isArray(rawData)
+              ? (rawData as Record<string, unknown>)
+              : null;
+          const targetRoute = resolvePushNotificationRoute(data);
+
+          const authState = useAuthStore.getState() as {
+            isAuthenticated: boolean;
+            isLocked?: boolean;
+            status?: string;
+          };
+          const currentlyLocked =
+            authState.isLocked === true || authState.status === 'locked';
+
+          if (
+            !authState.isAuthenticated ||
+            currentlyLocked ||
+            !isNavigationReadyRef.current
+          ) {
+            pendingPushRouteRef.current = targetRoute;
+            return;
+          }
+
+          router.push(targetRoute);
+        },
+      );
+    } catch {
+      // Gracefully ignore platforms where notification listeners are unavailable.
+    }
+
+    return () => {
+      subscription?.remove();
+    };
+  }, [router]);
+
+  useEffect(() => {
+    if (
+      !isAuthenticated ||
+      isLocked ||
+      !isNavigationReady ||
+      !pendingPushRouteRef.current
+    ) {
+      return;
+    }
+    const targetRoute = pendingPushRouteRef.current;
+    pendingPushRouteRef.current = null;
+    router.push(targetRoute);
+  }, [isAuthenticated, isLocked, isNavigationReady, router]);
+}
+
 /**
  * Root-level global `SyncBanner` host wired to `useSyncStore` and `stompClient.reconnectNow()`.
- * Automatically hidden when online (`hideWhenOnline`) so it adds zero layout chrome in healthy state.
+ * Also mounts root runtime hosts (before-sign-out hook, STOMP notifications, push tap routing,
+ * and biometric lock gate). Automatically hides banner chrome when online.
  */
 export function GlobalSyncBannerHost() {
+  useRootRuntimeHosts();
+
   const { colors } = useDevFlowTheme();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();

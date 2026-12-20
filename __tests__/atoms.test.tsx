@@ -59,8 +59,8 @@ describe('DevFlow Dawn Atoms & Primitives', () => {
   });
 
   describe('Icon', () => {
-    it('maps and renders all 52 verified Figma icons without throwing', async () => {
-      expect(ICON_NAMES).toHaveLength(52);
+    it('maps and renders all 53 verified Figma icons without throwing', async () => {
+      expect(ICON_NAMES).toHaveLength(53);
 
       for (const name of ICON_NAMES) {
         expect(ICON_COMPONENTS[name]).toBeDefined();
@@ -211,6 +211,24 @@ describe('DevFlow Dawn Atoms & Primitives', () => {
       expect(StyleSheet.flatten(screen.getByTestId('badge-success').props.style)).toMatchObject({
         backgroundColor: LIGHT_COLORS.successBg,
       });
+    });
+
+    it('renders dot and icon together when both props are passed', async () => {
+      await render(
+        <DevFlowThemeProvider forcedScheme="dark">
+          <Badge
+            label="Lần chạy #48"
+            tone="danger"
+            dot
+            icon="AlertTriangle"
+            testID="badge-ci-both"
+          />
+        </DevFlowThemeProvider>,
+      );
+
+      expect(screen.getByTestId('badge-ci-both-dot')).toBeOnTheScreen();
+      expect(screen.getByTestId('icon-AlertTriangle')).toBeOnTheScreen();
+      expect(screen.getByText('Lần chạy #48')).toBeOnTheScreen();
     });
 
     it('preserves backwards-compatible StatusBadge API wrapping Badge', async () => {

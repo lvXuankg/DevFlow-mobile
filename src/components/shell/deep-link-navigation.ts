@@ -1,10 +1,12 @@
 import type { Href } from 'expo-router';
 
 import type { ParsedDeepLink } from '@/lib/deep-links';
+import { useAuthStore } from '@/stores/auth-store';
 import { useWorkspaceStore } from '@/stores/workspace-store';
 
 export interface AuthGuardInput {
   isAuthenticated: boolean;
+  isLocked?: boolean;
   segments: readonly string[];
   isDev?: boolean;
 }
@@ -14,12 +16,17 @@ const AUTH_ROUTES_ALLOWED_WHEN_AUTHENTICATED: ReadonlySet<string> = new Set([
   'verify-email',
 ]);
 
+const AUTH_ROUTES_ALLOWED_WHEN_LOCKED: ReadonlySet<string> = new Set([
+  'biometric-lock',
+]);
+
 /**
  * Determines whether the current route segment sequence requires an auth redirect.
  * Returns `null` when the user is allowed to stay on the current route.
  */
 export function resolveAuthGuardRedirect({
   isAuthenticated,
+  isLocked,
   segments,
   isDev = __DEV__,
 }: AuthGuardInput): Href | null {
@@ -29,6 +36,24 @@ export function resolveAuthGuardRedirect({
 
   const rootSegment = segments[0];
   const childSegment = segments[1];
+
+  const authState = useAuthStore.getState() as {
+    isLocked?: boolean;
+    status?: string;
+  };
+  const effectiveLocked =
+    isLocked ?? (authState.isLocked === true || authState.status === 'locked');
+
+  if (effectiveLocked) {
+    if (
+      rootSegment === '(auth)' &&
+      childSegment &&
+      AUTH_ROUTES_ALLOWED_WHEN_LOCKED.has(childSegment)
+    ) {
+      return null;
+    }
+    return '/(auth)/biometric-lock';
+  }
 
   if (!isAuthenticated) {
     if (rootSegment === '(auth)') {
@@ -134,6 +159,16 @@ export function navigateToParsedDeepLink(
       return;
     }
     router.push(targetHref);
+    return;
+  }
+
+  if (parsed.kind === 'oauth-github') {
+    const targetHref = deepLinkToHref(parsed);
+    if (options.inAuthGroup) {
+      router.replace(targetHref);
+    } else {
+      router.push(targetHref);
+    }
     return;
   }
 

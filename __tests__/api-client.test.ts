@@ -426,7 +426,18 @@ describe('api-client & problem-detail', () => {
           avatarUrl: null,
         }),
       )
-      .mockResolvedValueOnce(makeJsonResponse([{ id: 'ws-1', name: 'Core', role: 'OWNER' }]));
+      .mockResolvedValueOnce(
+        makeJsonResponse([
+          {
+            id: 'ws-1',
+            name: 'Core',
+            slug: 'core',
+            role: 'OWNER',
+            createdAt: '2026-01-01T00:00:00Z',
+            defaultBoardId: null,
+          },
+        ]),
+      );
 
     expect(await authApi.checkHealth()).toEqual({ module: 'auth', status: 'UP' });
     expect(await authApi.getProviders()).toEqual({ github: { enabled: true } });

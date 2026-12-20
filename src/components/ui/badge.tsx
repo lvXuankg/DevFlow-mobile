@@ -90,13 +90,14 @@ export function Badge({
         },
         style,
       ]}>
-      {icon ? (
-        <Icon name={icon} size={12} color={foregroundColor} strokeWidth={1.85} />
-      ) : dot ? (
+      {dot ? (
         <View
           testID={testID ? `${testID}-dot` : undefined}
           style={[styles.dot, { backgroundColor: foregroundColor }]}
         />
+      ) : null}
+      {icon ? (
+        <Icon name={icon} size={12} color={foregroundColor} strokeWidth={1.85} />
       ) : null}
       <AppText
         variant={sizeSpec.textVariant}

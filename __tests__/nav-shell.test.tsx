@@ -189,7 +189,14 @@ describe('M-002 Navigation Shell', () => {
         status: 'UP',
       });
       jest.spyOn(authApi, 'getWorkspaces').mockResolvedValue([
-        { id: 'ws-1', name: 'DevFlow Core', role: 'OWNER' },
+        {
+          id: 'ws-1',
+          name: 'DevFlow Core',
+          slug: 'devflow-core',
+          role: 'OWNER',
+          createdAt: '2026-01-01T00:00:00Z',
+          defaultBoardId: null,
+        },
       ]);
 
       const { queryClient, renderPromise } = renderWithProviders(

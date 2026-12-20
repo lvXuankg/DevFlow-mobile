@@ -1,4 +1,4 @@
-import { translate, type AppLocale, type TranslationKey } from '@/i18n';
+import { getCurrentLocale, translate, type AppLocale, type TranslationKey } from '@/i18n';
 import { ApiError } from '@/lib/problem-detail';
 
 export interface ErrorDescriptor {
@@ -186,6 +186,316 @@ const ERROR_CODE_MAPPINGS: Record<string, CodeMapping> = {
     isAuthError: false,
   },
 };
+
+interface FallbackCodeMapping {
+  titleKey?: TranslationKey;
+  titles?: Record<AppLocale, string>;
+  messages: Record<AppLocale, string>;
+  isRetryable: boolean;
+  isConflict: boolean;
+  isAuthError: boolean;
+}
+
+/**
+ * Phase 2 RFC 7807 error code mappings kept inline until Figma copy lands and
+ * keys are migrated into `src/i18n/{vi,en}.ts`.
+ */
+const FALLBACK_ERROR_CODE_MAPPINGS: Record<string, FallbackCodeMapping> = {
+  INVALID_CREDENTIALS: {
+    titles: { vi: 'Sai thông tin đăng nhập', en: 'Invalid credentials' },
+    messages: {
+      vi: 'Email hoặc mật khẩu không chính xác. Vui lòng kiểm tra và thử lại.',
+      en: 'Incorrect email or password. Please check and try again.',
+    },
+    isRetryable: false,
+    isConflict: false,
+    isAuthError: true,
+  },
+  INVALID_TOKEN: {
+    titleKey: 'errors.titles.unauthorized',
+    messages: {
+      vi: 'Phiên đăng nhập không còn hợp lệ. Vui lòng đăng nhập lại.',
+      en: 'Your session token is no longer valid. Please sign in again.',
+    },
+    isRetryable: false,
+    isConflict: false,
+    isAuthError: true,
+  },
+  DISPOSABLE_EMAIL: {
+    titles: { vi: 'Email không được hỗ trợ', en: 'Unsupported email domain' },
+    messages: {
+      vi: 'Không thể sử dụng địa chỉ email tạm thời. Vui lòng nhập email công việc hoặc cá nhân hợp lệ.',
+      en: 'Disposable email addresses are not allowed. Please use a valid email address.',
+    },
+    isRetryable: false,
+    isConflict: false,
+    isAuthError: false,
+  },
+  EMAIL_DOMAIN_UNDELIVERABLE: {
+    titles: { vi: 'Tên miền email không hợp lệ', en: 'Undeliverable email domain' },
+    messages: {
+      vi: 'Không thể gửi email tới tên miền này. Vui lòng kiểm tra lại địa chỉ email.',
+      en: 'Emails cannot be delivered to this domain. Please check your email address.',
+    },
+    isRetryable: false,
+    isConflict: false,
+    isAuthError: false,
+  },
+  BOT_CHALLENGE_FAILED: {
+    titles: { vi: 'Xác minh bảo mật thất bại', en: 'Security check failed' },
+    messages: {
+      vi: 'Không thể xác minh bạn không phải bot. Vui lòng thử hoàn thành lại bước kiểm tra.',
+      en: 'Security verification failed. Please complete the challenge and try again.',
+    },
+    isRetryable: true,
+    isConflict: false,
+    isAuthError: false,
+  },
+  VERIFICATION_TOKEN_INVALID: {
+    titles: { vi: 'Liên kết xác minh không hợp lệ', en: 'Invalid verification link' },
+    messages: {
+      vi: 'Liên kết xác minh email không hợp lệ hoặc đã được sử dụng.',
+      en: 'This email verification link is invalid or has already been used.',
+    },
+    isRetryable: false,
+    isConflict: false,
+    isAuthError: false,
+  },
+  VERIFICATION_TOKEN_EXPIRED: {
+    titles: { vi: 'Liên kết xác minh đã hết hạn', en: 'Verification link expired' },
+    messages: {
+      vi: 'Liên kết xác minh email đã hết hạn. Vui lòng yêu cầu gửi lại email mới.',
+      en: 'This email verification link has expired. Please request a new one.',
+    },
+    isRetryable: false,
+    isConflict: false,
+    isAuthError: false,
+  },
+  RESET_TOKEN_INVALID: {
+    titles: { vi: 'Liên kết đặt lại không hợp lệ', en: 'Invalid reset link' },
+    messages: {
+      vi: 'Liên kết đặt lại mật khẩu không hợp lệ hoặc đã được sử dụng.',
+      en: 'This password reset link is invalid or has already been used.',
+    },
+    isRetryable: false,
+    isConflict: false,
+    isAuthError: false,
+  },
+  RESET_TOKEN_EXPIRED: {
+    titles: { vi: 'Liên kết đặt lại đã hết hạn', en: 'Reset link expired' },
+    messages: {
+      vi: 'Liên kết đặt lại mật khẩu đã hết hạn. Vui lòng gửi yêu cầu mới.',
+      en: 'This password reset link has expired. Please request a new one.',
+    },
+    isRetryable: false,
+    isConflict: false,
+    isAuthError: false,
+  },
+  VALIDATION_FAILED: {
+    titles: { vi: 'Dữ liệu chưa hợp lệ', en: 'Validation failed' },
+    messages: {
+      vi: 'Một số trường thông tin chưa đúng định dạng. Vui lòng kiểm tra lại.',
+      en: 'Some fields are invalid. Please review your input and try again.',
+    },
+    isRetryable: false,
+    isConflict: false,
+    isAuthError: false,
+  },
+  MALFORMED_REQUEST: {
+    titles: { vi: 'Yêu cầu không hợp lệ', en: 'Malformed request' },
+    messages: {
+      vi: 'Dữ liệu gửi lên không đúng định dạng. Vui lòng thử lại.',
+      en: 'The request payload could not be parsed. Please try again.',
+    },
+    isRetryable: false,
+    isConflict: false,
+    isAuthError: false,
+  },
+  INVALID_PARAMETER: {
+    titles: { vi: 'Tham số không hợp lệ', en: 'Invalid parameter' },
+    messages: {
+      vi: 'Một tham số trong yêu cầu không hợp lệ. Vui lòng kiểm tra lại.',
+      en: 'A request parameter is invalid. Please try again.',
+    },
+    isRetryable: false,
+    isConflict: false,
+    isAuthError: false,
+  },
+  ACCESS_DENIED: {
+    titleKey: 'errors.titles.forbidden',
+    messages: {
+      vi: 'Bạn không có quyền truy cập vào tài nguyên này.',
+      en: 'You do not have permission to access this resource.',
+    },
+    isRetryable: false,
+    isConflict: false,
+    isAuthError: false,
+  },
+  INTERNAL_ERROR: {
+    titleKey: 'errors.titles.serviceUnavailable',
+    messages: {
+      vi: 'Máy chủ đang gặp sự cố nội bộ. Vui lòng thử lại sau ít phút.',
+      en: 'The server encountered an internal error. Please try again shortly.',
+    },
+    isRetryable: true,
+    isConflict: false,
+    isAuthError: false,
+  },
+  OAUTH_PKCE_INVALID: {
+    titles: { vi: 'Phiên GitHub không hợp lệ', en: 'Invalid GitHub session' },
+    messages: {
+      vi: 'Xác thực bảo mật PKCE thất bại. Vui lòng bắt đầu lại đăng nhập GitHub.',
+      en: 'PKCE security verification failed. Please restart GitHub sign-in.',
+    },
+    isRetryable: false,
+    isConflict: false,
+    isAuthError: false,
+  },
+  OAUTH_HANDOFF_INVALID: {
+    titles: { vi: 'Mã đăng nhập GitHub hết hạn', en: 'GitHub sign-in expired' },
+    messages: {
+      vi: 'Mã trao đổi GitHub không hợp lệ hoặc đã hết hạn. Vui lòng thử lại.',
+      en: 'The GitHub sign-in code is invalid or expired. Please try again.',
+    },
+    isRetryable: false,
+    isConflict: false,
+    isAuthError: false,
+  },
+  OAUTH_STATE_INVALID: {
+    titles: { vi: 'Phiên xác thực không khớp', en: 'OAuth state mismatch' },
+    messages: {
+      vi: 'Trạng thái bảo mật GitHub không khớp hoặc đã hết hạn. Vui lòng thử lại.',
+      en: 'The GitHub OAuth state did not match or expired. Please try again.',
+    },
+    isRetryable: false,
+    isConflict: false,
+    isAuthError: false,
+  },
+  OAUTH_CANCELLED: {
+    titles: { vi: 'Đã huỷ đăng nhập GitHub', en: 'GitHub sign-in cancelled' },
+    messages: {
+      vi: 'Bạn đã huỷ quá trình xác thực bằng GitHub.',
+      en: 'GitHub authentication was cancelled.',
+    },
+    isRetryable: false,
+    isConflict: false,
+    isAuthError: false,
+  },
+  OAUTH_PROVIDER_UNAVAILABLE: {
+    titleKey: 'errors.titles.serviceUnavailable',
+    messages: {
+      vi: 'Dịch vụ đăng nhập GitHub hiện tạm gián đoạn. Vui lòng thử lại sau.',
+      en: 'GitHub sign-in is temporarily unavailable. Please try again later.',
+    },
+    isRetryable: true,
+    isConflict: false,
+    isAuthError: false,
+  },
+  GITHUB_EMAIL_UNVERIFIED: {
+    titles: { vi: 'Email GitHub chưa xác minh', en: 'Unverified GitHub email' },
+    messages: {
+      vi: 'Email chính trên tài khoản GitHub của bạn chưa được xác minh.',
+      en: 'Your primary GitHub email address is not verified.',
+    },
+    isRetryable: false,
+    isConflict: false,
+    isAuthError: false,
+  },
+  EMAIL_DOMAIN_REJECTED: {
+    titles: { vi: 'Tên miền email bị từ chối', en: 'Email domain rejected' },
+    messages: {
+      vi: 'Tên miền email từ tài khoản GitHub này không được phép đăng nhập.',
+      en: 'The email domain associated with this GitHub account is not allowed.',
+    },
+    isRetryable: false,
+    isConflict: false,
+    isAuthError: false,
+  },
+  GITHUB_ACCOUNT_LINK_REQUIRED: {
+    titles: { vi: 'Cần liên kết tài khoản', en: 'Account linking required' },
+    messages: {
+      vi: 'Email này đã có tài khoản DevFlow. Vui lòng đăng nhập bằng mật khẩu để liên kết GitHub.',
+      en: 'An account with this email already exists. Sign in with password to link GitHub.',
+    },
+    isRetryable: false,
+    isConflict: false,
+    isAuthError: false,
+  },
+  GITHUB_IDENTITY_IN_USE: {
+    titles: { vi: 'GitHub đã được liên kết', en: 'GitHub already in use' },
+    messages: {
+      vi: 'Tài khoản GitHub này đã được liên kết với một người dùng DevFlow khác.',
+      en: 'This GitHub account is already linked to another DevFlow user.',
+    },
+    isRetryable: false,
+    isConflict: false,
+    isAuthError: false,
+  },
+  GITHUB_ALREADY_LINKED: {
+    titles: { vi: 'Đã liên kết GitHub', en: 'GitHub already linked' },
+    messages: {
+      vi: 'Tài khoản DevFlow này đã được liên kết với GitHub.',
+      en: 'This DevFlow account is already linked to GitHub.',
+    },
+    isRetryable: false,
+    isConflict: false,
+    isAuthError: false,
+  },
+  INVITATION_INVALID: {
+    titles: { vi: 'Lời mời không hợp lệ', en: 'Invalid invitation' },
+    messages: {
+      vi: 'Liên kết mời tham gia không gian làm việc không hợp lệ hoặc đã bị thu hồi.',
+      en: 'This workspace invitation link is invalid or has been revoked.',
+    },
+    isRetryable: false,
+    isConflict: false,
+    isAuthError: false,
+  },
+  INVITATION_EXPIRED: {
+    titles: { vi: 'Lời mời đã hết hạn', en: 'Invitation expired' },
+    messages: {
+      vi: 'Lời mời tham gia không gian làm việc đã hết hạn. Hãy nhờ quản trị viên gửi lại.',
+      en: 'This workspace invitation has expired. Ask an admin to send a new one.',
+    },
+    isRetryable: false,
+    isConflict: false,
+    isAuthError: false,
+  },
+  INVALID_NOTIFICATION_REQUEST: {
+    titles: { vi: 'Cài đặt thông báo không hợp lệ', en: 'Invalid notification setting' },
+    messages: {
+      vi: 'Thông tin cấu hình thông báo chưa hợp lệ. Vui lòng kiểm tra khung giờ và thử lại.',
+      en: 'The notification request is invalid. Please review your settings and try again.',
+    },
+    isRetryable: false,
+    isConflict: false,
+    isAuthError: false,
+  },
+  DEVICE_NOT_FOUND: {
+    titleKey: 'errors.titles.notFound',
+    messages: {
+      vi: 'Không tìm thấy thiết bị nhận thông báo đẩy này.',
+      en: 'The registered push notification device was not found.',
+    },
+    isRetryable: false,
+    isConflict: false,
+    isAuthError: false,
+  },
+  NOTIFICATION_PREFERENCES_CONFLICT: {
+    titleKey: 'errors.titles.conflict',
+    messages: {
+      vi: 'Cài đặt thông báo vừa được cập nhật trên thiết bị khác. Hãy tải lại trước khi lưu.',
+      en: 'Notification preferences were updated on another device. Reload before saving.',
+    },
+    isRetryable: false,
+    isConflict: true,
+    isAuthError: false,
+  },
+};
+
+function resolveFallbackLocale(locale?: AppLocale): AppLocale {
+  return locale ?? getCurrentLocale();
+}
 
 function normalizeRetryAfterSeconds(value: unknown): number | undefined {
   if (typeof value === 'number' && Number.isFinite(value) && value > 0) {
@@ -404,6 +714,25 @@ export function resolveErrorDescriptor(
       return {
         title: tForLocale(mapping.titleKey, locale),
         message: tForLocale(messageKey, locale, params),
+        retryAfterSeconds,
+        isRetryable: mapping.isRetryable,
+        isConflict: mapping.isConflict || error.status === 412 || error.status === 428,
+        isAuthError: mapping.isAuthError || error.status === 401,
+        code,
+        status: error.status,
+      };
+    }
+
+    if (code && Object.prototype.hasOwnProperty.call(FALLBACK_ERROR_CODE_MAPPINGS, code)) {
+      const mapping = FALLBACK_ERROR_CODE_MAPPINGS[code];
+      const activeLocale = resolveFallbackLocale(locale);
+      const title = mapping.titleKey
+        ? tForLocale(mapping.titleKey, locale)
+        : mapping.titles?.[activeLocale] ?? tForLocale('errors.titles.unknown', locale);
+
+      return {
+        title,
+        message: mapping.messages[activeLocale],
         retryAfterSeconds,
         isRetryable: mapping.isRetryable,
         isConflict: mapping.isConflict || error.status === 412 || error.status === 428,

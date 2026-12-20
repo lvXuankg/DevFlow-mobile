@@ -27,7 +27,84 @@ export interface AuthProvidersResponse {
 export interface WorkspaceSummary {
   id: string;
   name: string;
+  slug: string;
   role: string;
+  createdAt: string;
+  defaultBoardId: string | null;
+}
+
+export interface RegisterRequest {
+  email: string;
+  password: string;
+  fullName?: string | null;
+  turnstileToken?: string | null;
+}
+
+export interface RegisterResponse {
+  email: string;
+  status: 'PENDING_VERIFICATION';
+  message: string;
+}
+
+export interface VerifyEmailRequest {
+  token: string;
+  newPassword: string;
+}
+
+export interface ResendVerificationRequest {
+  email: string;
+}
+
+export interface ForgotPasswordRequest {
+  email: string;
+  turnstileToken?: string | null;
+}
+
+export interface ResetPasswordRequest {
+  token: string;
+  newPassword: string;
+}
+
+export interface MessageResponse {
+  message: string;
+}
+
+export interface MobileOAuthAuthorizeRequest {
+  codeChallenge: string;
+  codeChallengeMethod: 'S256';
+  redirectUri: 'devflow://oauth/github/callback';
+  state: string;
+}
+
+export interface MobileOAuthAuthorizeResponse {
+  authorizationUrl: string;
+}
+
+export interface MobileOAuthExchangeRequest {
+  code: string;
+  codeVerifier: string;
+}
+
+export type OAuthFailureCode =
+  | 'OAUTH_STATE_INVALID'
+  | 'OAUTH_CANCELLED'
+  | 'OAUTH_PROVIDER_UNAVAILABLE'
+  | 'GITHUB_EMAIL_UNVERIFIED'
+  | 'EMAIL_DOMAIN_REJECTED'
+  | 'GITHUB_ACCOUNT_LINK_REQUIRED'
+  | 'GITHUB_IDENTITY_IN_USE'
+  | 'GITHUB_ALREADY_LINKED'
+  | 'REAUTHENTICATION_FAILED';
+
+export interface InvitationPreviewResponse {
+  workspaceName: string;
+  role: string;
+  inviterName: string;
+  expiresAt: string;
+}
+
+export interface InvitationAcceptRequest {
+  token: string;
 }
 
 export interface ProblemDetail {

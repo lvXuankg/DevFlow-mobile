@@ -19,6 +19,7 @@ export const queryKeys = {
     providers: () => ['auth', 'providers'] as const,
     me: () => ['auth', 'me'] as const,
     sessions: () => ['auth', 'sessions'] as const,
+    invitationPreview: (tokenKey: string) => ['auth', 'invitation-preview', tokenKey] as const,
   },
 
   workspaces: {
@@ -42,6 +43,13 @@ export const queryKeys = {
     list: (filters?: NotificationListFilters) =>
       ['notifications', 'list', filters ?? {}] as const,
     unreadCount: () => ['notifications', 'unread-count'] as const,
+    preferences: () => ['notifications', 'preferences'] as const,
+    mutes: (workspaceId?: string | null) =>
+      ['notifications', 'mutes', workspaceId ?? 'all'] as const,
+    mute: (workspaceId: string, scope: string, targetId: string) =>
+      ['notifications', 'mute', workspaceId, scope, targetId] as const,
+    devices: () => ['notifications', 'devices'] as const,
+    digestPreview: () => ['notifications', 'digest-preview'] as const,
   },
 
   boards: {
@@ -61,6 +69,8 @@ export const queryKeys = {
       ['tasks', 'board', boardId, filters ?? {}] as const,
     myTasks: (workspaceId?: string | null, filters?: QueryFilterParams) =>
       ['tasks', 'my-tasks', workspaceId ?? 'all', filters ?? {}] as const,
+    me: (workspaceId?: string | null, filters?: QueryFilterParams) =>
+      ['tasks', 'me', workspaceId ?? 'all', filters ?? {}] as const,
     detail: (taskId: string) => ['tasks', 'detail', taskId] as const,
     comments: (taskId: string) => ['tasks', taskId, 'comments'] as const,
     attachments: (taskId: string) => ['tasks', taskId, 'attachments'] as const,
@@ -87,8 +97,21 @@ export const queryKeys = {
   gitci: {
     all: ['gitci'] as const,
     integrations: (workspaceId: string) => ['gitci', 'integrations', workspaceId] as const,
+    repositories: (workspaceId: string) => ['gitci', 'repositories', workspaceId] as const,
+    failureClusters: (
+      workspaceId: string,
+      repositoryId: string,
+      filters?: QueryFilterParams,
+    ) => ['gitci', 'failure-clusters', workspaceId, repositoryId, filters ?? {}] as const,
+    taskSummaries: (workspaceId: string, taskIds: readonly string[]) =>
+      ['gitci', 'task-summaries', workspaceId, [...taskIds].sort()] as const,
     taskLinks: (taskId: string) => ['gitci', 'task', taskId] as const,
-    pullRequests: (boardId: string) => ['gitci', 'prs', boardId] as const,
+    pullRequests: (scopeId: string, taskId?: string, page?: number) =>
+      taskId === undefined
+        ? (['gitci', 'prs', scopeId] as const)
+        : (['gitci', 'prs', scopeId, taskId, page ?? 0] as const),
+    pullRequestChecks: (workspaceId: string, taskId: string, prId: string) =>
+      ['gitci', 'pr-checks', workspaceId, taskId, prId] as const,
     pipelines: (boardId: string) => ['gitci', 'pipelines', boardId] as const,
   },
 

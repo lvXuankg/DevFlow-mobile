@@ -1,3 +1,5 @@
+import { useEffect, useRef, useState } from 'react';
+
 export const DEEP_LINK_SCHEME = 'devflow' as const;
 
 export type DeepLinkKind =
@@ -185,6 +187,52 @@ export function consumeDeepLinkSecret(key: string | null | undefined): string | 
 
 export function clearDeepLinkSecrets(): void {
   volatileSecrets.clear();
+}
+
+/**
+ * React 19 StrictMode-safe hook that consumes a volatile deep-link secret at most
+ * once per `secretKey` for the mounted screen instance. Caching the consumed value
+ * in a component ref prevents StrictMode's simulated double-effect invocation from
+ * losing the secret on the second pass, while keeping storage strictly in-memory
+ * (never persisted to AsyncStorage or SecureStore).
+ */
+export function useConsumedDeepLinkSecret(secretKey?: string): string | null {
+  const consumedRef = useRef<{ key: string; value: string | null } | null>(null);
+  const [secret, setSecret] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+
+    if (!secretKey) {
+      consumedRef.current = null;
+      queueMicrotask(() => {
+        if (active) {
+          setSecret(null);
+        }
+      });
+      return () => {
+        active = false;
+      };
+    }
+
+    if (consumedRef.current?.key !== secretKey) {
+      const consumed = consumeDeepLinkSecret(secretKey);
+      consumedRef.current = { key: secretKey, value: consumed };
+    }
+
+    const resolvedValue = consumedRef.current.value;
+    queueMicrotask(() => {
+      if (active) {
+        setSecret(resolvedValue);
+      }
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [secretKey]);
+
+  return secret;
 }
 
 function safeDecodeQueryComponent(raw: string): string | null {

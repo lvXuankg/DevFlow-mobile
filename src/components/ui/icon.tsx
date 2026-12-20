@@ -30,6 +30,7 @@ import {
   LayoutGrid,
   List,
   Lock,
+  Mail,
   MessageSquare,
   Moon,
   Paperclip,
@@ -111,6 +112,7 @@ export const ICON_NAMES = [
   'ScanFace',
   'Moon',
   'RotateCcw',
+  'Mail',
 ] as const;
 
 export type IconName = (typeof ICON_NAMES)[number];
@@ -212,6 +214,7 @@ export const ICON_COMPONENTS: Record<IconName, IconRenderer> = {
   ScanFace,
   Moon,
   RotateCcw,
+  Mail,
 };
 
 export interface IconProps {
