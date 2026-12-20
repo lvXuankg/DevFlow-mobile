@@ -1,6 +1,6 @@
-import { useRouter } from 'expo-router';
+import { useRouter, type Href } from 'expo-router';
 
-import { NotificationsShellScreen } from '@/components/shell';
+import { NotificationCenterScreen } from '@/components/inbox/notification-center-screen';
 
 export default function NotificationsRoute() {
   const router = useRouter();
@@ -14,8 +14,9 @@ export default function NotificationsRoute() {
   };
 
   return (
-    <NotificationsShellScreen
+    <NotificationCenterScreen
       onBack={handleBack}
+      onOpenPreferences={() => router.push('/(tabs)/inbox/preferences' as Href)}
       onOpenTask={(taskId) =>
         router.push({ pathname: '/tasks/[taskId]', params: { taskId } })
       }
