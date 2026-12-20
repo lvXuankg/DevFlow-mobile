@@ -1,16 +1,17 @@
-import { useRouter } from 'expo-router';
+import { useRouter, type Href } from 'expo-router';
 
-import { MyTasksShellScreen } from '@/components/shell';
+import { MyTasksScreen } from '@/components/discovery';
 
 export default function MyTasksTabRoute() {
   const router = useRouter();
 
   return (
-    <MyTasksShellScreen
+    <MyTasksScreen
       onOpenTask={(taskId) =>
         router.push({ pathname: '/tasks/[taskId]', params: { taskId } })
       }
-      onOpenNotifications={() => router.push('/(tabs)/inbox/notifications')}
+      onOpenSearch={() => router.push('/(tabs)/my-tasks/search' as Href)}
+      onOpenAiChat={() => router.push('/ai-chat' as Href)}
     />
   );
 }
