@@ -1,14 +1,13 @@
 import { useRouter, type Href } from 'expo-router';
-import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { BottomSheetShell } from '@/components/molecules';
 import { AppText, Button, Icon, InputField } from '@/components/ui';
 import { useWorkspaceAccountCopy } from '@/i18n/workspace-account-copy';
-import { isAllowedGitHubAuthorizeUrl } from '@/lib/url-allowlist';
 import { accountApi } from '@/lib/account-api';
 import { getErrorMessage } from '@/lib/error-messages';
+import { runGitHubAccountFlow } from '@/lib/github-account-flow';
 import { ApiError } from '@/lib/problem-detail';
 import { wipeAllLocalAccountData } from '@/stores/security-store';
 import { useWorkspaceStore } from '@/stores/workspace-store';
@@ -43,7 +42,7 @@ function DeleteAccountModalContent({
   const setActiveWorkspace = useWorkspaceStore((state) => state.setActiveWorkspace);
 
   const [password, setPassword] = useState('');
-  const [reauthToken, setReauthToken] = useState('');
+  const [reauthToken, setReauthToken] = useState<string | null>(null);
   const [confirmed, setConfirmed] = useState(false);
   const [reauthStarting, setReauthStarting] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -54,7 +53,7 @@ function DeleteAccountModalContent({
   const hasBlockers = blockingWorkspaces.length > 0 || conflictBlocked;
   const hasCredential = hasPassword
     ? password.trim().length > 0
-    : reauthToken.trim().length > 0;
+    : reauthToken !== null;
   const canDelete = visible && !hasBlockers && confirmed && hasCredential && !submitting;
 
   const handleTransferLink = (workspaceId: string) => {
@@ -68,13 +67,12 @@ function DeleteAccountModalContent({
     setErrorText(null);
     setInfoText(null);
     try {
-      const started = await accountApi.startGitHubReauth();
-      if (!isAllowedGitHubAuthorizeUrl(started.authorizationUrl)) {
-        setErrorText(copy.profile.githubUrlRejected);
+      const result = await runGitHubAccountFlow('REAUTH');
+      if (result.status === 'cancelled') {
+        setInfoText(copy.profile.githubFlowCancelled);
         return;
       }
-      await WebBrowser.openBrowserAsync(started.authorizationUrl);
-      setInfoText(copy.profile.githubBrowserOpened);
+      setReauthToken(result.completion.reauthToken);
     } catch (error) {
       setErrorText(getErrorMessage(error));
     } finally {
@@ -90,14 +88,16 @@ function DeleteAccountModalContent({
     setErrorText(null);
     try {
       await accountApi.deleteAccount(
-        hasPassword ? { password } : { reauthToken: reauthToken.trim() },
+        hasPassword ? { password } : { reauthToken: reauthToken ?? undefined },
       );
       setPassword('');
-      setReauthToken('');
+      setReauthToken(null);
       await wipeAllLocalAccountData();
       onClose();
       router.replace('/login');
     } catch (error) {
+      // The grant is single use: whatever the outcome, the next attempt needs a new one.
+      setReauthToken(null);
       if (error instanceof ApiError) {
         if (
           error.status === 409 ||
@@ -216,22 +216,20 @@ function DeleteAccountModalContent({
             leftIcon="GitHub"
             fullWidth
             loading={reauthStarting}
-            disabled={hasBlockers}
+            disabled={hasBlockers || reauthToken !== null}
             onPress={() => {
               void handleGitHubReauth();
             }}
             testID="mod-43-github-reauth-button"
           />
-          <InputField
-            label={copy.gdpr.githubReauthTokenLabel}
-            placeholder={copy.gdpr.githubReauthTokenPlaceholder}
-            value={reauthToken}
-            onChangeText={setReauthToken}
-            autoCapitalize="none"
-            autoCorrect={false}
-            disabled={hasBlockers}
-            testID="mod-43-reauth-token-input"
-          />
+          {reauthToken ? (
+            <View style={styles.reauthDone} testID="mod-43-reauth-done">
+              <Icon name="CheckCircle" size={16} color={colors.successFg} />
+              <AppText variant="bodySmall" color={colors.successFg} style={styles.flexOne}>
+                {copy.gdpr.githubReauthDone}
+              </AppText>
+            </View>
+          ) : null}
         </View>
       )}
 
@@ -281,6 +279,11 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   section: {
+    gap: SPACING.sm,
+  },
+  reauthDone: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: SPACING.sm,
   },
   alertBox: {

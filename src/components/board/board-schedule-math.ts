@@ -98,6 +98,17 @@ export function formatLocalDateKey(date: Date): string {
   return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
 }
 
+/**
+ * The schedule endpoint takes `YYYY-MM-DD` bounds and reads them as whole UTC days, so a local day is
+ * covered by the UTC days its first and last instant fall on. The views drop tasks outside their window.
+ */
+function scheduleQueryBounds(fromDate: Date, toDate: Date): { fromIso: string; toIso: string } {
+  return {
+    fromIso: toLocalDayStart(fromDate).toISOString().slice(0, 10),
+    toIso: toLocalDayEnd(toDate).toISOString().slice(0, 10),
+  };
+}
+
 export function isSameLocalDay(a: Date, b: Date): boolean {
   return (
     a.getFullYear() === b.getFullYear() &&
@@ -231,8 +242,7 @@ export function getTimelineWindow(
     toDate,
     days,
     totalDays,
-    fromIso: toLocalDayStart(fromDate).toISOString(),
-    toIso: toLocalDayEnd(toDate).toISOString(),
+    ...scheduleQueryBounds(fromDate, toDate),
   };
 }
 
@@ -425,7 +435,7 @@ function buildDayCell(date: Date, monthIndex: number, today: Date): CalendarDayC
 
 /**
  * Builds a 5–6 week Monday-first (`T2..CN`) calendar grid in the local timezone.
- * Serializes `fromIso` and `toIso` as UTC ISO-8601 strings for strict backend queries.
+ * `fromIso` and `toIso` are the UTC dates to query, see `scheduleQueryBounds`.
  */
 export function buildCalendarMonthGrid(
   anchorDate: Date,
@@ -461,8 +471,7 @@ export function buildCalendarMonthGrid(
     weeks,
     fromDate: gridStart,
     toDate: gridEnd,
-    fromIso: toLocalDayStart(gridStart).toISOString(),
-    toIso: toLocalDayEnd(gridEnd).toISOString(),
+    ...scheduleQueryBounds(gridStart, gridEnd),
   };
 }
 
@@ -484,8 +493,7 @@ export function buildCalendarWeekGrid(
     weeks: [week],
     fromDate: weekStart,
     toDate: weekEnd,
-    fromIso: toLocalDayStart(weekStart).toISOString(),
-    toIso: toLocalDayEnd(weekEnd).toISOString(),
+    ...scheduleQueryBounds(weekStart, weekEnd),
   };
 }
 

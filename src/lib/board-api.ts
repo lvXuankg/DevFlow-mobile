@@ -595,6 +595,17 @@ export interface ExportBoardOptions {
   timeoutMs?: number;
 }
 
+export function boardExportPath(
+  boardId: string,
+  format: ExportFileFormat,
+  params: { days: number; includeArchived: boolean },
+): string {
+  return (
+    `/api/v1/boards/${encodeURIComponent(boardId)}/export/${format}` +
+    `?days=${params.days}&includeArchived=${String(params.includeArchived)}`
+  );
+}
+
 export const boardApi = {
   listWorkspaceBoards,
   getBoard,

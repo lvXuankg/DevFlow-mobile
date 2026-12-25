@@ -114,6 +114,9 @@ describe('M-002 Navigation Shell', () => {
       expect(screen.getByTestId('nav-tabs-tab-inbox').props.accessibilityState).toEqual({
         selected: true,
       });
+      expect(screen.getByTestId('nav-tabs-tab-inbox').props.accessibilityLabel).toContain(
+        '3 thông báo chưa đọc'
+      );
 
       await fireEvent.press(screen.getByTestId('nav-tabs-tab-board'));
       expect(onSelectTab).toHaveBeenCalledWith('board');
@@ -132,6 +135,9 @@ describe('M-002 Navigation Shell', () => {
       expect(screen.getByText('Board')).toBeOnTheScreen();
       expect(screen.getByText('My Tasks')).toBeOnTheScreen();
       expect(screen.getByText('Workspace')).toBeOnTheScreen();
+      expect(screen.getByTestId('nav-tabs-tab-inbox').props.accessibilityLabel).toContain(
+        '3 unread notifications'
+      );
     });
   });
 

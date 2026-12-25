@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ModalDialogShell, TopAppBar } from '@/components/molecules';
 import { AppText, Badge, Button, Icon } from '@/components/ui';
+import { formatShortDate } from '@/i18n/formatters';
 import { useWorkspaceAccountCopy } from '@/i18n/workspace-account-copy';
 import {
   accountApi,
@@ -23,6 +24,7 @@ import {
 } from '@/lib/account-api';
 import { getErrorMessage } from '@/lib/error-messages';
 import { queryClient } from '@/lib/query-client';
+import { useLocaleStore } from '@/stores/locale-store';
 import { RADIUS, SPACING, TYPOGRAPHY, useDevFlowTheme } from '@/theme';
 import type { PersonalAccessTokenSummary } from '@/types/account';
 
@@ -33,6 +35,7 @@ export function PatMcpScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const copy = useWorkspaceAccountCopy();
+  const locale = useLocaleStore((state) => state.locale);
 
   const [createVisible, setCreateVisible] = useState(false);
   const [revokeTarget, setRevokeTarget] = useState<PersonalAccessTokenSummary | null>(null);
@@ -194,11 +197,11 @@ export function PatMcpScreen() {
                   </Text>
                   <AppText variant="microCaption" tone="muted">
                     {token.lastUsedAt
-                      ? copy.pat.lastUsed(new Date(token.lastUsedAt).toLocaleDateString())
+                      ? copy.pat.lastUsed(formatShortDate(token.lastUsedAt, locale, { includeYear: true }))
                       : copy.pat.neverUsed}{' '}
                     ·{' '}
                     {token.expiresAt
-                      ? copy.pat.expiresAt(new Date(token.expiresAt).toLocaleDateString())
+                      ? copy.pat.expiresAt(formatShortDate(token.expiresAt, locale, { includeYear: true }))
                       : copy.pat.neverExpires}
                   </AppText>
                 </View>

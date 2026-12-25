@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -17,9 +16,9 @@ import { ModalDialogShell, TopAppBar } from '@/components/molecules';
 import { LocaleSelector } from '@/components/shell/locale-selector';
 import { AppText, Avatar, Badge, Button, Icon } from '@/components/ui';
 import { useWorkspaceAccountCopy } from '@/i18n/workspace-account-copy';
-import { isAllowedGitHubAuthorizeUrl } from '@/lib/url-allowlist';
 import { accountApi, accountQueryKeys } from '@/lib/account-api';
 import { getErrorMessage } from '@/lib/error-messages';
+import { runGitHubAccountFlow } from '@/lib/github-account-flow';
 import { ApiError } from '@/lib/problem-detail';
 import { queryClient } from '@/lib/query-client';
 import { workspaceOpsApi, workspaceOpsKeys } from '@/lib/workspace-ops-api';
@@ -122,13 +121,13 @@ export function ProfileScreen() {
     setLinkingGithub(true);
     setFeedback(null);
     try {
-      const started = await accountApi.startGitHubLink();
-      if (!isAllowedGitHubAuthorizeUrl(started.authorizationUrl)) {
-        setFeedback({ tone: 'danger', text: copy.profile.githubUrlRejected });
+      const result = await runGitHubAccountFlow('LINK');
+      if (result.status === 'cancelled') {
+        setFeedback({ tone: 'info', text: copy.profile.githubFlowCancelled });
         return;
       }
-      await WebBrowser.openBrowserAsync(started.authorizationUrl);
-      setFeedback({ tone: 'info', text: copy.profile.githubBrowserOpened });
+      setFeedback({ tone: 'success', text: copy.profile.linkSuccess });
+      void queryClient.invalidateQueries({ queryKey: accountQueryKeys.signInMethods });
     } catch (error) {
       setFeedback({ tone: 'danger', text: getErrorMessage(error) ?? copy.common.retry });
     } finally {

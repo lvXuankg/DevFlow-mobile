@@ -30,6 +30,18 @@ export const BUSINESS_ERROR_COPY: Record<string, ErrorCodeCopy> = {
     vi: 'Phiên thiết lập xác thực hai lớp không còn hiệu lực. Vui lòng thiết lập lại từ đầu.',
     en: 'This authenticator setup is no longer available. Please start again.',
   },
+  GITHUB_NOT_LINKED: {
+    vi: 'Tài khoản của bạn chưa liên kết GitHub.',
+    en: 'Your account is not linked to GitHub.',
+  },
+  PASSWORD_REAUTH_REQUIRED: {
+    vi: 'Tài khoản này có mật khẩu. Hãy xác nhận bằng mật khẩu.',
+    en: 'This account has a password. Confirm with your password instead.',
+  },
+  OAUTH_URL_REJECTED: {
+    vi: 'Liên kết xác thực GitHub không hợp lệ nên đã bị chặn. Vui lòng thử lại.',
+    en: 'The GitHub link was invalid and has been blocked. Please try again.',
+  },
   LAST_SIGN_IN_METHOD: {
     vi: 'Đây là cách đăng nhập duy nhất của bạn. Hãy đặt mật khẩu trước khi hủy liên kết.',
     en: 'This is your only sign-in method. Set a password before disconnecting it.',
@@ -393,6 +405,80 @@ export const BUSINESS_ERROR_COPY: Record<string, ErrorCodeCopy> = {
     vi: 'Chưa tải được dữ liệu dự án. Vui lòng thử lại sau.',
     en: 'Project data could not be loaded. Please try again later.',
     retryable: true,
+  },
+
+  // Workspace audit log & chat webhooks
+  WORKSPACE_NOT_FOUND: {
+    vi: 'Không gian làm việc không tồn tại hoặc bạn không còn quyền truy cập.',
+    en: 'This workspace does not exist or you no longer have access.',
+  },
+  INVALID_AUDIT_FILTER: {
+    vi: 'Bộ lọc nhật ký chưa hợp lệ. Hãy đặt lại bộ lọc.',
+    en: 'The activity filter is not valid. Reset the filter and try again.',
+  },
+  INVALID_EXPORT_FORMAT: {
+    vi: 'Định dạng tệp xuất chưa được hỗ trợ.',
+    en: 'This export format is not supported.',
+  },
+  INVALID_EXPORT_PARAMETER: {
+    vi: 'Không thể xuất nhật ký với bộ lọc này. Hãy đặt lại bộ lọc.',
+    en: 'The log cannot be exported with this filter. Reset the filter and try again.',
+  },
+  AUDIT_EXPORT_BUSY: {
+    vi: 'Đang có một lượt xuất nhật ký khác. Vui lòng thử lại sau ít giây.',
+    en: 'Another export is running. Please try again in a few seconds.',
+    retryable: true,
+  },
+  AUDIT_EXPORT_LIMIT_EXCEEDED: {
+    vi: 'Nhật ký quá lớn để xuất một lần (tối đa 10.000 dòng). Hãy thu hẹp bộ lọc.',
+    en: 'The log is too large to export at once (10,000 rows at most). Narrow the filter.',
+  },
+  INVALID_WEBHOOK_REQUEST: {
+    vi: 'Thông tin webhook chưa hợp lệ. Vui lòng kiểm tra lại.',
+    en: 'The webhook details are not valid. Please check them.',
+  },
+  WEBHOOK_NOT_FOUND: {
+    vi: 'Webhook này không tồn tại hoặc đã bị xóa.',
+    en: 'This webhook does not exist or was deleted.',
+  },
+  WEBHOOK_TARGET_BLOCKED: {
+    vi: 'Địa chỉ webhook này không được phép sử dụng.',
+    en: 'This webhook address is not allowed.',
+  },
+  WEBHOOK_SECRET_STORAGE_UNAVAILABLE: {
+    vi: 'Máy chủ chưa bật nơi lưu bảo mật cho webhook. Hãy liên hệ quản trị viên hệ thống.',
+    en: 'Secure webhook storage is not set up on the server. Contact your system administrator.',
+  },
+  WEBHOOK_SECRET_UNREADABLE: {
+    vi: 'Máy chủ không đọc được địa chỉ đã lưu. Hãy sửa webhook và nhập lại địa chỉ.',
+    en: 'The saved address can no longer be read. Edit the webhook and enter the address again.',
+  },
+
+  // AI tools
+  AI_SUMMARY_NO_INPUT: {
+    vi: 'Công việc chưa có mô tả hoặc bình luận để tóm tắt.',
+    en: 'This task has no description or comments to summarize yet.',
+  },
+  AI_DESCRIPTION_REQUIRED: {
+    vi: 'Hãy mô tả dự án trước khi tạo bản nháp.',
+    en: 'Describe your project before creating a draft.',
+  },
+  AI_DESCRIPTION_TOO_LONG: {
+    vi: 'Mô tả dài quá 4.000 ký tự.',
+    en: 'The description is longer than 4,000 characters.',
+  },
+  AI_DESCRIPTION_UNPLANNABLE: {
+    vi: 'AI chưa hiểu dự án từ mô tả này. Hãy nêu rõ mục tiêu và các phần việc chính.',
+    en: 'AI could not plan a board from this description. Add the goal and the main pieces of work.',
+  },
+  AI_INVALID_RESPONSE: {
+    vi: 'AI trả về kết quả không dùng được. Vui lòng thử lại.',
+    en: 'AI returned an unusable result. Please try again.',
+    retryable: true,
+  },
+  IDEMPOTENCY_KEY_CONFLICT: {
+    vi: 'Yêu cầu này đã được gửi với nội dung khác. Vui lòng gửi lại.',
+    en: 'This request was already sent with different content. Please send it again.',
   },
 
   // Generic

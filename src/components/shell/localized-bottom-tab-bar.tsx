@@ -56,6 +56,7 @@ export function LocalizedBottomTabBar({
         icon: 'Inbox',
         unreadCount,
         accessibilityLabel: t('nav.tabs.inbox'),
+        unreadAccessibilityLabel: t('inbox.triage.unreadA11y', { count: unreadCount }),
       },
       {
         key: 'board',

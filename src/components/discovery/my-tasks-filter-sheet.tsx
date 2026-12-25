@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { BottomSheetShell } from '@/components/molecules';
-import { AppText, Button, Icon, InputField } from '@/components/ui';
+import { AppText, Button, Icon, InputField, ToggleSwitch } from '@/components/ui';
 import { useDiscoveryAiCopy } from '@/i18n/discovery-ai-copy';
 import { isValidIsoDateString } from '@/lib/discovery-api';
 import { createDefaultMyTasksFilters } from '@/stores/discovery-store';
@@ -205,6 +205,27 @@ function MyTasksFilterSheetContent({
         </View>
       </View>
 
+      <View
+        style={[
+          styles.toggleCard,
+          { backgroundColor: colors.bgSurface, borderColor: colors.borderSubtle },
+        ]}>
+        <View style={styles.toggleMeta}>
+          <AppText variant="cardTitle" tone="primary">
+            {copy.filterSheet.blockedToggleLabel}
+          </AppText>
+          <AppText variant="microCaption" tone="muted">
+            {copy.filterSheet.blockedToggleHint}
+          </AppText>
+        </View>
+        <ToggleSwitch
+          value={draft.blockedOnly}
+          onValueChange={(next) => setDraft((prev) => ({ ...prev, blockedOnly: next }))}
+          accessibilityLabel={copy.filterSheet.blockedToggleLabel}
+          testID={`${testID}-blocked-toggle`}
+        />
+      </View>
+
       {/* Due date range */}
       <View style={styles.section}>
         <AppText variant="labelSmall" tone="muted">
@@ -345,6 +366,19 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  toggleCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: SPACING.md,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    padding: SPACING.md,
+  },
+  toggleMeta: {
+    flex: 1,
+    gap: 2,
   },
   dateRow: {
     flexDirection: 'row',

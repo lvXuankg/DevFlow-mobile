@@ -14,6 +14,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { AiRiskDiagnosisTarget } from '@/components/inbox/ai-risk-diagnosis-sheet';
+import { AiTaskSummarySheet } from '@/components/task-detail/ai-task-summary-sheet';
 import { AssigneePickerSheet } from '@/components/task-detail/assignee-picker-sheet';
 import {
   extractSafeHttpsLinks,
@@ -24,6 +25,7 @@ import { ScheduleEstimationSheet } from '@/components/task-detail/schedule-estim
 import { TaskLabelsPickerSheet } from '@/components/task-detail/task-labels-picker-sheet';
 import { AppText, AvatarGroup, Badge, Button, Icon, InputField } from '@/components/ui';
 import { formatShortDate } from '@/i18n';
+import { useAiToolsCopy } from '@/i18n/ai-tools-copy';
 import { getAvatarToneForId } from '@/lib/assignee-avatars';
 import { hasSameAssignees, readAssigneeIds, toAssigneeFields } from '@/lib/assignees';
 import { isTaskOverdue } from '@/lib/board-filters';
@@ -216,6 +218,7 @@ export function TaskOverviewTab({
 }: TaskOverviewTabProps) {
   const { colors, shadows } = useDevFlowTheme();
   const { t } = useTranslation();
+  const aiCopy = useAiToolsCopy();
   const locale = useLocaleStore((state) => state.locale);
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
@@ -233,6 +236,7 @@ export function TaskOverviewTab({
   const [assigneeSheetOpen, setAssigneeSheetOpen] = useState(false);
   const [labelsSheetOpen, setLabelsSheetOpen] = useState(false);
   const [scheduleSheetOpen, setScheduleSheetOpen] = useState(false);
+  const [aiSummaryOpen, setAiSummaryOpen] = useState(false);
 
   const [customDrafts, setCustomDrafts] = useState<Record<string, string>>({});
   const [customFieldErrors, setCustomFieldErrors] = useState<Record<string, string>>({});
@@ -648,6 +652,15 @@ export function TaskOverviewTab({
           selectionColor={colors.brandPrimary}
           testID={`${testID}-title-input`}
           style={[styles.titleInput, { color: colors.textPrimary }]}
+        />
+
+        <Button
+          label={aiCopy.summary.open}
+          variant="secondary"
+          size="sm"
+          leftIcon="Sparkles"
+          onPress={() => setAiSummaryOpen(true)}
+          testID={`${testID}-ai-summary`}
         />
 
         <View
@@ -1215,6 +1228,10 @@ export function TaskOverviewTab({
             />
           </View>
         </View>
+      ) : null}
+
+      {aiSummaryOpen ? (
+        <AiTaskSummarySheet taskId={task.id} onClose={() => setAiSummaryOpen(false)} />
       ) : null}
 
       <AssigneePickerSheet

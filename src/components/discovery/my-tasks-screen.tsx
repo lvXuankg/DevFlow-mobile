@@ -69,6 +69,7 @@ const QUICK_FILTER_ORDER: readonly MyTaskQuickFilter[] = [
   'all',
   'overdue',
   'highPriority',
+  'blocked',
   'byWorkspace',
   'dueSoon',
 ];
@@ -137,6 +138,7 @@ export function MyTasksScreen({
       workspaceId: filters.workspaceId,
       priority: filters.priority,
       status: filters.status,
+      blocked: filters.blockedOnly || quickFilter === 'blocked' ? true : null,
       dueFrom,
       dueTo,
       sort: filters.sort,
@@ -148,6 +150,7 @@ export function MyTasksScreen({
     queryKey: queryKeys.tasks.me(effectiveQueryParams.workspaceId, {
       priority: effectiveQueryParams.priority,
       status: effectiveQueryParams.status,
+      blocked: effectiveQueryParams.blocked,
       dueFrom: effectiveQueryParams.dueFrom,
       dueTo: effectiveQueryParams.dueTo,
       sort: effectiveQueryParams.sort,
@@ -371,14 +374,24 @@ export function MyTasksScreen({
             {item.title}
           </AppText>
 
-          {overdue ? (
+          {overdue || item.blocked ? (
             <View style={styles.flagRow}>
-              <View style={styles.inlineFlag}>
-                <Icon name="Clock" size={12} color={colors.dangerFg} />
-                <AppText variant="microCaption" tone="danger">
-                  {copy.myTasks.overdueLabel}
-                </AppText>
-              </View>
+              {overdue ? (
+                <View style={styles.inlineFlag}>
+                  <Icon name="Clock" size={12} color={colors.dangerFg} />
+                  <AppText variant="microCaption" tone="danger">
+                    {copy.myTasks.overdueLabel}
+                  </AppText>
+                </View>
+              ) : null}
+              {item.blocked ? (
+                <View style={styles.inlineFlag} testID={`my-tasks-blocked-${item.taskId}`}>
+                  <Icon name="Lock" size={12} color={colors.warningFg} />
+                  <AppText variant="microCaption" color={colors.warningFg}>
+                    {copy.myTasks.blockedLabel}
+                  </AppText>
+                </View>
+              ) : null}
             </View>
           ) : null}
 
@@ -411,7 +424,7 @@ export function MyTasksScreen({
         testID="my-tasks-top-bar"
       />
 
-      {/* 6 horizontal quick-filter chips */}
+      {/* Horizontal quick-filter chips */}
       <View style={styles.chipBarWrapper}>
         <ScrollView
           horizontal

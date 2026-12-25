@@ -7,6 +7,8 @@ export default function WorkspaceLayout() {
       <Stack.Screen name="members" />
       <Stack.Screen name="github-connections" />
       <Stack.Screen name="git-outbox" />
+      <Stack.Screen name="audit-log" />
+      <Stack.Screen name="chat-webhooks" />
       <Stack.Screen name="profile" />
       <Stack.Screen name="pat-mcp" />
       <Stack.Screen name="security" />

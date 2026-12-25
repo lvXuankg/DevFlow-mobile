@@ -91,6 +91,16 @@ export function formatShortDate(
   }
 }
 
+/** Date and minute, for logs and "last used" lines: `25/12/2026 12:55` or `Dec 25, 2026 12:55`. */
+export function formatDateTime(date: DateInput, locale: AppLocale = 'vi'): string {
+  const parsed = toDate(date);
+  if (!parsed) {
+    return '';
+  }
+  const time = `${pad2(parsed.getHours())}:${pad2(parsed.getMinutes())}`;
+  return `${formatShortDate(parsed, locale, { includeYear: true })} ${time}`;
+}
+
 export function formatRelativeTime(
   date: DateInput,
   locale: AppLocale = 'vi',

@@ -26,7 +26,7 @@ import { usePendingAuthFlowStore } from '@/stores/pending-auth-flow-store';
 import { selectIsGlobalSyncBannerVisible, useSyncStore } from '@/stores/sync-store';
 import { FONT_FAMILIES, RADIUS, SPACING, useDevFlowTheme } from '@/theme';
 
-const OAUTH_REDIRECT_URI = 'devflow://oauth/github/callback' as const;
+const GITHUB_OAUTH_REDIRECT_URI = 'devflow://oauth/github/callback' as const;
 
 type OAuthViewState =
   | { kind: 'connecting' }
@@ -297,7 +297,7 @@ export default function OAuthGithubRoute() {
       const { authorizationUrl } = await authFlowApi.mobileOAuthAuthorize({
         codeChallenge: challenge.codeChallenge,
         codeChallengeMethod: 'S256',
-        redirectUri: OAUTH_REDIRECT_URI,
+        redirectUri: GITHUB_OAUTH_REDIRECT_URI,
         state: challenge.state,
       });
 
@@ -317,7 +317,7 @@ export default function OAuthGithubRoute() {
 
       const result = await WebBrowser.openAuthSessionAsync(
         authorizationUrl,
-        OAUTH_REDIRECT_URI,
+        GITHUB_OAUTH_REDIRECT_URI,
       );
 
       if (!mountedRef.current) {

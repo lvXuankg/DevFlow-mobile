@@ -21,6 +21,7 @@ export type MyTaskQuickFilter =
   | 'all'
   | 'overdue'
   | 'highPriority'
+  | 'blocked'
   | 'byWorkspace'
   | 'dueSoon';
 
@@ -37,6 +38,8 @@ export interface MyTaskItem {
   status: ColumnStatusCategory;
   priority: TaskPriority;
   dueDate: string | null;
+  /** The task still has at least one unfinished blocker. */
+  blocked: boolean;
 }
 
 /** Mirror of `io.devflow.board.api.MyTaskPageResponse`. */
@@ -74,6 +77,7 @@ export interface MyTasksFilters {
   workspaceId: string | null;
   status: ColumnStatusCategory | null;
   priority: TaskPriority | null;
+  blockedOnly: boolean;
   dueFrom: string | null;
   dueTo: string | null;
   sort: MyTaskSortKey;
@@ -84,6 +88,8 @@ export interface MyTasksQueryParams {
   workspaceId?: string | null;
   priority?: TaskPriority | null;
   status?: ColumnStatusCategory | null;
+  /** `true` keeps only blocked tasks; omit it to return every task. */
+  blocked?: boolean | null;
   dueFrom?: string | null;
   dueTo?: string | null;
   sort?: MyTaskSortKey;

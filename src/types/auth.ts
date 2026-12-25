@@ -93,10 +93,12 @@ export interface MessageResponse {
   message: string;
 }
 
+export const GITHUB_OAUTH_REDIRECT_URI = 'devflow://oauth/github/callback' as const;
+
 export interface MobileOAuthAuthorizeRequest {
   codeChallenge: string;
   codeChallengeMethod: 'S256';
-  redirectUri: 'devflow://oauth/github/callback';
+  redirectUri: typeof GITHUB_OAUTH_REDIRECT_URI;
   state: string;
 }
 

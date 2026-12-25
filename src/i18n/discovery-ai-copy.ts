@@ -11,6 +11,7 @@ export interface DiscoveryAiCopy {
       all: string;
       overdue: string;
       highPriority: string;
+      blocked: string;
       byWorkspace: string;
       dueSoon: string;
     };
@@ -29,6 +30,7 @@ export interface DiscoveryAiCopy {
       status: string;
     };
     overdueLabel: string;
+    blockedLabel: string;
     noDueDateDay: string;
     noDueDateMonth: string;
     highPriorityNotice: string;
@@ -69,6 +71,8 @@ export interface DiscoveryAiCopy {
     dueRangeSection: string;
     dueFromLabel: string;
     dueToLabel: string;
+    blockedToggleLabel: string;
+    blockedToggleHint: string;
     duePlaceholder: string;
     dueRangeError: string;
     dateFormatError: string;
@@ -210,6 +214,7 @@ const VI_COPY: DiscoveryAiCopy = {
       all: 'Tất cả',
       overdue: 'Quá hạn',
       highPriority: 'Ưu tiên cao/khẩn',
+      blocked: 'Bị chặn',
       byWorkspace: 'Theo không gian',
       dueSoon: 'Sắp tới hạn',
     },
@@ -228,6 +233,7 @@ const VI_COPY: DiscoveryAiCopy = {
       status: 'Trạng thái',
     },
     overdueLabel: 'Quá hạn',
+    blockedLabel: 'Đang bị chặn',
     noDueDateDay: '—',
     noDueDateMonth: 'Không hạn',
     highPriorityNotice: 'Hiển thị công việc mức Cao & Khẩn cấp.',
@@ -272,6 +278,8 @@ const VI_COPY: DiscoveryAiCopy = {
     dueFromLabel: 'Từ ngày',
     dueToLabel: 'Đến ngày',
     duePlaceholder: '2026-12-31',
+    blockedToggleLabel: 'Chỉ hiện việc bị chặn',
+    blockedToggleHint: 'Việc còn phụ thuộc vào một thẻ khác chưa hoàn thành.',
     dueRangeError: 'Ngày bắt đầu không được lớn hơn ngày kết thúc.',
     dateFormatError: 'Định dạng ngày phải là YYYY-MM-DD.',
     sortSection: 'Sắp xếp theo',
@@ -428,6 +436,7 @@ const EN_COPY: DiscoveryAiCopy = {
       all: 'All',
       overdue: 'Overdue',
       highPriority: 'High / Urgent',
+      blocked: 'Blocked',
       byWorkspace: 'By workspace',
       dueSoon: 'Due soon',
     },
@@ -446,6 +455,7 @@ const EN_COPY: DiscoveryAiCopy = {
       status: 'Status',
     },
     overdueLabel: 'Overdue',
+    blockedLabel: 'Blocked',
     noDueDateDay: '—',
     noDueDateMonth: 'No due',
     highPriorityNotice: 'Showing High and Urgent priority tasks.',
@@ -490,6 +500,8 @@ const EN_COPY: DiscoveryAiCopy = {
     dueFromLabel: 'From',
     dueToLabel: 'To',
     duePlaceholder: '2026-12-31',
+    blockedToggleLabel: 'Blocked tasks only',
+    blockedToggleHint: 'Tasks that still wait for another unfinished task.',
     dueRangeError: 'Start date must not be after end date.',
     dateFormatError: 'Date must use YYYY-MM-DD format.',
     sortSection: 'Sort by',

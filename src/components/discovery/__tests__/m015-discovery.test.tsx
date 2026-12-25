@@ -71,6 +71,7 @@ const SAMPLE_MY_TASKS: MyTaskItem[] = [
     status: 'IN_PROGRESS',
     priority: 'HIGH',
     dueDate: '2026-01-01T12:00:00Z',
+    blocked: true,
   },
   {
     taskId: 'task-2',
@@ -84,6 +85,7 @@ const SAMPLE_MY_TASKS: MyTaskItem[] = [
     status: 'TODO',
     priority: 'LOW',
     dueDate: '2099-12-31T12:00:00Z',
+    blocked: false,
   },
 ];
 
@@ -309,16 +311,24 @@ describe('M-015 SCR-24, MOD-36 & SCR-25 components', () => {
     expect(onOpenSearch).toHaveBeenCalledTimes(1);
     expect(onOpenAiChat).toHaveBeenCalledTimes(1);
 
-    // `GET /tasks/me` cannot filter by blocked state, so the chip is not offered.
-    expect(queryByTestId('my-tasks-chip-blocked')).toBeNull();
+    // The server flag marks blocked tasks, and the chip asks the server to filter.
+    expect(getByTestId('my-tasks-blocked-task-1')).toBeTruthy();
+    expect(queryByTestId('my-tasks-blocked-task-2')).toBeNull();
+    expect(getSpy.mock.calls[0][0]).not.toContain('blocked=');
+    await fireEvent.press(getByTestId('my-tasks-chip-blocked'));
+    await waitFor(() =>
+      expect(getSpy.mock.calls[getSpy.mock.calls.length - 1][0]).toContain('blocked=true'),
+    );
     await fireEvent.press(getByTestId('my-tasks-chip-overdue'));
-    await waitFor(() => expect(queryByTestId('my-tasks-card-task-2')).toBeNull());
-    expect(getByTestId('my-tasks-card-task-1')).toBeTruthy();
+    await waitFor(() => {
+      expect(getByTestId('my-tasks-card-task-1')).toBeTruthy();
+      expect(queryByTestId('my-tasks-card-task-2')).toBeNull();
+    });
 
     // Open MOD-36, set priority + sort, apply -> store synced & dot appears.
     await fireEvent.press(getByTestId('my-tasks-action-filter'));
     await waitFor(() => expect(getByTestId('my-tasks-filter-sheet')).toBeTruthy());
-    expect(queryByTestId('my-tasks-filter-sheet-blocked-toggle')).toBeNull();
+    await fireEvent.press(getByTestId('my-tasks-filter-sheet-blocked-toggle'));
     await fireEvent.press(getByTestId('my-tasks-filter-sheet-priority-HIGH'));
     await fireEvent.press(getByTestId('my-tasks-filter-sheet-sort-priority'));
     await fireEvent.press(getByTestId('my-tasks-filter-sheet-direction-desc'));
@@ -327,6 +337,7 @@ describe('M-015 SCR-24, MOD-36 & SCR-25 components', () => {
     await waitFor(() => {
       const lastCallPath = getSpy.mock.calls[getSpy.mock.calls.length - 1][0];
       expect(lastCallPath).toContain('priority=HIGH');
+      expect(lastCallPath).toContain('blocked=true');
       expect(lastCallPath).toContain('sort=priority');
       expect(lastCallPath).toContain('direction=desc');
     });

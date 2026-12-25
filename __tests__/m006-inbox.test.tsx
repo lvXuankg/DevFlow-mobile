@@ -9,6 +9,7 @@ import { NotificationCenterScreen } from '@/components/inbox/notification-center
 import { NotificationPreferencesScreen } from '@/components/inbox/notification-preferences-screen';
 import { TriageInboxScreen } from '@/components/inbox/triage-inbox-screen';
 import { i18n } from '@/i18n';
+import { authApi } from '@/lib/api-client';
 import { discoveryApi } from '@/lib/discovery-api';
 import { gitciApi } from '@/lib/gitci-api';
 import { notificationApi } from '@/lib/notification-api';
@@ -20,6 +21,7 @@ import { ApiError } from '@/lib/problem-detail';
 import * as pushNotifications from '@/lib/push-notifications';
 import { queryKeys } from '@/lib/query-keys';
 import { getTaskWithEtag } from '@/lib/task-api';
+import { useAuthStore } from '@/stores/auth-store';
 import { useLocaleStore } from '@/stores/locale-store';
 import { useNotificationSnoozeStore } from '@/stores/notification-snooze-store';
 import { useSyncStore } from '@/stores/sync-store';
@@ -31,6 +33,7 @@ import type {
   NotificationPreferences,
   NotificationResponse,
 } from '@/types/notifications';
+import type { WorkspaceSummary } from '@/types/auth';
 import type { TaskResponse } from '@/types/task';
 
 jest.mock('react-native-gesture-handler/ReanimatedSwipeable', () => {
@@ -304,6 +307,7 @@ describe('M-006 SCR-09 Triage Inbox & MOD-04/MOD-05', () => {
           status: 'TODO',
           priority: 'HIGH',
           dueDate: overdueIso,
+          blocked: false,
         },
         {
           taskId: TASK_PR_ID,
@@ -317,6 +321,7 @@ describe('M-006 SCR-09 Triage Inbox & MOD-04/MOD-05', () => {
           status: 'IN_REVIEW',
           priority: 'MEDIUM',
           dueDate: new Date(Date.now() + 5 * 24 * 3_600_000).toISOString(),
+          blocked: false,
         },
       ],
       page: 0,
@@ -611,6 +616,28 @@ describe('M-006 SCR-09 Triage Inbox & MOD-04/MOD-05', () => {
     });
     expect(mockDiscoveryApi.getMyTasks).not.toHaveBeenCalled();
     expect(mockGitciApi.getGitCiRepositories).not.toHaveBeenCalled();
+  });
+
+  it('selects the first workspace itself, so the first launch already shows its risks', async () => {
+    useWorkspaceStore.setState({ activeWorkspaceId: null, activeBoardId: null });
+    useAuthStore.setState({ isAuthenticated: true, isLocked: false });
+    const getWorkspaces = jest
+      .spyOn(authApi, 'getWorkspaces')
+      .mockResolvedValue([{ id: WS_ID } as WorkspaceSummary]);
+    try {
+      const { queryByTestId } = await renderWithProviders(<TriageInboxScreen />);
+      await waitFor(() => expect(useWorkspaceStore.getState().activeWorkspaceId).toBe(WS_ID));
+      await waitFor(() =>
+        expect(discoveryApi.getMyTasks).toHaveBeenCalledWith(
+          expect.objectContaining({ workspaceId: WS_ID }),
+          expect.anything(),
+        ),
+      );
+      expect(queryByTestId('triage-no-workspace-card')).toBeNull();
+    } finally {
+      getWorkspaces.mockRestore();
+      useAuthStore.setState({ isAuthenticated: false });
+    }
   });
 
   it('renders empty state when workspace has no actionable items', async () => {

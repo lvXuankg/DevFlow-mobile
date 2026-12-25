@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { AppText } from '@/components/ui/text';
 import { ToggleSwitch } from '@/components/ui/toggle-switch';
+import { boardExportPath } from '@/lib/board-api';
 import { subscribeToBoardRealtime } from '@/lib/board-realtime';
 import {
   downloadAndShareExport,
@@ -99,15 +100,11 @@ export function BoardExportScreen({
     setNoticeMessage(null);
     setSuccessMessage(null);
 
-    const encodedBoardId = encodeURIComponent(boardId);
-    const exportPath =
-      `/api/v1/boards/${encodedBoardId}/export/${format}` +
-      `?days=${days}&includeArchived=${String(includeArchived)}`;
     const fallbackFilename = `board-${boardId.slice(0, 8)}.${format}`;
 
     try {
       const result = await downloadAndShareExport({
-        path: exportPath,
+        path: boardExportPath(boardId, format, { days, includeArchived }),
         format,
         fallbackFilename,
         dialogTitle: format === 'csv' ? 'Xuất báo cáo CSV' : 'Xuất báo cáo PDF',

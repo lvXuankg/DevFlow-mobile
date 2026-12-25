@@ -17,10 +17,12 @@ import { GlobalOutboxSheetHost } from '@/components/offline';
 import {
   GlobalSyncBannerHost,
   GlobalUndoToastHost,
+  MfaFlowHost,
   navigateToParsedDeepLink,
   resolveAuthGuardRedirect,
 } from '@/components/shell';
 import { parseDeepLink, type ParsedDeepLink } from '@/lib/deep-links';
+import { isGitHubAccountFlowInFlight } from '@/lib/github-account-flow';
 import { clearPersistedQueryCache, offlinePersistOptions } from '@/lib/offline-cache';
 import { startOfflineSyncEngine } from '@/lib/offline-sync-engine';
 import { queryClient } from '@/lib/query-client';
@@ -102,7 +104,7 @@ function RootNavigationShell({ isAppReady }: { isAppReady: boolean }) {
     let active = true;
 
     const handleIncomingUrl = (rawUrl: string | null) => {
-      if (!active || !rawUrl) {
+      if (!active || !rawUrl || isGitHubAccountFlowInFlight()) {
         return;
       }
       const parsed = parseDeepLink(rawUrl);
@@ -178,6 +180,7 @@ function RootNavigationShell({ isAppReady }: { isAppReady: boolean }) {
       <BiometricAppLockObserver />
       <GlobalOutboxSheetHost />
       <GlobalUndoToastHost />
+      <MfaFlowHost />
     </View>
   );
 }

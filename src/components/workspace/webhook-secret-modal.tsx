@@ -4,10 +4,12 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { BottomSheetShell } from '@/components/molecules';
 import { AppText, Button, Icon, InputField } from '@/components/ui';
+import { formatDateTime } from '@/i18n/formatters';
 import { useWorkspaceAccountCopy } from '@/i18n/workspace-account-copy';
 import { promptBiometricVerification } from '@/lib/biometric-lock';
 import { getErrorMessage } from '@/lib/error-messages';
 import { workspaceOpsApi } from '@/lib/workspace-ops-api';
+import { useLocaleStore } from '@/stores/locale-store';
 import { useSecurityStore } from '@/stores/security-store';
 import { RADIUS, SPACING, TYPOGRAPHY, useDevFlowTheme } from '@/theme';
 import type { BoardSummary } from '@/types/board';
@@ -78,6 +80,7 @@ function WebhookSecretModalContent({
 }) {
   const { colors } = useDevFlowTheme();
   const copy = useWorkspaceAccountCopy();
+  const locale = useLocaleStore((state) => state.locale);
   const requireBiometricForSecrets = useSecurityStore(
     (state) => state.requireBiometricForSecrets,
   );
@@ -300,7 +303,7 @@ function WebhookSecretModalContent({
               <AppText variant="bodySmall" color={colors.infoFg} style={styles.flexOne}>
                 {copy.github.gracePeriodNotice}
                 {reveal.previousSecretValidUntil
-                  ? ` (${new Date(reveal.previousSecretValidUntil).toLocaleString()})`
+                  ? ` (${formatDateTime(reveal.previousSecretValidUntil, locale)})`
                   : ''}
               </AppText>
             </View>
