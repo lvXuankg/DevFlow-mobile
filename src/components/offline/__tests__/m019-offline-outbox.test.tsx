@@ -65,7 +65,7 @@ function taskUpdateInput(taskId: string, title: string, etag = `"task-${taskId}-
     preview: title,
     method: 'PUT',
     path: `/api/v1/tasks/${taskId}`,
-    body: { title, priority: 'MEDIUM', description: null, assigneeId: null, dueDate: null },
+    body: { title, priority: 'MEDIUM', description: null, assigneeIds: [], dueDate: null },
     baseEtag: etag,
   };
 }
@@ -304,6 +304,27 @@ describe('M-019 outbox replay', () => {
     expect(conflict.serverEtag).toBe(`"task-${TASK_ID}-v7"`);
     expect(conflict.serverSnapshot?.title).toBe('server title');
     expect(useSyncStore.getState().attentionCount).toBe(1);
+  });
+
+  it('upgrades entries queued before multi-assignee support without dropping anyone', async () => {
+    const legacy = taskUpdateInput(TASK_ID, 'mine');
+    enqueueOrFail({ ...legacy, body: { title: 'mine', priority: 'MEDIUM', assigneeId: 'user-a' } });
+    const latest = makeTaskWithEtag(TASK_ID, 7, 'server title');
+    jest.spyOn(taskApiModule, 'getTaskWithEtag').mockResolvedValue({
+      ...latest,
+      data: { ...latest.data, assigneeId: 'user-a', assigneeIds: ['user-a', 'user-b'] },
+    });
+    requestSpy.mockResolvedValue(okResponse({}));
+
+    await runOutboxSync({ trigger: 'manual' });
+
+    expect(requestSpy).toHaveBeenCalledWith(
+      legacy.path,
+      expect.objectContaining({
+        ifMatch: legacy.baseEtag,
+        body: { title: 'mine', priority: 'MEDIUM', assigneeIds: ['user-a', 'user-b'] },
+      }),
+    );
   });
 
   it('holds later edits of the same task behind an unresolved conflict', async () => {

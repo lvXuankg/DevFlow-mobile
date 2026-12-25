@@ -149,6 +149,7 @@ function makeTask(overrides: Partial<TaskListItem> = {}): TaskListItem {
     title: overrides.title ?? 'Đăng nhập bằng GitHub trên điện thoại',
     priority: overrides.priority ?? 'HIGH',
     assigneeId: overrides.assigneeId ?? USER_ID_ME,
+    assigneeIds: overrides.assigneeIds ?? [overrides.assigneeId ?? USER_ID_ME],
     dueDate: overrides.dueDate ?? '2026-12-30T10:00:00Z',
     position: overrides.position ?? 0,
     statusCategory: overrides.statusCategory ?? 'TODO',
@@ -659,6 +660,8 @@ describe('M-007 BoardSwitcherSheet, QuickCaptureSheet & ColumnSettingsSheet', ()
 });
 
 describe('M-007 BoardWorkspaceScreen optimistic move, archive undo, STOMP idempotency & cleanup', () => {
+  const onNavigateBoardSection = jest.fn();
+
   function setupBoardMocks() {
     jest.spyOn(authApi, 'getWorkspaces').mockResolvedValue([
       {
@@ -735,6 +738,31 @@ describe('M-007 BoardWorkspaceScreen optimistic move, archive undo, STOMP idempo
     return { todoTask };
   }
 
+  it('hands the Plan, Reports and Automation tabs over to their own screens', async () => {
+    setupBoardMocks();
+    onNavigateBoardSection.mockClear();
+    jest.spyOn(stompClient, 'subscribeBoard').mockReturnValue(jest.fn());
+    jest.spyOn(stompClient, 'subscribeBoardPresence').mockReturnValue(jest.fn());
+
+    const { getByTestId, unmount } = await renderWithProviders(
+      <BoardWorkspaceScreen
+        onOpenTask={jest.fn()}
+        onNavigateBoardSection={onNavigateBoardSection}
+        onNavigateBoardAdmin={jest.fn()}
+      />,
+    );
+    await waitFor(() => {
+      expect(getByTestId('board-kanban-view-card-T-104')).toBeTruthy();
+    });
+
+    for (const section of ['plan', 'reports', 'automation']) {
+      await fireEvent.press(getByTestId(`board-screen-sub-nav-tab-${section}`));
+      expect(onNavigateBoardSection).toHaveBeenLastCalledWith(BOARD_ID_1, section);
+    }
+
+    await unmount();
+  });
+
   it('performs optimistic move with 5s UndoToast and rolls back on failure', async () => {
     const { todoTask } = setupBoardMocks();
     const unsubBoard = jest.fn();
@@ -749,7 +777,11 @@ describe('M-007 BoardWorkspaceScreen optimistic move, archive undo, STOMP idempo
     });
 
     const { getByTestId, queryClient, unmount } = await renderWithProviders(
-      <BoardWorkspaceScreen onOpenTask={jest.fn()} />,
+      <BoardWorkspaceScreen
+        onOpenTask={jest.fn()}
+        onNavigateBoardSection={onNavigateBoardSection}
+        onNavigateBoardAdmin={jest.fn()}
+      />,
     );
 
     await waitFor(() => {
@@ -832,7 +864,11 @@ describe('M-007 BoardWorkspaceScreen optimistic move, archive undo, STOMP idempo
     });
 
     const { getByTestId, queryClient, unmount } = await renderWithProviders(
-      <BoardWorkspaceScreen onOpenTask={jest.fn()} />,
+      <BoardWorkspaceScreen
+        onOpenTask={jest.fn()}
+        onNavigateBoardSection={onNavigateBoardSection}
+        onNavigateBoardAdmin={jest.fn()}
+      />,
     );
 
     await waitFor(() => {

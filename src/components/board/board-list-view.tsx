@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next';
 import * as Haptics from 'expo-haptics';
 import { useCallback, useMemo, useState } from 'react';
 import {
@@ -11,9 +12,10 @@ import {
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { TaskListRow, type TaskListRowAssignee } from '@/components/molecules/task-list-row';
-import { AppText, Badge, Button, Icon, type AvatarTone, type BadgeTone } from '@/components/ui';
-import { formatShortDate, getCurrentLocale } from '@/i18n';
+import { TaskListRow } from '@/components/molecules/task-list-row';
+import { AppText, Badge, Button, Icon, type BadgeTone } from '@/components/ui';
+import { formatShortDate, getCurrentLocale, type TranslationKey } from '@/i18n';
+import { buildAssigneeAvatars } from '@/lib/assignee-avatars';
 import { isTaskOverdue, sortBoardTasks } from '@/lib/board-filters';
 import { useBoardStore } from '@/stores/board-store';
 import { COMPONENT_RADIUS, RADIUS, SPACING, useDevFlowTheme } from '@/theme';
@@ -42,16 +44,6 @@ export interface BoardListViewProps {
   testID?: string;
 }
 
-const AVATAR_TONES: readonly AvatarTone[] = ['indigo', 'sky', 'violet', 'emerald'];
-
-function getAvatarToneForId(id: string): AvatarTone {
-  let hash = 0;
-  for (let i = 0; i < id.length; i += 1) {
-    hash = (hash * 31 + id.charCodeAt(i)) | 0;
-  }
-  return AVATAR_TONES[Math.abs(hash) % AVATAR_TONES.length];
-}
-
 function getStatusBadgeTone(status: ColumnStatusCategory): BadgeTone {
   switch (status) {
     case 'TODO':
@@ -78,28 +70,27 @@ function getPriorityBadgeTone(priority: TaskPriority): BadgeTone {
   }
 }
 
-const SORT_OPTIONS: readonly { key: BoardListSortKey; labelVi: string; labelEn: string }[] = [
-  { key: 'dueDate', labelVi: 'Hạn chót', labelEn: 'Due date' },
-  { key: 'priority', labelVi: 'Ưu tiên', labelEn: 'Priority' },
-  { key: 'column', labelVi: 'Cột', labelEn: 'Column' },
-  { key: 'updatedAt', labelVi: 'Cập nhật', labelEn: 'Updated' },
+const SORT_OPTIONS: readonly { key: BoardListSortKey; labelKey: TranslationKey }[] = [
+  { key: 'dueDate', labelKey: 'board.quickCreate.dueLabel' },
+  { key: 'priority', labelKey: 'board.bulk.sortPriority' },
+  { key: 'column', labelKey: 'board.bulk.sortColumn' },
+  { key: 'updatedAt', labelKey: 'board.bulk.sortUpdated' },
 ];
 
 const BULK_BAR_ACTIONS: readonly {
   action: BoardBulkActionType;
-  labelVi: string;
-  labelEn: string;
+  labelKey: TranslationKey;
   variant: 'primary' | 'secondary' | 'danger';
 }[] = [
-  { action: 'MOVE', labelVi: 'Chuyển cột', labelEn: 'Move', variant: 'primary' },
-  { action: 'PRIORITY', labelVi: 'Ưu tiên', labelEn: 'Priority', variant: 'secondary' },
-  { action: 'ASSIGN', labelVi: 'Giao việc', labelEn: 'Assign', variant: 'secondary' },
-  { action: 'ARCHIVE', labelVi: 'Lưu trữ', labelEn: 'Archive', variant: 'danger' },
+  { action: 'MOVE', labelKey: 'board.bulk.actionMove', variant: 'primary' },
+  { action: 'PRIORITY', labelKey: 'board.bulk.actionPriority', variant: 'secondary' },
+  { action: 'ASSIGN', labelKey: 'board.bulk.actionAssign', variant: 'secondary' },
+  { action: 'ARCHIVE', labelKey: 'board.bulk.actionArchive', variant: 'danger' },
 ];
 
 function formatGitSummaryInline(
   summary: GitCiTaskSummary | undefined,
-  locale: 'vi' | 'en',
+  t: TFunction,
 ): string | null {
   if (!summary) {
     return null;
@@ -108,16 +99,10 @@ function formatGitSummaryInline(
   if (summary.primaryPr) {
     const statusLabel =
       summary.primaryPr.status === 'MERGED'
-        ? locale === 'en'
-          ? 'Merged'
-          : 'Đã gộp'
+        ? t('gitci.prStatus.MERGED')
         : summary.primaryPr.status === 'CLOSED'
-          ? locale === 'en'
-            ? 'Closed'
-            : 'Đã đóng'
-          : locale === 'en'
-            ? 'Open'
-            : 'Đang mở';
+          ? t('gitci.prStatus.CLOSED')
+          : t('gitci.prStatus.OPEN');
     parts.push(`PR #${summary.primaryPr.prNumber} · ${statusLabel}`);
   }
   if (summary.ci) {
@@ -125,17 +110,13 @@ function formatGitSummaryInline(
     if (ciStatus === 'FAILED' || ciStatus === 'TIMED_OUT') {
       parts.push(
         summary.ci.failedRunCount > 0
-          ? locale === 'en'
-            ? `${summary.ci.failedRunCount} CI fail`
-            : `${summary.ci.failedRunCount} lỗi CI`
-          : locale === 'en'
-            ? 'CI failed'
-            : 'CI lỗi',
+          ? t('gitci.ciSummaryFailedRuns', { count: summary.ci.failedRunCount })
+          : t('gitci.ciSummaryFailed'),
       );
     } else if (ciStatus === 'SUCCESS') {
-      parts.push(locale === 'en' ? 'CI passed' : 'CI đạt');
+      parts.push(t('gitci.ciSummaryPassed'));
     } else if (ciStatus === 'RUNNING' || ciStatus === 'PENDING') {
-      parts.push(locale === 'en' ? 'CI running' : 'CI đang chạy');
+      parts.push(t('gitci.ciSummaryRunning'));
     }
   }
   return parts.length > 0 ? parts.join(' · ') : null;
@@ -270,20 +251,13 @@ export function BoardListView({
     ({ item }: ListRenderItemInfo<TaskListItem>) => {
       const column = columnById.get(item.columnId);
       const statusLabel = column?.name ?? item.statusCategory;
-      const member = item.assigneeId ? memberById.get(item.assigneeId) : undefined;
-      const assignee: TaskListRowAssignee | undefined = member
-        ? {
-            name: member.fullName,
-            uri: member.avatarUrl,
-            tone: getAvatarToneForId(member.userId),
-          }
-        : undefined;
+      const assignees = buildAssigneeAvatars(item, (userId) => memberById.get(userId));
 
       const overdue = isTaskOverdue(item);
       const dueStr = item.dueDate ? formatShortDate(item.dueDate, locale) : '';
       const gitInline = formatGitSummaryInline(
         gitSummariesByTaskId?.[item.id],
-        locale,
+        t,
       );
 
       const subtitleParts: string[] = [];
@@ -311,7 +285,7 @@ export function BoardListView({
           priorityTone={getPriorityBadgeTone(item.priority)}
           subtitle={subtitleParts.length > 0 ? subtitleParts.join(' · ') : undefined}
           isOverdue={overdue}
-          assignee={assignee}
+          assignees={assignees}
           selectable={!selectionDisabled}
           selected={isSelected}
           onToggleSelect={() => handleToggleSelect(item.id)}
@@ -356,7 +330,7 @@ export function BoardListView({
         {SORT_OPTIONS.map((option) => {
           const isActive = listSortBy === option.key;
           const arrow = isActive ? (listSortDirection === 'asc' ? ' ↑' : ' ↓') : '';
-          const label = `${locale === 'en' ? option.labelEn : option.labelVi}${arrow}`;
+          const label = `${t(option.labelKey)}${arrow}`;
           return (
             <Pressable
               key={option.key}
@@ -534,7 +508,7 @@ export function BoardListView({
                 key={item.action}
                 variant={item.variant}
                 size="sm"
-                label={locale === 'en' ? item.labelEn : item.labelVi}
+                label={t(item.labelKey)}
                 onPress={() => onOpenBulkAction(item.action)}
                 testID={`${testID}-bulk-action-${item.action}`}
                 style={styles.bulkActionButton}

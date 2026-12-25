@@ -52,6 +52,7 @@ export interface BinaryApiResponseWithMeta {
 type TokenRefreshListener = (accessToken: string) => void;
 
 let inFlightRefresh: Promise<string | null> | null = null;
+let inFlightSessionRotation: Promise<string | null> | null = null;
 let unauthorizedHandler: (() => void) | null = null;
 const tokenRefreshListeners = new Set<TokenRefreshListener>();
 
@@ -284,7 +285,7 @@ async function rawBinaryRequestWithMeta(
   });
 }
 
-export async function refreshAccessTokenSingleFlight(): Promise<string | null> {
+async function refreshStoredTokens(): Promise<string | null> {
   if (!inFlightRefresh) {
     inFlightRefresh = (async () => {
       const { refreshToken } = await tokenStorage.getTokens();
@@ -309,6 +310,69 @@ export async function refreshAccessTokenSingleFlight(): Promise<string | null> {
     })();
   }
   return inFlightRefresh;
+}
+
+export async function refreshAccessTokenSingleFlight(): Promise<string | null> {
+  if (inFlightSessionRotation) {
+    // The stored refresh token may already be revoked; wait for the replacement session instead.
+    const rotatedAccessToken = await inFlightSessionRotation;
+    if (rotatedAccessToken) {
+      return rotatedAccessToken;
+    }
+  }
+  return refreshStoredTokens();
+}
+
+/**
+ * Sends an authenticated POST whose response replaces the whole session (e.g. change password,
+ * which revokes every existing token). While it runs, other requests and the STOMP client that hit
+ * a 401 wait for the new tokens, so a revoked refresh token never signs the user out.
+ */
+export async function postSessionRotation(
+  path: string,
+  body: unknown,
+  options: ApiClientCallOptions = {},
+): Promise<AuthResponse> {
+  const rotate = async (): Promise<AuthResponse> => {
+    if (inFlightRefresh) {
+      // Otherwise its older tokens could be saved after the new ones.
+      await inFlightRefresh;
+    }
+    const send = (token: string | null) =>
+      rawRequestWithMeta<AuthResponse>(path, { ...options, method: 'POST', body, token });
+
+    let response: ApiResponseWithMeta<AuthResponse>;
+    try {
+      response = await send((await tokenStorage.getTokens()).accessToken);
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.status !== 401) {
+        throw error;
+      }
+      const nextAccessToken = await refreshStoredTokens();
+      if (!nextAccessToken) {
+        throw error;
+      }
+      response = await send(nextAccessToken);
+    }
+
+    await tokenStorage.saveTokens(response.data.accessToken, response.data.refreshToken);
+    notifyTokenRefresh(response.data.accessToken);
+    return response.data;
+  };
+
+  const rotation = rotate();
+  const gate = rotation.then(
+    (response) => response.accessToken,
+    () => null,
+  );
+  inFlightSessionRotation = gate;
+  try {
+    return await rotation;
+  } finally {
+    if (inFlightSessionRotation === gate) {
+      inFlightSessionRotation = null;
+    }
+  }
 }
 
 export async function apiRequestWithMeta<T>(

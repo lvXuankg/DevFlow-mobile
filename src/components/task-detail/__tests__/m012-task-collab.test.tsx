@@ -584,7 +584,7 @@ describe('M-012 Task Collaboration (SCR-19, SCR-20, MOD-25, MOD-27)', () => {
             branchName="feat/oauth-pkce"
             attemptCount={2}
             taskId={TASK_ID}
-            onOpenAiFailureSummary={jest.fn()}
+            onOpenSuggestedFix={jest.fn()}
           />,
         );
 
@@ -702,7 +702,7 @@ describe('M-012 Task Collaboration (SCR-19, SCR-20, MOD-25, MOD-27)', () => {
     });
 
     it('renders full PR card, reviewers, CI checks, MOD-27 sheet, AI summary CTA, and git activity', async () => {
-      const onOpenAiFailureSummary = jest.fn();
+      const onOpenSuggestedFix = jest.fn();
       mockedGitCiApi.getTaskPullRequests.mockResolvedValue({
         workspaceId: WORKSPACE_ID,
         taskId: TASK_ID,
@@ -802,7 +802,7 @@ describe('M-012 Task Collaboration (SCR-19, SCR-20, MOD-25, MOD-27)', () => {
         <TaskGitCiTab
           taskId={TASK_ID}
           workspaceId={WORKSPACE_ID}
-          onOpenAiFailureSummary={onOpenAiFailureSummary}
+          onOpenSuggestedFix={onOpenSuggestedFix}
         />,
       );
 
@@ -819,14 +819,10 @@ describe('M-012 Task Collaboration (SCR-19, SCR-20, MOD-25, MOD-27)', () => {
       expect(getByText('PR #48 · feat/oauth-pkce')).toBeTruthy();
       expect(getByText('3 commits')).toBeTruthy();
 
-      // Summarize failure CTA calls parent callback
-      await fireEvent.press(getByTestId('task-gitci-tab-summarize-failure'));
-      expect(onOpenAiFailureSummary).toHaveBeenCalledWith(
-        expect.objectContaining({
-          id: '55501',
-          taskId: TASK_ID,
-          clusterLabel: 'ci/backend-test',
-        }),
+      // The check id (55501) is not a workflow run id: the failed run of the head commit is sent.
+      await fireEvent.press(getByTestId('task-gitci-tab-suggest-fix'));
+      expect(onOpenSuggestedFix).toHaveBeenCalledWith(
+        expect.objectContaining({ taskId: TASK_ID, pipelineId: '777' }),
       );
 
       // Tapping check row opens MOD-27 sheet

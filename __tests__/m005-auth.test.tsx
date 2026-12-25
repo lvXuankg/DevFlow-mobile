@@ -88,6 +88,7 @@ jest.mock('@/lib/auth-api', () => ({
     getProviders: jest.fn(),
     getMe: jest.fn(),
     login: jest.fn(),
+    verifyMfaChallenge: jest.fn(),
     register: jest.fn(),
     verifyEmail: jest.fn(),
     resendVerification: jest.fn(),
@@ -494,6 +495,34 @@ describe('M-005 Auth Recovery, GitHub PKCE, Invitations & MOD-03', () => {
         });
         expect(mockRouter.replace).toHaveBeenCalledWith('/(tabs)/inbox');
       });
+    });
+
+    it('opens the MFA screen without saving a session when GitHub sign-in needs a second factor', async () => {
+      const setSessionSpy = jest.spyOn(useAuthStore.getState(), 'setSession');
+      setSessionSpy.mockClear();
+      let sentState = '';
+      mockedAuthApi.mobileOAuthAuthorize.mockImplementation(async (req) => {
+        sentState = req.state;
+        return { authorizationUrl: 'https://github.com/login/oauth/authorize?state=' + req.state };
+      });
+      mockOpenAuthSessionAsync.mockImplementation(async () => ({
+        type: 'success',
+        url: `devflow://oauth/github/callback?code=handoff-xyz&state=${encodeURIComponent(sentState)}`,
+      }));
+      mockedAuthApi.mobileOAuthExchange.mockResolvedValue({
+        code: 'MFA_REQUIRED',
+        challenge: 'challenge-gh',
+        expiresAt: new Date(Date.now() + 60_000).toISOString(),
+      });
+
+      const { queryClient } = await renderWithProviders(<OAuthGithubRoute />);
+      activeQueryClient = queryClient;
+
+      await waitFor(() => {
+        expect(mockRouter.replace).toHaveBeenCalledWith('/(auth)/mfa');
+      });
+      expect(usePendingAuthFlowStore.getState().pendingMfa?.challenge).toBe('challenge-gh');
+      expect(setSessionSpy).not.toHaveBeenCalled();
     });
 
     it('rejects OAuth state mismatch with 52:748 and never exchanges code', async () => {

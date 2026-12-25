@@ -176,16 +176,6 @@ export function MembersScreen() {
               <Badge label={copy.members.youBadge} tone="neutral" size="sm" />
             ) : null}
           </View>
-          {member.githubLogin ? (
-            <AppText variant="microCaption" tone="secondary" numberOfLines={1}>
-              @{member.githubLogin}
-            </AppText>
-          ) : null}
-          {member.email ? (
-            <AppText variant="microCaption" tone="muted" numberOfLines={1}>
-              {member.email}
-            </AppText>
-          ) : null}
         </View>
         <View style={styles.rowRight}>
           {renderRoleBadge(member.role)}

@@ -1,3 +1,4 @@
+import { readAssigneeIds } from '@/lib/assignees';
 import type { BoardScheduleTaskItem, TaskListItem } from '@/types/board';
 
 export type TimelineZoom = 'week' | 'twoWeeks' | 'month';
@@ -596,6 +597,7 @@ export function scheduleTaskToTaskListItem(
     title: task.title,
     priority: task.priority,
     assigneeId: task.assigneeId,
+    assigneeIds: readAssigneeIds(task),
     dueDate: task.dueDate,
     position: task.position,
     statusCategory: task.statusCategory,

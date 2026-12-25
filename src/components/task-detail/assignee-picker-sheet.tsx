@@ -5,9 +5,11 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import { BottomSheetShell } from '@/components/molecules';
 import { AppText, Avatar, Badge, Button, Icon, InputField } from '@/components/ui';
+import { getAvatarToneForId } from '@/lib/assignee-avatars';
+import { addAssigneeId, MAX_TASK_ASSIGNEES } from '@/lib/assignees';
+import { getErrorMessage } from '@/lib/error-messages';
 import { queryKeys } from '@/lib/query-keys';
 import { taskApi } from '@/lib/task-api';
-import { useLocaleStore } from '@/stores/locale-store';
 import { RADIUS, SPACING, useDevFlowTheme } from '@/theme';
 import type { WorkspaceMemberSummary } from '@/types/task';
 
@@ -26,43 +28,38 @@ function formatMemberHandle(fullName: string, userId: string): string {
   return `@${userId.slice(0, 8)}`;
 }
 
-function getAvatarTone(index: number): 'indigo' | 'sky' | 'violet' | 'emerald' {
-  const tones = ['indigo', 'sky', 'violet', 'emerald'] as const;
-  return tones[index % tones.length];
-}
-
 export interface AssigneePickerSheetProps {
   visible: boolean;
   onClose: () => void;
   workspaceId: string;
-  selectedAssigneeId: string | null;
+  /** Current assignees in order; the first one is the primary assignee. */
+  selectedMembers: readonly WorkspaceMemberSummary[];
   currentUserId: string | null;
   currentUserName?: string | null;
   currentUserAvatarUrl?: string | null;
   readOnly?: boolean;
-  onSelect: (assignee: WorkspaceMemberSummary | null) => void;
+  onChange: (assignees: WorkspaceMemberSummary[]) => void;
   testID?: string;
 }
 
 /**
- * `MOD-21` Workspace assignee picker sheet with debounced member search,
+ * `MOD-21` Workspace multi-assignee picker sheet with debounced member search,
  * quick `Giao cho tôi` / `Bỏ giao` actions, and role badges.
  */
 export function AssigneePickerSheet({
   visible,
   onClose,
   workspaceId,
-  selectedAssigneeId,
+  selectedMembers,
   currentUserId,
   currentUserName,
   currentUserAvatarUrl = null,
   readOnly = false,
-  onSelect,
+  onChange,
   testID = 'assignee-picker-sheet',
 }: AssigneePickerSheetProps) {
   const { colors } = useDevFlowTheme();
   const { t } = useTranslation();
-  const locale = useLocaleStore((state) => state.locale);
 
   const [searchInput, setSearchInput] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
@@ -95,50 +92,73 @@ export function AssigneePickerSheet({
     staleTime: 30_000,
   });
 
-  const members = membersQuery.data?.items ?? [];
+  const selectedIds = selectedMembers.map((member) => member.userId);
+  const limitReached = selectedIds.length >= MAX_TASK_ASSIGNEES;
+  const loadedMembers = membersQuery.data?.items ?? [];
+  // Only the first page is loaded, so keep selected people visible even when they are not on it.
+  const members =
+    debouncedQuery.length === 0
+      ? [
+          ...selectedMembers.filter(
+            (selected) => !loadedMembers.some((member) => member.userId === selected.userId),
+          ),
+          ...loadedMembers,
+        ]
+      : loadedMembers;
+
+  const handleToggleMember = (member: WorkspaceMemberSummary) => {
+    if (readOnly) {
+      return;
+    }
+    if (selectedIds.includes(member.userId)) {
+      onChange(selectedMembers.filter((selected) => selected.userId !== member.userId));
+      return;
+    }
+    if (addAssigneeId(selectedIds, member.userId)) {
+      onChange([...selectedMembers, member]);
+    }
+  };
 
   const handleAssignToMe = () => {
-    if (!currentUserId || readOnly) {
+    if (!currentUserId || readOnly || selectedIds.includes(currentUserId)) {
       return;
     }
     const matched = members.find((member) => member.userId === currentUserId);
-    onSelect(
+    handleToggleMember(
       matched ?? {
         userId: currentUserId,
-        fullName: currentUserName?.trim() || (locale === 'en' ? 'Me' : 'Tôi'),
+        fullName: currentUserName?.trim() || t('taskDetail.assigneePicker.meFallback'),
         avatarUrl: currentUserAvatarUrl,
         role: 'MEMBER',
       },
     );
-    handleClose();
   };
 
   const handleUnassign = () => {
     if (readOnly) {
       return;
     }
-    onSelect(null);
-    handleClose();
+    onChange([]);
   };
-
-  const handleSelectMember = (member: WorkspaceMemberSummary) => {
-    if (readOnly) {
-      return;
-    }
-    onSelect(member);
-    handleClose();
-  };
-
-  const emptyMessage =
-    locale === 'en' ? 'No matching members found.' : 'Không tìm thấy thành viên phù hợp.';
-  const errorMessage =
-    locale === 'en' ? 'Unable to load workspace members.' : 'Không tải được danh sách thành viên.';
 
   return (
     <BottomSheetShell
       visible={visible}
       onClose={handleClose}
       title={t('taskDetail.assigneePicker.title')}
+      subtitle={t('taskDetail.assigneePicker.selectedCount', {
+        count: selectedIds.length,
+        max: MAX_TASK_ASSIGNEES,
+      })}
+      footer={
+        <Button
+          variant="primary"
+          size="lg"
+          label={t('common.done')}
+          onPress={handleClose}
+          testID={`${testID}-done`}
+        />
+      }
       surfaceVariant="surface"
       closeAccessibilityLabel={t('common.close')}
       testID={testID}>
@@ -158,7 +178,9 @@ export function AssigneePickerSheet({
           variant="secondary"
           size="md"
           label={t('taskDetail.assigneePicker.assignToMe')}
-          disabled={!currentUserId || readOnly}
+          disabled={
+            !currentUserId || readOnly || limitReached || selectedIds.includes(currentUserId)
+          }
           onPress={handleAssignToMe}
           style={styles.quickActionButton}
           testID={`${testID}-assign-me`}
@@ -167,12 +189,18 @@ export function AssigneePickerSheet({
           variant="ghost"
           size="md"
           label={t('taskDetail.assigneePicker.unassign')}
-          disabled={selectedAssigneeId === null || readOnly}
+          disabled={selectedIds.length === 0 || readOnly}
           onPress={handleUnassign}
           style={styles.quickActionButton}
           testID={`${testID}-unassign`}
         />
       </View>
+
+      {limitReached ? (
+        <AppText variant="bodySmall" tone="muted" testID={`${testID}-limit`}>
+          {t('taskDetail.assigneePicker.limitReached', { max: MAX_TASK_ASSIGNEES })}
+        </AppText>
+      ) : null}
 
       {membersQuery.isLoading ? (
         <View style={styles.stateBox} testID={`${testID}-loading`}>
@@ -184,9 +212,7 @@ export function AssigneePickerSheet({
           testID={`${testID}-error`}>
           <Icon name="AlertCircle" size={16} color={colors.dangerFg} />
           <AppText variant="bodySmall" tone="danger" style={styles.flexOne}>
-            {membersQuery.error instanceof Error && membersQuery.error.message
-              ? membersQuery.error.message
-              : errorMessage}
+            {getErrorMessage(membersQuery.error) ?? t('taskDetail.assigneePicker.loadFailed')}
           </AppText>
           <Button
             variant="ghost"
@@ -199,20 +225,21 @@ export function AssigneePickerSheet({
       ) : members.length === 0 ? (
         <View style={styles.stateBox} testID={`${testID}-empty`}>
           <AppText variant="bodySmall" tone="muted">
-            {emptyMessage}
+            {t('taskDetail.assigneePicker.empty')}
           </AppText>
         </View>
       ) : (
         <View style={styles.list}>
-          {members.map((member, index) => {
-            const isSelected = member.userId === selectedAssigneeId;
+          {members.map((member) => {
+            const isSelected = selectedIds.includes(member.userId);
+            const isDisabled = readOnly || (limitReached && !isSelected);
             return (
               <Pressable
                 key={member.userId}
-                accessibilityRole="button"
-                accessibilityState={{ selected: isSelected, disabled: readOnly }}
-                disabled={readOnly}
-                onPress={() => handleSelectMember(member)}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: isSelected, disabled: isDisabled }}
+                disabled={isDisabled}
+                onPress={() => handleToggleMember(member)}
                 testID={`${testID}-member-${member.userId}`}
                 style={({ pressed }) => [
                   styles.memberRow,
@@ -223,13 +250,14 @@ export function AssigneePickerSheet({
                         ? colors.bgSurfaceInteractive
                         : colors.bgSurfaceElevated,
                     borderColor: isSelected ? colors.brandPrimary : colors.borderSubtle,
+                    opacity: isDisabled && !readOnly ? 0.5 : 1,
                   },
                 ]}>
                 <Avatar
                   name={member.fullName}
                   uri={member.avatarUrl}
                   size="md"
-                  tone={getAvatarTone(index)}
+                  tone={getAvatarToneForId(member.userId)}
                   style={styles.avatar}
                 />
 
@@ -240,7 +268,7 @@ export function AssigneePickerSheet({
                     </AppText>
                     {member.userId === currentUserId ? (
                       <AppText variant="microCaption" tone="brand">
-                        {locale === 'en' ? '(You)' : '(Tôi)'}
+                        {t('taskDetail.assigneePicker.meSuffix')}
                       </AppText>
                     ) : null}
                   </View>

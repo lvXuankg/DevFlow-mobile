@@ -32,7 +32,6 @@ export {
 } from './sync-banner';
 export {
   TaskCard,
-  type TaskCardAssignee,
   type TaskCardChecklist,
   type TaskCardCiState,
   type TaskCardCiStatus,
@@ -43,7 +42,6 @@ export {
 } from './task-card';
 export {
   TaskListRow,
-  type TaskListRowAssignee,
   type TaskListRowProps,
 } from './task-list-row';
 export {

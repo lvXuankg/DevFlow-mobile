@@ -9,19 +9,13 @@ import {
 
 import {
   AppText,
-  Avatar,
+  AvatarGroup,
   Badge,
   Icon,
-  type AvatarTone,
+  type AvatarGroupPerson,
   type BadgeTone,
 } from '@/components/ui';
 import { RADIUS, SPACING, useDevFlowTheme } from '@/theme';
-
-export interface TaskListRowAssignee {
-  name: string;
-  uri?: string | null;
-  tone?: AvatarTone;
-}
 
 export interface TaskListRowProps {
   taskKey: string;
@@ -32,7 +26,7 @@ export interface TaskListRowProps {
   priorityTone?: BadgeTone;
   subtitle?: string;
   isOverdue?: boolean;
-  assignee?: TaskListRowAssignee;
+  assignees?: readonly AvatarGroupPerson[];
   showChevron?: boolean;
   /** Renders a leading selection checkbox for List bulk actions or My Tasks completion toggles. */
   selectable?: boolean;
@@ -57,7 +51,7 @@ export function TaskListRow({
   priorityTone = 'warning',
   subtitle,
   isOverdue = false,
-  assignee,
+  assignees = [],
   showChevron = true,
   selectable = false,
   selected = false,
@@ -199,16 +193,13 @@ export function TaskListRow({
         ) : null}
       </View>
 
-      {assignee || showChevron ? (
+      {assignees.length > 0 || showChevron ? (
         <View style={styles.rightStack}>
-          {assignee ? (
-            <Avatar
-              name={assignee.name}
-              uri={assignee.uri}
-              size="sm"
-              tone={assignee.tone ?? 'indigo'}
-            />
-          ) : null}
+          <AvatarGroup
+            people={assignees}
+            size="sm"
+            testID={testID ? `${testID}-assignees` : undefined}
+          />
 
           {showChevron ? (
             <Icon

@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { ProposalChecklistNotice } from '@/components/ai-chat/proposal-checklist-notice';
 import { AppText, Badge, Button, Icon } from '@/components/ui';
 import { useDiscoveryAiCopy } from '@/i18n/discovery-ai-copy';
 import { RADIUS, SPACING, useDevFlowTheme } from '@/theme';
@@ -18,6 +19,7 @@ export interface TaskProposalCardProps {
     proposal: ProposalTaskState,
     columnId: string,
   ) => Promise<void>;
+  onRetryChecklist: (messageId: string, proposal: ProposalTaskState) => void;
   onOpenTask?: (taskId: string) => void;
   onOpenBreakdown: (seedDescription?: string) => void;
   testID?: string;
@@ -30,6 +32,7 @@ export function TaskProposalCard({
   targetColumnId,
   onSelectTargetColumn,
   onCreateTask,
+  onRetryChecklist,
   onOpenTask,
   onOpenBreakdown,
   testID = 'task-proposal-card',
@@ -228,6 +231,11 @@ export function TaskProposalCard({
                     {proposal.errorMessage}
                   </AppText>
                 ) : null}
+                <ProposalChecklistNotice
+                  proposal={proposal}
+                  onRetry={() => onRetryChecklist(messageId, proposal)}
+                  testID={`${testID}-checklist-failed-${proposal.id}`}
+                />
               </View>
 
               <View style={styles.itemFooter}>
@@ -235,7 +243,7 @@ export function TaskProposalCard({
                   <View style={styles.createdRow}>
                     <Badge
                       label={copy.aiChat.proposal.createdBadge(
-                        proposal.createdTaskKey ?? 'TASK',
+                        proposal.createdTaskKey ?? proposal.title,
                       )}
                       tone="success"
                       size="md"

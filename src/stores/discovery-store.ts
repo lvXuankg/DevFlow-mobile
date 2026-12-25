@@ -16,7 +16,6 @@ export function createDefaultMyTasksFilters(): MyTasksFilters {
     dueTo: null,
     sort: 'dueDate',
     direction: 'asc',
-    blockedOnly: false,
   };
 }
 
@@ -63,36 +62,16 @@ export const useDiscoveryStore = create<DiscoveryStoreState>((set, get) => ({
     set(buildInitialState(userId));
   },
 
-  setQuickFilter: (quickFilter) =>
-    set((state) => ({
-      quickFilter,
-      filters: {
-        ...state.filters,
-        blockedOnly: quickFilter === 'blocked',
-      },
-    })),
+  setQuickFilter: (quickFilter) => set({ quickFilter }),
 
   setFilters: (filters) =>
     set({
       filters: { ...filters },
-      quickFilter: filters.blockedOnly ? 'blocked' : 'all',
+      quickFilter: 'all',
     }),
 
   patchFilters: (patch) =>
-    set((state) => {
-      const next: MyTasksFilters = { ...state.filters, ...patch };
-      return {
-        filters: next,
-        quickFilter:
-          patch.blockedOnly !== undefined
-            ? patch.blockedOnly
-              ? 'blocked'
-              : state.quickFilter === 'blocked'
-                ? 'all'
-                : state.quickFilter
-            : state.quickFilter,
-      };
-    }),
+    set((state) => ({ filters: { ...state.filters, ...patch } })),
 
   resetFilters: () =>
     set({

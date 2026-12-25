@@ -111,7 +111,6 @@ export interface ChatStreamMessage {
 export interface SendChatMessagePayload {
   conversationId: string;
   workspaceId: string;
-  projectId?: string;
   message: string;
 }
 

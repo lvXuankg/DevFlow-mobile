@@ -8,6 +8,7 @@ import type {
   InvitationAcceptRequest,
   InvitationPreviewResponse,
   MessageResponse,
+  MfaVerifyRequest,
   MobileOAuthAuthorizeRequest,
   MobileOAuthAuthorizeResponse,
   MobileOAuthExchangeRequest,
@@ -15,6 +16,7 @@ import type {
   RegisterResponse,
   ResendVerificationRequest,
   ResetPasswordRequest,
+  SignInResponse,
   UserSummary,
   VerifyEmailRequest,
   WorkspaceSummary,
@@ -23,6 +25,8 @@ import type {
 export interface LoginRequest {
   email: string;
   password: string;
+  /** Required by the backend whenever Turnstile is enabled. Single use. */
+  turnstileToken?: string | null;
 }
 
 export interface LogoutRequestOptions {
@@ -40,11 +44,12 @@ export const authFlowApi = {
   getMe: (signal?: AbortSignal) => apiClient.get<UserSummary>('/api/v1/auth/me', signal),
 
   login: (req: LoginRequest, signal?: AbortSignal) =>
-    apiClient.post<AuthResponse>(
+    apiClient.post<SignInResponse>(
       '/api/v1/auth/login',
       {
         email: normalizeEmail(req.email),
         password: req.password,
+        ...(req.turnstileToken ? { turnstileToken: req.turnstileToken } : {}),
       },
       {
         authenticated: false,
@@ -52,6 +57,13 @@ export const authFlowApi = {
         signal,
       },
     ),
+
+  verifyMfaChallenge: (req: MfaVerifyRequest, signal?: AbortSignal) =>
+    apiClient.post<AuthResponse>('/api/v1/auth/mfa/challenge/verify', req, {
+      authenticated: false,
+      headers: getSessionPlatformHeaders(),
+      signal,
+    }),
 
   register: (req: RegisterRequest, signal?: AbortSignal) =>
     apiClient.post<RegisterResponse>(
@@ -135,7 +147,7 @@ export const authFlowApi = {
     }),
 
   mobileOAuthExchange: (req: MobileOAuthExchangeRequest, signal?: AbortSignal) =>
-    apiClient.post<AuthResponse>('/api/v1/auth/oauth/mobile/exchange', req, {
+    apiClient.post<SignInResponse>('/api/v1/auth/oauth/mobile/exchange', req, {
       authenticated: false,
       headers: getSessionPlatformHeaders(),
       signal,

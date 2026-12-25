@@ -50,7 +50,6 @@ jest.mock('@/lib/workspace-ops-api', () => {
     workspaceOpsApi: {
       listWorkspaces: jest.fn(),
       createWorkspace: jest.fn(),
-      getWorkspaceSettings: jest.fn(),
       patchWorkspaceSettings: jest.fn(),
       deleteWorkspace: jest.fn(),
       listWorkspaceMembers: jest.fn(),

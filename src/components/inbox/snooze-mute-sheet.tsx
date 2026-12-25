@@ -105,9 +105,8 @@ function SnoozeMuteSheetBody({
   testID = 'snooze-mute-sheet',
 }: SnoozeMuteSheetProps) {
   const { colors } = useDevFlowTheme();
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const isEn = (i18n.resolvedLanguage ?? i18n.language ?? 'vi').startsWith('en');
 
   const snoozeItem = useNotificationSnoozeStore((state) => state.snoozeItem);
   const clearItemSnooze = useNotificationSnoozeStore((state) => state.clearItemSnooze);
@@ -144,7 +143,7 @@ function SnoozeMuteSheetBody({
       {
         key: 'preset-4h' as const,
         label: fourHourLabel,
-        accessibilityLabel: isEn ? `In 4 hours (${fourHourClock})` : `4 giờ nữa (${fourHourClock})`,
+        accessibilityLabel: t('inbox.snoozeModal.presetFourHoursA11y', { time: fourHourClock }),
         date: fourHoursDate,
         displayTime: fourHourClock,
       },
@@ -156,7 +155,7 @@ function SnoozeMuteSheetBody({
         displayTime: resolvedWakeTime,
       },
     ];
-  }, [isEn, referenceNowMs, resolvedWakeTime, t]);
+  }, [referenceNowMs, resolvedWakeTime, t]);
 
   const itemSnoozeKey = target?.notificationId ?? target?.taskId ?? null;
   const hasActiveSnooze = Boolean(

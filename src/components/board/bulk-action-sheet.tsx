@@ -1,11 +1,13 @@
+import type { TFunction } from 'i18next';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { BottomSheetShell } from '@/components/molecules/bottom-sheet-shell';
-import { AppText, Avatar, Badge, Button, Icon, InputField, type AvatarTone } from '@/components/ui';
-import { getCurrentLocale } from '@/i18n';
-import { ApiError } from '@/lib/problem-detail';
+import { AppText, Avatar, Badge, Button, Icon, InputField } from '@/components/ui';
+import { getAvatarToneForId } from '@/lib/assignee-avatars';
+import { addAssigneeId, MAX_TASK_ASSIGNEES } from '@/lib/assignees';
+import { getErrorMessage } from '@/lib/error-messages';
 import { RADIUS, SPACING, useDevFlowTheme } from '@/theme';
 import {
   TASK_PRIORITIES,
@@ -15,16 +17,6 @@ import {
   type TaskPriority,
 } from '@/types/board';
 import type { BulkActionSheetProps } from '@/types/phase3-contracts';
-
-const AVATAR_TONES: readonly AvatarTone[] = ['indigo', 'sky', 'violet', 'emerald'];
-
-function getAvatarToneForId(id: string): AvatarTone {
-  let hash = 0;
-  for (let i = 0; i < id.length; i += 1) {
-    hash = (hash * 31 + id.charCodeAt(i)) | 0;
-  }
-  return AVATAR_TONES[Math.abs(hash) % AVATAR_TONES.length];
-}
 
 function getStatusColor(
   status: ColumnStatusCategory,
@@ -42,16 +34,16 @@ function getStatusColor(
   }
 }
 
-function getActionSubtitle(action: BoardBulkActionType | null, locale: 'vi' | 'en'): string {
+function getActionSubtitle(action: BoardBulkActionType | null, t: TFunction): string {
   switch (action) {
     case 'MOVE':
-      return locale === 'en' ? 'Move cards to another column' : 'Chọn cột đích cho các thẻ đã chọn';
+      return t('board.bulk.subtitleMove');
     case 'ASSIGN':
-      return locale === 'en' ? 'Assign or unassign owner' : 'Chọn người phụ trách hoặc bỏ giao';
+      return t('board.bulk.subtitleAssign');
     case 'PRIORITY':
-      return locale === 'en' ? 'Change task priority' : 'Chọn mức ưu tiên mới';
+      return t('board.bulk.subtitlePriority');
     case 'ARCHIVE':
-      return locale === 'en' ? 'Archive or restore selected cards' : 'Lưu trữ hoặc khôi phục các thẻ đã chọn';
+      return t('board.bulk.subtitleArchive');
     default:
       return '';
   }
@@ -78,12 +70,11 @@ function BulkActionSheetContent({
 }: BulkActionSheetProps) {
   const { colors } = useDevFlowTheme();
   const { t } = useTranslation();
-  const locale = getCurrentLocale();
 
   const [destinationColumnId, setDestinationColumnId] = useState<string | null>(
     columns[0]?.id ?? null,
   );
-  const [assigneeId, setAssigneeId] = useState<string | null>(null);
+  const [assigneeIds, setAssigneeIds] = useState<string[]>([]);
   const [memberQuery, setMemberQuery] = useState('');
   const [priority, setPriority] = useState<TaskPriority>('MEDIUM');
   const [archived, setArchived] = useState(true);
@@ -165,7 +156,7 @@ function BulkActionSheetContent({
           });
           break;
         case 'ASSIGN':
-          response = await onSubmit({ action: 'ASSIGN', assigneeId });
+          response = await onSubmit({ action: 'ASSIGN', assigneeIds });
           break;
         case 'PRIORITY':
           response = await onSubmit({ action: 'PRIORITY', priority });
@@ -182,13 +173,7 @@ function BulkActionSheetContent({
         }
       }
     } catch (error) {
-      if (error instanceof ApiError) {
-        setSubmitError(error.message);
-      } else if (error instanceof Error) {
-        setSubmitError(error.message);
-      } else {
-        setSubmitError(t('errors.unknown'));
-      }
+      setSubmitError(getErrorMessage(error) ?? t('errors.unknown'));
     } finally {
       setSubmitting(false);
     }
@@ -237,12 +222,8 @@ function BulkActionSheetContent({
         label={
           action === 'ARCHIVE'
             ? archived
-              ? locale === 'en'
-                ? 'Archive cards'
-                : 'Lưu trữ thẻ'
-              : locale === 'en'
-                ? 'Restore cards'
-                : 'Khôi phục thẻ'
+              ? t('board.bulk.archiveCta')
+              : t('board.bulk.restoreCta')
             : t('common.confirm')
         }
         loading={submitting}
@@ -261,7 +242,7 @@ function BulkActionSheetContent({
       visible={visible}
       onClose={onClose}
       title={t('board.bulk.modalTitle', { count: selectedTaskIds.length })}
-      subtitle={getActionSubtitle(action, locale)}
+      subtitle={getActionSubtitle(action, t)}
       footer={footer}
       dismissOnBackdropPress={!submitting}
       testID={testID}>
@@ -395,16 +376,16 @@ function BulkActionSheetContent({
 
           <Pressable
             accessibilityRole="radio"
-            accessibilityState={{ selected: assigneeId === null, checked: assigneeId === null }}
-            onPress={() => setAssigneeId(null)}
+            accessibilityState={{ selected: assigneeIds.length === 0, checked: assigneeIds.length === 0 }}
+            onPress={() => setAssigneeIds([])}
             testID={`${testID}-assignee-unassigned`}
             style={[
               styles.optionRow,
               {
                 backgroundColor:
-                  assigneeId === null ? colors.brandPrimarySubtle : colors.bgSurface,
+                  assigneeIds.length === 0 ? colors.brandPrimarySubtle : colors.bgSurface,
                 borderColor:
-                  assigneeId === null ? colors.brandPrimary : colors.borderSubtle,
+                  assigneeIds.length === 0 ? colors.brandPrimary : colors.borderSubtle,
               },
             ]}>
             <View style={styles.optionLeft}>
@@ -419,19 +400,27 @@ function BulkActionSheetContent({
                 {t('taskDetail.assigneePicker.unassign')}
               </AppText>
             </View>
-            {assigneeId === null ? (
+            {assigneeIds.length === 0 ? (
               <Icon name="Check" size={18} color={colors.brandPrimary} />
             ) : null}
           </Pressable>
 
           {filteredMembers.map((member) => {
-            const isSelected = assigneeId === member.userId;
+            const isSelected = assigneeIds.includes(member.userId);
+            const limitReached = !isSelected && assigneeIds.length >= MAX_TASK_ASSIGNEES;
             return (
               <Pressable
                 key={member.userId}
-                accessibilityRole="radio"
-                accessibilityState={{ selected: isSelected, checked: isSelected }}
-                onPress={() => setAssigneeId(member.userId)}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: isSelected, disabled: limitReached }}
+                disabled={limitReached}
+                onPress={() =>
+                  setAssigneeIds((prev) =>
+                    prev.includes(member.userId)
+                      ? prev.filter((id) => id !== member.userId)
+                      : (addAssigneeId(prev, member.userId) ?? prev),
+                  )
+                }
                 testID={`${testID}-assignee-${member.userId}`}
                 style={[
                   styles.optionRow,
@@ -524,12 +513,10 @@ function BulkActionSheetContent({
               />
               <View style={styles.memberMeta}>
                 <AppText variant="cardTitle" color={archived ? colors.dangerFg : colors.textPrimary}>
-                  {locale === 'en' ? 'Archive selected cards' : 'Lưu trữ các thẻ đã chọn'}
+                  {t('board.bulk.archiveOption')}
                 </AppText>
                 <AppText variant="microCaption" tone="muted">
-                  {locale === 'en'
-                    ? 'Cards move to Archived drawer and can be restored.'
-                    : 'Thẻ sẽ chuyển vào mục Thẻ đã lưu trữ và có thể khôi phục.'}
+                  {t('board.bulk.archiveOptionHint')}
                 </AppText>
               </View>
             </View>
@@ -556,12 +543,10 @@ function BulkActionSheetContent({
               />
               <View style={styles.memberMeta}>
                 <AppText variant="cardTitle" tone="primary">
-                  {locale === 'en' ? 'Restore selected cards' : 'Khôi phục các thẻ đã chọn'}
+                  {t('board.bulk.restoreOption')}
                 </AppText>
                 <AppText variant="microCaption" tone="muted">
-                  {locale === 'en'
-                    ? 'Return archived cards back to their active columns.'
-                    : 'Đưa các thẻ đã lưu trữ quay lại cột hoạt động.'}
+                  {t('board.bulk.restoreOptionHint')}
                 </AppText>
               </View>
             </View>

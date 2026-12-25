@@ -4,6 +4,7 @@ import {
   isAbortError,
   resolveErrorDescriptor,
 } from '@/lib/error-messages';
+import { BUSINESS_ERROR_COPY } from '@/lib/error-code-copy';
 import { ApiError } from '@/lib/problem-detail';
 import { useLocaleStore } from '@/stores/locale-store';
 
@@ -135,6 +136,31 @@ describe('RFC 7807 centralized error-messages mapper', () => {
       isRetryable: true,
       message: i18n.t('errors.http.503', { lng: 'vi' }),
     });
+  });
+
+  it('explains business-rule codes in both languages without leaking raw server text', () => {
+    const wrongPassword = new ApiError('Bad Request', 400, {
+      status: 400,
+      code: 'INVALID_CURRENT_PASSWORD',
+      detail: 'Current password does not match',
+    });
+    expect(getErrorMessage(wrongPassword, 'vi')).toBe('Mật khẩu hiện tại không đúng.');
+    expect(getErrorMessage(wrongPassword, 'en')).toBe('Your current password is incorrect.');
+
+    for (const copy of Object.values(BUSINESS_ERROR_COPY)) {
+      expect(copy.vi.trim()).not.toBe('');
+      expect(copy.en.trim()).not.toBe('');
+    }
+
+    // An unknown code falls back to the HTTP status copy, never the raw server text.
+    const unknownCode = new ApiError('Not Found', 404, {
+      status: 404,
+      code: 'SOMETHING_NEW',
+      detail: 'internal: row 42 missing',
+    });
+    expect(getErrorMessage(unknownCode, 'vi')).toBe(
+      getErrorMessage(new ApiError('Not Found', 404, { status: 404 }), 'vi'),
+    );
   });
 
   it('switches localized messages cleanly between vi and en via locale parameter and store', async () => {

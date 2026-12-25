@@ -171,5 +171,7 @@ export const queryKeys = {
       ['ai', 'conversations', workspaceId ?? 'all'] as const,
     conversation: (conversationId: string) => ['ai', 'conversation', conversationId] as const,
     breakdown: (taskId: string) => ['ai', 'breakdown', taskId] as const,
+    suggestedFix: (taskId: string, pipelineId?: string | null) =>
+      ['ai', 'suggested-fix', taskId, pipelineId ?? 'latest'] as const,
   },
 } as const;

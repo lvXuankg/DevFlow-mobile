@@ -106,6 +106,7 @@ function makeTask(overrides: Partial<TaskResponse> = {}): TaskResponse {
     description: overrides.description ?? 'Mô tả ban đầu',
     priority: overrides.priority ?? 'HIGH',
     assigneeId: overrides.assigneeId ?? USER_OTHER,
+    assigneeIds: overrides.assigneeIds ?? [overrides.assigneeId ?? USER_OTHER],
     dueDate: overrides.dueDate ?? '2026-12-25T18:00:00Z',
     startDate: overrides.startDate ?? '2026-12-10T00:00:00Z',
     position: overrides.position ?? 0,
@@ -306,6 +307,36 @@ describe('TaskOverviewTab ETag lifecycle & conflict preservation', () => {
     });
   });
 
+  it('keeps every assignee when only the title changes', async () => {
+    const assigneeIds = [USER_OTHER, USER_ME, 'user-outside-first-page'];
+    const task = makeTask({ assigneeIds });
+    const updateSpy = jest
+      .spyOn(taskApi, 'updateTask')
+      .mockResolvedValueOnce({ data: task, etag: '"v2"' });
+
+    const { getByTestId } = await renderWithProviders(
+      <TaskOverviewTab
+        task={task}
+        etag={'"v1"'}
+        boardId={BOARD_ID}
+        workspaceId={WORKSPACE_ID}
+        onTaskSynced={jest.fn()}
+        testID="overview"
+      />,
+    );
+    await fireEvent.changeText(getByTestId('overview-title-input'), 'Chỉ đổi tiêu đề');
+    await fireEvent.press(getByTestId('overview-save-button'));
+
+    await waitFor(() => {
+      expect(updateSpy).toHaveBeenCalledWith(
+        TASK_ID,
+        expect.objectContaining({ title: 'Chỉ đổi tiêu đề', assigneeIds }),
+        '"v1"',
+      );
+    });
+    expect(updateSpy.mock.calls[0][1]).not.toHaveProperty('assigneeId');
+  });
+
   it('preserves user draft on HTTP 412 conflict and notifies onConflict', async () => {
     const task = makeTask({ version: 2, title: 'Bản gốc trên server' });
     const onConflict = jest.fn();
@@ -436,7 +467,7 @@ describe('TaskOverviewTab ETag lifecycle & conflict preservation', () => {
 });
 
 describe('MOD-21 AssigneePickerSheet', () => {
-  it('debounces search queries and supports Assign to me and Unassign', async () => {
+  it('debounces search queries, adds to the current list and supports Unassign', async () => {
     jest.useFakeTimers();
     const searchSpy = jest.spyOn(taskApi, 'searchWorkspaceMembers').mockResolvedValue({
       items: SAMPLE_MEMBERS,
@@ -445,7 +476,7 @@ describe('MOD-21 AssigneePickerSheet', () => {
       totalElements: 2,
       totalPages: 1,
     });
-    const onSelect = jest.fn();
+    const onChange = jest.fn();
     const onClose = jest.fn();
 
     const { getByTestId } = await renderWithProviders(
@@ -453,10 +484,10 @@ describe('MOD-21 AssigneePickerSheet', () => {
         visible
         onClose={onClose}
         workspaceId={WORKSPACE_ID}
-        selectedAssigneeId={USER_OTHER}
+        selectedMembers={[SAMPLE_MEMBERS[1]]}
         currentUserId={USER_ME}
         currentUserName="Xuan Le"
-        onSelect={onSelect}
+        onChange={onChange}
         testID="mod21"
       />,
     );
@@ -475,12 +506,42 @@ describe('MOD-21 AssigneePickerSheet', () => {
     });
 
     await fireEvent.press(getByTestId('mod21-assign-me'));
-    expect(onSelect).toHaveBeenLastCalledWith(
+    expect(onChange).toHaveBeenLastCalledWith([
+      expect.objectContaining({ userId: USER_OTHER }),
       expect.objectContaining({ userId: USER_ME, fullName: 'Xuan Le' }),
-    );
+    ]);
+    expect(onClose).not.toHaveBeenCalled();
 
     await fireEvent.press(getByTestId('mod21-unassign'));
-    expect(onSelect).toHaveBeenLastCalledWith(null);
+    expect(onChange).toHaveBeenLastCalledWith([]);
+  });
+
+  it('keeps selected people outside the first page visible and stops at 10', async () => {
+    const selected: WorkspaceMemberSummary[] = Array.from({ length: 10 }, (_, idx) => ({
+      userId: `user-${idx}`,
+      fullName: `Người ${idx}`,
+      avatarUrl: null,
+      role: 'MEMBER',
+    }));
+    const onChange = jest.fn();
+    const { getByTestId, findByTestId } = await renderWithProviders(
+      <AssigneePickerSheet
+        visible
+        onClose={jest.fn()}
+        workspaceId={WORKSPACE_ID}
+        selectedMembers={selected}
+        currentUserId={USER_ME}
+        onChange={onChange}
+        testID="mod21"
+      />,
+    );
+
+    await fireEvent.press(await findByTestId(`mod21-member-${USER_OTHER}`));
+    expect(onChange).not.toHaveBeenCalled();
+    expect(getByTestId('mod21-limit')).toBeTruthy();
+
+    await fireEvent.press(getByTestId('mod21-member-user-9'));
+    expect(onChange).toHaveBeenCalledWith(selected.slice(0, 9));
   });
 });
 
@@ -515,9 +576,11 @@ describe('MOD-22 TaskLabelsPickerSheet', () => {
       />,
     );
 
+    // The 10/10 title comes from the attached labels, so wait for the catalog itself.
     await waitFor(() => {
-      expect(getByText('Nhãn (10/10)')).toBeTruthy();
+      expect(getByTestId('mod22-label-lbl-11')).toBeTruthy();
     });
+    expect(getByText('Nhãn (10/10)')).toBeTruthy();
 
     // Attempt selecting an 11th label while capped at 10
     await fireEvent.press(getByTestId('mod22-label-lbl-11'));
@@ -682,6 +745,70 @@ describe('MOD-28 TaskConfirmModal', () => {
 });
 
 describe('TaskDetailShell integration', () => {
+  it('refreshes a clean draft on a remote update so the next save keeps the new assignees', async () => {
+    const getTaskSpy = jest.spyOn(taskApi, 'getTaskWithEtag').mockResolvedValue({
+      data: makeTask({ version: 1, title: 'Tiêu đề gốc', assigneeIds: [USER_OTHER] }),
+      etag: `"task-${TASK_ID}-v1"`,
+    });
+    const updateSpy = jest
+      .spyOn(taskApi, 'updateTask')
+      .mockRejectedValue(new ApiError('Down', 503, { status: 503 }));
+
+    const { getByTestId, queryByTestId } = await renderWithProviders(
+      <TaskDetailShell taskId={TASK_ID} onClose={jest.fn()} testID="shell" />,
+    );
+    await waitFor(() => {
+      expect(getByTestId('shell-overview-tab-title-input').props.value).toBe('Tiêu đề gốc');
+    });
+
+    getTaskSpy.mockResolvedValue({
+      data: makeTask({
+        version: 2,
+        title: 'Đồng đội đã sửa',
+        assigneeIds: [USER_OTHER, USER_ME],
+      }),
+      etag: `"task-${TASK_ID}-v2"`,
+    });
+    await act(async () => {
+      capturedRealtimeCallbacks?.onActiveTaskMutated?.(TASK_ID, {
+        schemaVersion: 1,
+        eventId: 'evt-clean',
+        type: 'CARD_UPDATED',
+        boardId: BOARD_ID,
+        occurredAt: '2026-12-10T09:00:00Z',
+        correlationId: 'corr-clean',
+        actorId: USER_OTHER,
+        data: {
+          taskId: TASK_ID,
+          columnId: COL_PROGRESS,
+          sourceColumnId: null,
+          destinationColumnId: null,
+          fromPosition: null,
+          toPosition: null,
+          affectedColumnIds: [],
+          changedFields: ['title', 'assigneeIds'],
+          refresh: ['TASK_DETAIL'],
+        },
+      });
+    });
+
+    await waitFor(() => {
+      expect(getByTestId('shell-overview-tab-title-input').props.value).toBe('Đồng đội đã sửa');
+    });
+    expect(queryByTestId('shell-overview-tab-remote-update-banner')).toBeNull();
+
+    await fireEvent.changeText(getByTestId('shell-overview-tab-title-input'), 'Tôi sửa tiếp');
+    await fireEvent.press(getByTestId('shell-overview-tab-save-button'));
+    await waitFor(() => expect(updateSpy).toHaveBeenCalled());
+    expect(updateSpy.mock.calls[0][0]).toBe(TASK_ID);
+    expect(updateSpy.mock.calls[0]).toContainEqual(
+      expect.objectContaining({
+        title: 'Tôi sửa tiếp',
+        assigneeIds: [USER_OTHER, USER_ME],
+      }),
+    );
+  });
+
   it('renders canonical 4 tabs, guards dirty exit via MOD-28, protects draft on STOMP CARD_UPDATED, and copies draft on conflict', async () => {
     const task = makeTask({ version: 1, title: 'Tiêu đề gốc' });
     const etag = `"task-${TASK_ID}-v1"`;

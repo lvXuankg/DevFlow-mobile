@@ -6,9 +6,9 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { BottomSheetShell } from '@/components/molecules';
 import { AppText, Button, Icon, InputField } from '@/components/ui';
 import { boardApi } from '@/lib/board-api';
+import { getErrorMessage } from '@/lib/error-messages';
 import { queryKeys } from '@/lib/query-keys';
 import { taskApi } from '@/lib/task-api';
-import { useLocaleStore } from '@/stores/locale-store';
 import { RADIUS, SPACING, useDevFlowTheme } from '@/theme';
 import type { TaskLabelRef } from '@/types/board';
 import { TASK_LIMITS } from '@/types/task';
@@ -53,7 +53,6 @@ function TaskLabelsPickerSheetOpen({
 }: TaskLabelsPickerSheetProps) {
   const { colors } = useDevFlowTheme();
   const { t } = useTranslation();
-  const locale = useLocaleStore((state) => state.locale);
   const queryClient = useQueryClient();
 
   const [searchText, setSearchText] = useState('');
@@ -149,11 +148,7 @@ function TaskLabelsPickerSheetOpen({
       onClose();
     } catch (error) {
       setSaveError(
-        error instanceof Error && error.message
-          ? error.message
-          : locale === 'en'
-            ? 'Unable to update task labels.'
-            : 'Không thể cập nhật nhãn thẻ.',
+        getErrorMessage(error) ?? t('taskDetail.labelsPicker.saveFailed'),
       );
     } finally {
       setSaving(false);
@@ -161,9 +156,9 @@ function TaskLabelsPickerSheetOpen({
   };
 
   const emptyMessage =
-    locale === 'en' ? 'No labels match your search.' : 'Không có nhãn phù hợp.';
+    t('taskDetail.labelsPicker.empty');
   const errorMessage =
-    locale === 'en' ? 'Unable to load board labels.' : 'Không tải được danh sách nhãn.';
+    t('taskDetail.labelsPicker.loadFailed');
 
   return (
     <BottomSheetShell
@@ -230,9 +225,7 @@ function TaskLabelsPickerSheetOpen({
           testID={`${testID}-error`}>
           <Icon name="AlertCircle" size={16} color={colors.dangerFg} />
           <AppText variant="bodySmall" tone="danger" style={styles.flexOne}>
-            {labelsQuery.error instanceof Error && labelsQuery.error.message
-              ? labelsQuery.error.message
-              : errorMessage}
+            {getErrorMessage(labelsQuery.error) ?? errorMessage}
           </AppText>
           <Button
             variant="ghost"

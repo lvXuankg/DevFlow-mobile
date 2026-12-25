@@ -1,5 +1,4 @@
 import { apiClient, apiRequest } from '@/lib/api-client';
-import { ApiError } from '@/lib/problem-detail';
 import type {
   CreatedGitHubRepositoryResponse,
   CreateInvitationRequest,
@@ -21,19 +20,6 @@ import type {
 } from '@/types/workspace-ops';
 import type { WorkspaceSummary } from '@/types/auth';
 
-/**
- * T-064 Workspace Settings (`GET/PATCH/DELETE /api/v1/workspaces/{id}`) is live in
- * sibling backend `WorkspaceSettingsController.java`. We still guard against
- * older deployments returning 404/405/501 with graceful status feedback.
- */
-export const WORKSPACE_SETTINGS_T064_ENABLED = true;
-
-/**
- * Backend gap: `GitHubRepositoryOnboardingController` currently exposes only
- * `GET`, `POST`, and `POST /{id}/rotate-secret` (no DELETE disconnect or POST /test).
- */
-export const GITHUB_WEBHOOK_TEST_AND_DISCONNECT_ENABLED = false;
-
 export const workspaceOpsKeys = {
   workspaces: ['workspaces', 'list'] as const,
   settings: (workspaceId: string) => ['workspaces', workspaceId, 'settings'] as const,
@@ -50,13 +36,6 @@ export const workspaceOpsKeys = {
   ) => ['gitci', 'outbox-failed', workspaceId, params] as const,
 } as const;
 
-export function isUnsupportedEndpointError(error: unknown): boolean {
-  return (
-    error instanceof ApiError &&
-    (error.status === 404 || error.status === 405 || error.status === 501)
-  );
-}
-
 export function listWorkspaces(signal?: AbortSignal): Promise<WorkspaceSummary[]> {
   return apiClient.get<WorkspaceSummary[]>('/api/v1/auth/workspaces', signal);
 }
@@ -68,16 +47,6 @@ export function createWorkspace(
   return apiClient.post<WorkspaceSummary>(
     '/api/v1/auth/workspaces',
     { name: request.name.trim() },
-    signal,
-  );
-}
-
-export function getWorkspaceSettings(
-  workspaceId: string,
-  signal?: AbortSignal,
-): Promise<WorkspaceSettingsResponse> {
-  return apiClient.get<WorkspaceSettingsResponse>(
-    `/api/v1/workspaces/${encodeURIComponent(workspaceId)}/settings`,
     signal,
   );
 }
@@ -321,7 +290,6 @@ export function requeueAllFailedOutbox(
 export const workspaceOpsApi = {
   listWorkspaces,
   createWorkspace,
-  getWorkspaceSettings,
   patchWorkspaceSettings,
   deleteWorkspace,
   listWorkspaceMembers,

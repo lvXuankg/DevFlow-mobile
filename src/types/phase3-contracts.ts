@@ -1,12 +1,4 @@
 import type {
-  AiRiskDiagnosisSheetProps,
-  AiRiskDiagnosisTarget,
-} from '@/components/inbox/ai-risk-diagnosis-sheet';
-import type {
-  CiFailureSummarySheetProps,
-  CiFailureSummaryTarget,
-} from '@/components/inbox/ci-failure-summary-sheet';
-import type {
   ActiveBoardFilters,
   BoardBulkActionResponse,
   BoardBulkActionType,
@@ -23,13 +15,6 @@ import type {
   TaskCommentMention,
   WorkspaceMemberSummary,
 } from '@/types/task';
-
-export type {
-  AiRiskDiagnosisSheetProps,
-  AiRiskDiagnosisTarget,
-  CiFailureSummarySheetProps,
-  CiFailureSummaryTarget,
-};
 
 /**
  * Canonical Phase 3 Task Detail 4-tab order matching Figma PG-06 (`SCR-17..20`):
@@ -118,7 +103,7 @@ export interface BulkActionSheetProps {
   onSubmit: (payload: {
     action: BoardBulkActionType;
     destinationColumnId?: string | null;
-    assigneeId?: string | null;
+    assigneeIds?: string[];
     priority?: TaskPriority | null;
     archived?: boolean;
   }) => Promise<BoardBulkActionResponse | void> | void;

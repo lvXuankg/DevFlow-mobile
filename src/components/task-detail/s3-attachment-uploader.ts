@@ -1,6 +1,7 @@
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 
+import { translate } from '@/i18n';
 import {
   ALLOWED_ATTACHMENT_MIME_TYPES,
   confirmTaskAttachment,
@@ -13,6 +14,7 @@ import {
   uploadToPresignedUrl,
   validateAttachmentCandidate,
 } from '@/lib/file-upload';
+import { getErrorMessage } from '@/lib/error-messages';
 import { createAbortError, isAbortError, isApiError } from '@/lib/problem-detail';
 import type {
   AttachmentCandidate,
@@ -391,10 +393,7 @@ export function mapAttachmentErrorMessage(error: unknown): string {
   if (status === 403) {
     return 'Bạn không có quyền thao tác với tệp đính kèm này.';
   }
-  if (error instanceof Error && error.message.trim().length > 0) {
-    return error.message;
-  }
-  return 'Không thể xử lý tệp đính kèm. Vui lòng thử lại.';
+  return getErrorMessage(error) ?? translate('taskDetail.errors.attachmentFailed');
 }
 
 export function resolvePickedFileSize(asset: PickedFileAssetLike): number {

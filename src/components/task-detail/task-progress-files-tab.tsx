@@ -29,7 +29,9 @@ import {
 } from '@/components/task-detail/s3-attachment-uploader';
 import { AppText, Badge, Button, Icon, InputField, type BadgeTone } from '@/components/ui';
 import { formatBytes } from '@/i18n/formatters';
-import { isAbortError, isApiError } from '@/lib/problem-detail';
+import { translate } from '@/i18n';
+import { getErrorMessage } from '@/lib/error-messages';
+import { isAbortError } from '@/lib/problem-detail';
 import { queryKeys } from '@/lib/query-keys';
 import {
   getOutboxFullMessage,
@@ -92,18 +94,7 @@ function mapChecklistErrorMessage(error: unknown): string {
   if (isOutboxFullError(error)) {
     return getOutboxFullMessage();
   }
-  if (isApiError(error)) {
-    if (error.code === 'CHECKLIST_LIMIT_REACHED') {
-      return `Mỗi thẻ chỉ hỗ trợ tối đa ${TASK_LIMITS.MAX_CHECKLIST_ITEMS} mục.`;
-    }
-    if (error.status === 403) {
-      return 'Bạn không có quyền chỉnh sửa danh sách kiểm tra.';
-    }
-    if (error.message.trim().length > 0) {
-      return error.message;
-    }
-  }
-  return 'Không thể cập nhật danh sách kiểm tra. Đã khôi phục trạng thái trước đó.';
+  return getErrorMessage(error) ?? translate('taskDetail.errors.checklistFailed');
 }
 
 function phaseLabel(phase: AttachmentUploadPhase): string {
@@ -430,9 +421,7 @@ export function TaskProgressFilesTab({
     onError: (error) => {
       setRemovingLinkId(null);
       setLinkError(
-        isApiError(error) && error.message.trim().length > 0
-          ? error.message
-          : 'Không thể xóa liên kết phụ thuộc.',
+        getErrorMessage(error) ?? translate('taskDetail.errors.unlinkFailed'),
       );
     },
   });

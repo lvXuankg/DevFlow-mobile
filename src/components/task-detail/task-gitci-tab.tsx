@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -11,6 +12,7 @@ import {
 } from 'react-native';
 
 import { PrCheckRunSheet } from '@/components/task-detail/pr-check-run-sheet';
+import type { SuggestedFixTarget } from '@/components/task-detail/suggested-fix-sheet';
 import {
   AppText,
   Avatar,
@@ -44,12 +46,11 @@ import type {
   TaskGitCiRunItem,
   TaskGitPrSummary,
 } from '@/types/gitci';
-import type { CiFailureSummaryTarget } from '@/types/phase3-contracts';
 
 export interface TaskGitCiTabProps {
   taskId: string;
   workspaceId: string;
-  onOpenAiFailureSummary?: (target: CiFailureSummaryTarget) => void;
+  onOpenSuggestedFix?: (target: SuggestedFixTarget) => void;
   testID?: string;
 }
 
@@ -73,7 +74,7 @@ function resolvePrStatusMeta(
 function resolveCiStatusMeta(
   status: string | null | undefined,
   conclusion: string | null | undefined,
-  locale: 'vi' | 'en',
+  t: TFunction,
 ): { tone: BadgeTone; label: string; icon: IconName; isFailure: boolean } {
   const key = (conclusion ?? status ?? '').toUpperCase();
   switch (key) {
@@ -81,7 +82,7 @@ function resolveCiStatusMeta(
     case 'PASSED':
       return {
         tone: 'success',
-        label: locale === 'en' ? 'Passed' : 'Đạt',
+        label: t('gitci.checkPassed'),
         icon: 'CheckCircle',
         isFailure: false,
       };
@@ -92,7 +93,7 @@ function resolveCiStatusMeta(
     case 'STARTUP_FAILURE':
       return {
         tone: 'danger',
-        label: locale === 'en' ? 'Failed' : 'Lỗi',
+        label: t('gitci.checkFailed'),
         icon: 'AlertTriangle',
         isFailure: true,
       };
@@ -103,7 +104,7 @@ function resolveCiStatusMeta(
     case 'WAITING':
       return {
         tone: 'info',
-        label: locale === 'en' ? 'Running' : 'Đang chạy',
+        label: t('gitci.checkRunning'),
         icon: 'Clock',
         isFailure: false,
       };
@@ -120,7 +121,7 @@ function resolveCiStatusMeta(
     default:
       return {
         tone: 'neutral',
-        label: locale === 'en' ? 'Unknown' : 'Không rõ',
+        label: t('gitci.checkUnknown'),
         icon: 'Clock',
         isFailure: false,
       };
@@ -171,7 +172,7 @@ function isFailedCheck(check: PullRequestCheck): boolean {
 export function TaskGitCiTab({
   taskId,
   workspaceId,
-  onOpenAiFailureSummary,
+  onOpenSuggestedFix,
   testID = 'task-gitci-tab',
 }: TaskGitCiTabProps) {
   const { colors } = useDevFlowTheme();
@@ -276,72 +277,38 @@ export function TaskGitCiTab({
     }
   };
 
-  const handleSummarizeFailure = () => {
-    if (!onOpenAiFailureSummary) {
-      return;
-    }
-    const failedCheck = checksQuery.data?.checks.find(isFailedCheck) ?? null;
-    const failedRun =
-      ciRuns.find((run) => run.status === 'FAILED') ?? ciRuns[0] ?? null;
+  // A check run id is not a workflow run id, so a failed check is matched to its run by commit.
+  const headFailedRunId =
+    ciRuns.find((run) => run.status === 'FAILED' && run.commitSha === headSha)?.runId ??
+    null;
 
-    if (failedCheck && activePr) {
-      onOpenAiFailureSummary({
-        id: failedCheck.id,
-        taskId,
-        repositoryName: activePr.repositoryName,
-        runNumber: failedCheck.id,
-        commitSha: headSha,
-        clusterLabel: failedCheck.name,
-        summaryText: `${failedCheck.name} · ${failedCheck.conclusion ?? failedCheck.status}`,
-        rawDetails: [
-          `PR #${activePr.prNumber}: ${activePr.title}`,
-          `Check: ${failedCheck.name}`,
-          `Status: ${failedCheck.status}`,
-          failedCheck.conclusion ? `Conclusion: ${failedCheck.conclusion}` : null,
-        ]
-          .filter((line): line is string => Boolean(line))
-          .join('\n'),
-        actionsUrl:
-          failedCheck.checkUrl && isSafeGitHubUrl(failedCheck.checkUrl)
-            ? failedCheck.checkUrl
-            : null,
-      });
-      return;
-    }
-
-    if (failedRun) {
-      onOpenAiFailureSummary({
-        id: failedRun.failureId ?? failedRun.runId,
-        taskId,
-        repositoryName: failedRun.repositoryName,
-        runNumber: failedRun.runId,
-        commitSha: failedRun.commitSha,
-        clusterLabel: `${failedRun.repositoryName} #${failedRun.runId}`,
-        attemptCount: failedRun.runAttempt,
-        summaryText: `CI ${failedRun.status} (${failedRun.providerConclusion ?? failedRun.status})`,
-        rawDetails: `Run #${failedRun.runId} · Attempt ${failedRun.runAttempt} · ${failedRun.commitSha}`,
-        actionsUrl:
-          failedRun.url && isSafeGitHubUrl(failedRun.url) ? failedRun.url : null,
-      });
-    }
+  const suggestFixForRun = (run: TaskGitCiRunItem) => {
+    onOpenSuggestedFix?.({
+      taskId,
+      pipelineId: run.runId,
+      repositoryName: run.repositoryName,
+      commitSha: run.commitSha,
+      actionsUrl: run.url,
+    });
   };
 
-  const handleOpenRunAiSummary = (run: TaskGitCiRunItem) => {
-    if (!onOpenAiFailureSummary) {
+  const handleSuggestFix = () => {
+    const failedCheck = checksQuery.data?.checks.find(isFailedCheck);
+    const failedRun =
+      ciRuns.find((run) => run.status === 'FAILED' && run.commitSha === headSha) ??
+      (failedCheck ? undefined : ciRuns.find((run) => run.status === 'FAILED'));
+
+    if (failedRun) {
+      suggestFixForRun(failedRun);
       return;
     }
-    onOpenAiFailureSummary({
-      id: run.failureId ?? run.runId,
-      taskId,
-      repositoryName: run.repositoryName,
-      runNumber: run.runId,
-      commitSha: run.commitSha,
-      clusterLabel: `${run.repositoryName} #${run.runId}`,
-      attemptCount: run.runAttempt,
-      summaryText: `${run.status} · ${run.providerConclusion ?? run.status}`,
-      rawDetails: `Commit ${run.commitSha} · Run #${run.runId}`,
-      actionsUrl: run.url && isSafeGitHubUrl(run.url) ? run.url : null,
-    });
+    if (failedCheck) {
+      onOpenSuggestedFix?.({
+        taskId,
+        repositoryName: activePr?.repositoryName ?? null,
+        commitSha: headSha,
+      });
+    }
   };
 
   const renderAvailabilityNotice = (
@@ -365,9 +332,7 @@ export function TaskGitCiTab({
               {t('gitci.notConfigured')}
             </AppText>
             <AppText variant="microCaption" tone="muted">
-              {locale === 'en'
-                ? 'Open Tab 4 (Workspace) -> Connect GitHub.'
-                : 'Mở Tab 4 (Không gian) → Kết nối GitHub.'}
+              {t('gitci.connectHint')}
             </AppText>
           </View>
         </View>
@@ -488,10 +453,10 @@ export function TaskGitCiTab({
     ciRuns[0]?.status ??
     null;
   const summaryCiMeta = summaryCiStatus
-    ? resolveCiStatusMeta(summaryCiStatus, null, locale)
+    ? resolveCiStatusMeta(summaryCiStatus, null, t)
     : null;
-  const canSummarizeFailure = Boolean(
-    onOpenAiFailureSummary &&
+  const canSuggestFix = Boolean(
+    onOpenSuggestedFix &&
       (checksQuery.data?.checks.some(isFailedCheck) ||
         ciRuns.some((run) => run.status === 'FAILED')),
   );
@@ -658,7 +623,7 @@ export function TaskGitCiTab({
                 <Button
                   variant="secondary"
                   size="sm"
-                  label={locale === 'en' ? 'Previous' : 'Trang trước'}
+                  label={t('gitci.previousPage')}
                   disabled={prPage === 0}
                   onPress={() => setPrPage((p) => Math.max(0, p - 1))}
                   testID={`${testID}-pr-prev-page`}
@@ -669,7 +634,7 @@ export function TaskGitCiTab({
                 <Button
                   variant="secondary"
                   size="sm"
-                  label={locale === 'en' ? 'Next' : 'Trang tiếp'}
+                  label={t('gitci.nextPage')}
                   disabled={!pullRequestsQuery.data?.hasMore}
                   onPress={() => setPrPage((p) => p + 1)}
                   testID={`${testID}-pr-next-page`}
@@ -725,9 +690,7 @@ export function TaskGitCiTab({
                   )
                 ) : checksQuery.data.reviewers.length === 0 ? (
                   <AppText variant="bodySmall" tone="muted">
-                    {locale === 'en'
-                      ? 'No reviewers assigned yet.'
-                      : 'Chưa có người duyệt.'}
+                    {t('gitci.noReviewers')}
                   </AppText>
                 ) : (
                   <View
@@ -775,15 +738,14 @@ export function TaskGitCiTab({
                   <AppText variant="eyebrow" tone="muted">
                     {t('gitci.checksHeading')}
                   </AppText>
-                  {onOpenAiFailureSummary ? (
+                  {canSuggestFix ? (
                     <Button
-                      variant={canSummarizeFailure ? 'primary' : 'secondary'}
+                      variant="primary"
                       size="sm"
                       leftIcon="Sparkles"
-                      label={t('gitci.summarizeFailure')}
-                      disabled={!canSummarizeFailure}
-                      onPress={handleSummarizeFailure}
-                      testID={`${testID}-summarize-failure`}
+                      label={t('gitci.suggestFix')}
+                      onPress={handleSuggestFix}
+                      testID={`${testID}-suggest-fix`}
                     />
                   ) : null}
                 </View>
@@ -795,9 +757,7 @@ export function TaskGitCiTab({
                   )
                 ) : checksQuery.data.checks.length === 0 ? (
                   <AppText variant="bodySmall" tone="muted">
-                    {locale === 'en'
-                      ? 'No CI check runs reported yet.'
-                      : 'Chưa có kết quả kiểm thử CI.'}
+                    {t('gitci.noChecks')}
                   </AppText>
                 ) : (
                   <View
@@ -812,7 +772,7 @@ export function TaskGitCiTab({
                       const ciMeta = resolveCiStatusMeta(
                         check.status,
                         check.conclusion,
-                        locale,
+                        t,
                       );
                       const duration = formatDurationShort(check.durationMillis);
                       const toneColor =
@@ -955,7 +915,7 @@ export function TaskGitCiTab({
         {ciRuns.length > 0 ? (
           <View style={styles.section} testID={`${testID}-ci-runs-section`}>
             <AppText variant="eyebrow" tone="muted">
-              {locale === 'en' ? 'Recent CI Runs' : 'Lần chạy CI gần đây'}
+              {t('gitci.recentRunsHeading')}
             </AppText>
             <View
               style={[
@@ -969,7 +929,7 @@ export function TaskGitCiTab({
                 const runMeta = resolveCiStatusMeta(
                   run.status,
                   run.providerConclusion,
-                  locale,
+                  t,
                 );
                 const safeRunUrl = run.url ? isSafeGitHubUrl(run.url) : false;
                 return (
@@ -997,17 +957,16 @@ export function TaskGitCiTab({
                         tone="muted"
                         selectable
                         style={styles.monoText}>
-                        {locale === 'en'
-                          ? `${run.commitSha.slice(0, 7)} · Attempt ${run.runAttempt}`
-                          : `${run.commitSha.slice(0, 7)} · Lần ${run.runAttempt}`}
+                        {`${run.commitSha.slice(0, 7)} · ${t('gitci.attempt', { attempt: run.runAttempt })}`}
                       </AppText>
                     </View>
-                    {run.status === 'FAILED' && onOpenAiFailureSummary ? (
+                    {run.status === 'FAILED' && onOpenSuggestedFix ? (
                       <Pressable
                         accessibilityRole="button"
-                        accessibilityLabel={t('gitci.summarizeFailure')}
+                        accessibilityLabel={t('gitci.suggestFix')}
+                        testID={`${testID}-run-suggest-fix-${run.runId}`}
                         hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
-                        onPress={() => handleOpenRunAiSummary(run)}>
+                        onPress={() => suggestFixForRun(run)}>
                         <Icon
                           name="Sparkles"
                           size={16}
@@ -1053,7 +1012,8 @@ export function TaskGitCiTab({
         headSha={headSha}
         branchName={activePrActivity?.sourceBranch ?? null}
         taskId={taskId}
-        onOpenAiFailureSummary={onOpenAiFailureSummary}
+        pipelineId={headFailedRunId}
+        onOpenSuggestedFix={onOpenSuggestedFix}
         testID={`${testID}-check-sheet`}
       />
     </View>

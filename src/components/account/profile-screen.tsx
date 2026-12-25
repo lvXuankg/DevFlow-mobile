@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
   Pressable,
@@ -13,6 +14,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ModalDialogShell, TopAppBar } from '@/components/molecules';
+import { LocaleSelector } from '@/components/shell/locale-selector';
 import { AppText, Avatar, Badge, Button, Icon } from '@/components/ui';
 import { useWorkspaceAccountCopy } from '@/i18n/workspace-account-copy';
 import { isAllowedGitHubAuthorizeUrl } from '@/lib/url-allowlist';
@@ -65,6 +67,7 @@ export function ProfileScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const copy = useWorkspaceAccountCopy();
+  const { t } = useTranslation();
 
   const authUser = useAuthStore((state) => state.user);
 
@@ -422,6 +425,19 @@ export function ProfileScreen() {
         </View>
 
         <View
+          testID="profile-language-card"
+          style={[
+            styles.card,
+            shadows.card,
+            { backgroundColor: colors.bgSurface, borderColor: colors.borderSubtle },
+          ]}>
+          <AppText variant="headingSmall" tone="primary">
+            {t('common.language')}
+          </AppText>
+          <LocaleSelector testIDPrefix="profile-locale" />
+        </View>
+
+        <View
           testID="profile-gdpr-danger-zone"
           style={[
             styles.dangerCard,
@@ -449,9 +465,13 @@ export function ProfileScreen() {
         visible={editModal.visible}
         initialTab={editModal.tab}
         user={user}
+        hasPassword={hasPassword}
         onClose={() => setEditModal((prev) => ({ ...prev, visible: false }))}
-        onUpdated={() => {
-          void queryClient.invalidateQueries({ queryKey: accountQueryKeys.me });
+        onUpdated={(kind) => {
+          setFeedback({
+            tone: 'success',
+            text: kind === 'password' ? copy.profile.passwordUpdated : copy.profile.profileUpdated,
+          });
         }}
       />
 

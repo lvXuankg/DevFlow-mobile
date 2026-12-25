@@ -13,6 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import '@/i18n';
 import { AuthAlertModal } from '@/components/auth/auth-alert-modal';
 import { BotChallengeModal } from '@/components/auth/bot-challenge-modal';
+import { BotChallengeRow } from '@/components/auth/bot-challenge-row';
 import { PasswordChecklist } from '@/components/auth/password-checklist';
 import { AppStatusBar } from '@/components/molecules';
 import { AppText, Button, Icon, InputField } from '@/components/ui';
@@ -131,7 +132,6 @@ export default function RegisterScreen() {
         .getState()
         .setPrefillEmail(response?.email || normalizedEmail);
       setPassword('');
-      setTurnstileToken(null);
       router.replace('/(auth)/verify-email');
     } catch (error) {
       if (error instanceof ApiError) {
@@ -154,7 +154,6 @@ export default function RegisterScreen() {
         }
 
         if (error.code === 'BOT_CHALLENGE_FAILED') {
-          setTurnstileToken(null);
           setErrorMessage(getErrorMessage(error));
           return;
         }
@@ -177,6 +176,8 @@ export default function RegisterScreen() {
         setErrorMessage(resolved);
       }
     } finally {
+      // Turnstile tokens are single use, whatever the outcome of the request was.
+      setTurnstileToken(null);
       setSubmitting(false);
     }
   };
@@ -291,41 +292,11 @@ export default function RegisterScreen() {
           />
 
           {isTurnstileRequired ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={
-                turnstileToken
-                  ? t('auth.register.securityChecked')
-                  : t('auth.botChallenge.verifyRowAction')
-              }
+            <BotChallengeRow
+              verified={turnstileToken !== null}
               onPress={() => setBotModalVisible(true)}
               testID="register-bot-challenge-trigger"
-              style={[
-                styles.botRow,
-                {
-                  backgroundColor: turnstileToken
-                    ? colors.successBg
-                    : colors.bgSurface,
-                  borderColor: turnstileToken
-                    ? colors.successFg
-                    : colors.borderStrong,
-                },
-              ]}>
-              <Icon
-                name="ShieldCheck"
-                size={18}
-                color={turnstileToken ? colors.successFg : colors.brandPrimary}
-              />
-              <AppText
-                variant="labelSmall"
-                color={turnstileToken ? colors.successFg : colors.textPrimary}
-                style={styles.flexOne}>
-                {turnstileToken
-                  ? t('auth.register.securityChecked')
-                  : t('auth.botChallenge.verifyRowAction')}
-              </AppText>
-              <Icon name="ChevronRight" size={16} color={colors.textMuted} />
-            </Pressable>
+            />
           ) : null}
 
           {errorMessage ? (
@@ -424,6 +395,11 @@ export default function RegisterScreen() {
         retryAfterSeconds={rateLimitAlert.retryAfterSeconds}
         onRetry={() => {
           setRateLimitAlert({ visible: false });
+          if (isTurnstileRequired) {
+            // The previous token is spent; the user has to verify again before retrying.
+            setErrorMessage(t('auth.register.securityRequired'));
+            return;
+          }
           void handleSubmit();
         }}
         onClose={() => setRateLimitAlert({ visible: false })}
@@ -460,15 +436,6 @@ const styles = StyleSheet.create({
   heading: {
     fontSize: 27,
     lineHeight: 35,
-  },
-  botRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    borderRadius: RADIUS.md,
-    borderWidth: 1,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
   },
   errorBanner: {
     flexDirection: 'row',

@@ -116,7 +116,6 @@ export default function ForgotPasswordRoute() {
 
       setSubmitted(true);
       setCooldownSeconds(RESEND_COOLDOWN_SECONDS);
-      setTurnstileToken(null);
     } catch (error) {
       if (!mountedRef.current) {
         return;
@@ -131,10 +130,6 @@ export default function ForgotPasswordRoute() {
           return;
         }
 
-        if (error.code === 'BOT_CHALLENGE_FAILED') {
-          setTurnstileToken(null);
-        }
-
         if (error.problem?.errors?.email) {
           setFieldError(error.problem.errors.email);
         }
@@ -146,6 +141,8 @@ export default function ForgotPasswordRoute() {
       }
     } finally {
       if (mountedRef.current) {
+        // Turnstile tokens are single use, whatever the outcome of the request was.
+        setTurnstileToken(null);
         setSubmitting(false);
       }
     }

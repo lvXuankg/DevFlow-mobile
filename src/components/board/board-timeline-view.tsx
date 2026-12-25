@@ -25,11 +25,12 @@ import {
   toLocalDayStart,
   type TimelineZoom,
 } from '@/components/board/board-schedule-math';
-import { AppText, Avatar, Badge, Button, Icon, type AvatarTone, type BadgeTone } from '@/components/ui';
-import { getCurrentLocale } from '@/i18n';
+import { AppText, AvatarGroup, Badge, Button, Icon, type BadgeTone } from '@/components/ui';
+import { getCurrentLocale, type TranslationKey } from '@/i18n';
+import { buildAssigneeAvatars } from '@/lib/assignee-avatars';
 import { boardApi } from '@/lib/board-api';
 import { filterBoardTasks, isTaskOverdue } from '@/lib/board-filters';
-import { ApiError } from '@/lib/problem-detail';
+import { getErrorMessage } from '@/lib/error-messages';
 import { queryKeys } from '@/lib/query-keys';
 import { COMPONENT_RADIUS, RADIUS, SPACING, useDevFlowTheme } from '@/theme';
 import type {
@@ -52,21 +53,11 @@ export interface BoardTimelineViewProps {
   testID?: string;
 }
 
-const ZOOM_OPTIONS: readonly { key: TimelineZoom; labelVi: string; labelEn: string }[] = [
-  { key: 'week', labelVi: 'Tuần', labelEn: 'Week' },
-  { key: 'twoWeeks', labelVi: '2 Tuần', labelEn: '2 Weeks' },
-  { key: 'month', labelVi: 'Tháng', labelEn: 'Month' },
+const ZOOM_OPTIONS: readonly { key: TimelineZoom; labelKey: TranslationKey }[] = [
+  { key: 'week', labelKey: 'board.timeline.rangeWeek' },
+  { key: 'twoWeeks', labelKey: 'board.timeline.rangeTwoWeeks' },
+  { key: 'month', labelKey: 'board.timeline.rangeMonth' },
 ];
-
-const AVATAR_TONES: readonly AvatarTone[] = ['indigo', 'sky', 'violet', 'emerald'];
-
-function getAvatarToneForId(id: string): AvatarTone {
-  let hash = 0;
-  for (let i = 0; i < id.length; i += 1) {
-    hash = (hash * 31 + id.charCodeAt(i)) | 0;
-  }
-  return AVATAR_TONES[Math.abs(hash) % AVATAR_TONES.length];
-}
 
 function getStatusBarPalette(
   status: ColumnStatusCategory,
@@ -230,11 +221,7 @@ export function BoardTimelineView({
 
   const rangeLabel = formatDateRangeLabel(window.fromDate, window.toDate, locale);
   const errorMessage =
-    scheduleQuery.error instanceof ApiError
-      ? scheduleQuery.error.message
-      : scheduleQuery.error instanceof Error
-        ? scheduleQuery.error.message
-        : t('errors.unknown');
+    getErrorMessage(scheduleQuery.error) ?? t('errors.unknown');
 
   const unscheduledServerTotal = Math.max(
     unscheduled.length,
@@ -261,7 +248,7 @@ export function BoardTimelineView({
         <View style={styles.rangeNavRow}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={locale === 'en' ? 'Previous range' : 'Khoảng trước'}
+            accessibilityLabel={t('board.timeline.previousRange')}
             onPress={() => handleShift(-1)}
             testID={`${testID}-prev`}
             style={[
@@ -285,7 +272,7 @@ export function BoardTimelineView({
 
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={locale === 'en' ? 'Next range' : 'Khoảng sau'}
+            accessibilityLabel={t('board.timeline.nextRange')}
             onPress={() => handleShift(1)}
             testID={`${testID}-next`}
             style={[
@@ -337,7 +324,7 @@ export function BoardTimelineView({
                   variant="labelSmall"
                   color={isActive ? colors.textOnBrand : colors.textSecondary}
                   numberOfLines={1}>
-                  {locale === 'en' ? option.labelEn : option.labelVi}
+                  {t(option.labelKey)}
                 </AppText>
               </Pressable>
             );
@@ -360,9 +347,7 @@ export function BoardTimelineView({
           ]}>
           <Icon name="AlertTriangle" size={16} color={colors.warningFg} />
           <AppText variant="microCaption" color={colors.warningFg} style={styles.flexText}>
-            {locale === 'en'
-              ? 'Showing partial schedule due to board size limit.'
-              : 'Đang hiển thị một phần lịch trình do giới hạn kích thước bảng.'}
+            {t('board.timeline.partialNotice')}
           </AppText>
         </View>
       ) : null}
@@ -512,17 +497,13 @@ export function BoardTimelineView({
                   {visibleBars.length === 0 ? (
                     <View style={styles.emptyTimelineArea} testID={`${testID}-empty-bars`}>
                       <AppText variant="bodySmall" tone="muted">
-                        {locale === 'en'
-                          ? 'No scheduled tasks in this date range.'
-                          : 'Không có công việc nào trong khoảng thời gian này.'}
+                        {t('board.timeline.emptyRange')}
                       </AppText>
                     </View>
                   ) : (
                     visibleBars.map(({ task, layout, overdue }) => {
                       const palette = getStatusBarPalette(task.statusCategory, colors);
-                      const member = task.assigneeId
-                        ? memberById.get(task.assigneeId)
-                        : undefined;
+                      const assignees = buildAssigneeAvatars(task, (userId) => memberById.get(userId));
                       const barLeft = layout.left + (layout.clippedStart ? 0 : 2);
                       const barWidth = Math.max(
                         layout.width - (layout.clippedStart ? 0 : 2) - (layout.clippedEnd ? 0 : 2),
@@ -604,14 +585,7 @@ export function BoardTimelineView({
                                   style={styles.barTitle}>
                                   {task.title}
                                 </AppText>
-                                {member ? (
-                                  <Avatar
-                                    name={member.fullName}
-                                    uri={member.avatarUrl}
-                                    size="xs"
-                                    tone={getAvatarToneForId(member.userId)}
-                                  />
-                                ) : null}
+                                <AvatarGroup people={assignees} size="xs" max={2} />
                               </View>
                             ) : null}
                           </Pressable>
@@ -645,14 +619,7 @@ export function BoardTimelineView({
                                 style={styles.outsideTitle}>
                                 {task.title}
                               </AppText>
-                              {member ? (
-                                <Avatar
-                                  name={member.fullName}
-                                  uri={member.avatarUrl}
-                                  size="xs"
-                                  tone={getAvatarToneForId(member.userId)}
-                                />
-                              ) : null}
+                              <AvatarGroup people={assignees} size="xs" max={2} />
                             </Pressable>
                           ) : null}
                         </View>
@@ -682,12 +649,8 @@ export function BoardTimelineView({
                 ]}>
                 <AppText variant="bodySmall" tone="muted">
                   {unscheduledServerTotal > 0
-                    ? locale === 'en'
-                      ? `${unscheduledServerTotal} unscheduled tasks reported on this board.`
-                      : `Có ${unscheduledServerTotal} thẻ chưa xếp lịch trên bảng này.`
-                    : locale === 'en'
-                      ? 'All visible tasks have schedule dates.'
-                      : 'Tất cả thẻ hiện tại đã được xếp lịch.'}
+                    ? t('board.timeline.unscheduledTotal', { count: unscheduledServerTotal })
+                    : t('board.timeline.allScheduled')}
                 </AppText>
               </View>
             ) : (
@@ -695,7 +658,7 @@ export function BoardTimelineView({
                 {unscheduled.map((task) => {
                   const column = columnById.get(task.columnId);
                   const palette = getStatusBarPalette(task.statusCategory, colors);
-                  const member = task.assigneeId ? memberById.get(task.assigneeId) : undefined;
+                  const assignees = buildAssigneeAvatars(task, (userId) => memberById.get(userId));
                   return (
                     <Pressable
                       key={task.id}
@@ -725,14 +688,7 @@ export function BoardTimelineView({
                         </AppText>
                       </View>
                       <View style={styles.unscheduledRight}>
-                        {member ? (
-                          <Avatar
-                            name={member.fullName}
-                            uri={member.avatarUrl}
-                            size="sm"
-                            tone={getAvatarToneForId(member.userId)}
-                          />
-                        ) : null}
+                        <AvatarGroup people={assignees} size="sm" max={2} />
                         <Icon name="ChevronRight" size={16} color={colors.textMuted} />
                       </View>
                     </Pressable>

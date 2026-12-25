@@ -1,3 +1,4 @@
+import { readAssigneeIds } from '@/lib/assignees';
 import type {
   ActiveBoardFilters,
   BoardFilterCriteria,
@@ -192,15 +193,16 @@ export function matchesBoardFilters(
 
   // 3. Assignee filter ('unassigned' | 'me' | UUID)
   if (normalized.assigneeId) {
+    const assigneeIds = readAssigneeIds(task);
     if (normalized.assigneeId === 'unassigned') {
-      if (task.assigneeId !== null) {
+      if (assigneeIds.length > 0) {
         return false;
       }
     } else if (normalized.assigneeId === 'me') {
-      if (!context.currentUserId || task.assigneeId !== context.currentUserId) {
+      if (!context.currentUserId || !assigneeIds.includes(context.currentUserId)) {
         return false;
       }
-    } else if (task.assigneeId !== normalized.assigneeId) {
+    } else if (!assigneeIds.includes(normalized.assigneeId)) {
       return false;
     }
   }

@@ -71,7 +71,6 @@ export interface WorkspaceAccountCopy {
     renameSuccess: string;
     createSuccess: string;
     ownerOnlyNote: string;
-    t064GapNote: string;
     dangerZoneTitle: string;
     dangerZoneDesc: string;
     deleteConfirmLabel: (name: string) => string;
@@ -137,9 +136,6 @@ export interface WorkspaceAccountCopy {
     webhookUrlLabel: string;
     graceActive: (until: string) => string;
     rotateSecret: string;
-    testWebhook: string;
-    disconnect: string;
-    gapNotice: string;
     statusVerified: string;
     statusDegraded: string;
     statusPending: string;
@@ -223,8 +219,11 @@ export interface WorkspaceAccountCopy {
     pwdRuleCase: string;
     pwdRuleDigit: string;
     saveChangesCta: string;
-    backendGapProfile: string;
-    backendGapPassword: string;
+    displayNameInvalid: string;
+    avatarUrlInvalid: string;
+    changePasswordWarning: string;
+    passwordNotSetNotice: string;
+    openForgotPasswordCta: string;
     profileUpdated: string;
     passwordUpdated: string;
   };
@@ -282,9 +281,7 @@ export interface WorkspaceAccountCopy {
     signOutOthersCta: string;
     signOutOthersConfirmTitle: string;
     signOutOthersConfirmBody: string;
-    sessionsFallbackNote: string;
     localDeviceLabel: string;
-    localDeviceSub: string;
     revokedSessionToast: string;
     revokedOthersToast: (count: number) => string;
     appVersionLabel: (version: string) => string;
@@ -381,8 +378,6 @@ const VI_COPY: WorkspaceAccountCopy = {
     renameSuccess: 'Đã cập nhật tên không gian làm việc.',
     createSuccess: 'Đã tạo không gian làm việc mới.',
     ownerOnlyNote: 'Chỉ Chủ sở hữu (Owner) mới có thể đổi tên hoặc xóa không gian.',
-    t064GapNote:
-      'Chức năng đổi tên / xóa phụ thuộc API cài đặt workspace (T-064). Máy chủ hiện tại chưa bật endpoint này.',
     dangerZoneTitle: 'VÙNG NGUY HIỂM',
     dangerZoneDesc: 'Xóa vĩnh viễn không gian làm việc, toàn bộ bảng, task và lịch sử liên quan.',
     deleteConfirmLabel: (name) => `Nhập chính xác "${name}" để xác nhận xóa`,
@@ -450,9 +445,6 @@ const VI_COPY: WorkspaceAccountCopy = {
     webhookUrlLabel: 'Webhook URL',
     graceActive: (until) => `Ân hạn khóa cũ tới ${until}`,
     rotateSecret: 'Xoay khóa bí mật',
-    testWebhook: 'Test Webhook',
-    disconnect: 'Ngắt kết nối',
-    gapNotice: 'Backend gitci chưa mở endpoint Test / Ngắt kết nối (đang bảo vệ bằng feature flag).',
     statusVerified: 'Đã xác minh',
     statusDegraded: 'Giảm chất lượng',
     statusPending: 'Chờ ping',
@@ -545,10 +537,13 @@ const VI_COPY: WorkspaceAccountCopy = {
     pwdRuleCase: 'Chữ hoa & chữ thường',
     pwdRuleDigit: 'Ít nhất 1 chữ số',
     saveChangesCta: 'Lưu thay đổi',
-    backendGapProfile:
-      'Chỉnh sửa hồ sơ (PATCH /api/v1/auth/me) đang chờ PR backend M-003 / T-072.',
-    backendGapPassword:
-      'Đổi mật khẩu (POST /api/v1/auth/change-password) đang chờ PR backend M-003 / T-072.',
+    displayNameInvalid: 'Tên hiển thị cần từ 1 đến 255 ký tự.',
+    avatarUrlInvalid: 'Ảnh đại diện phải là địa chỉ https được hỗ trợ, tối đa 512 ký tự.',
+    changePasswordWarning:
+      'Đổi mật khẩu sẽ đăng xuất mọi thiết bị khác và thu hồi toàn bộ khóa truy cập (PAT). Thiết bị này vẫn đăng nhập.',
+    passwordNotSetNotice:
+      'Tài khoản này chưa có mật khẩu. Hãy dùng "Quên mật khẩu" để tạo mật khẩu đầu tiên qua email.',
+    openForgotPasswordCta: 'Mở Quên mật khẩu',
     profileUpdated: 'Đã cập nhật hồ sơ.',
     passwordUpdated: 'Đã đổi mật khẩu thành công.',
   },
@@ -608,10 +603,7 @@ const VI_COPY: WorkspaceAccountCopy = {
     signOutOthersCta: 'Đăng xuất khỏi tất cả thiết bị khác',
     signOutOthersConfirmTitle: 'Đăng xuất thiết bị khác',
     signOutOthersConfirmBody: 'Thu hồi toàn bộ phiên đăng nhập trừ thiết bị hiện tại?',
-    sessionsFallbackNote:
-      'Hiển thị phiên cục bộ của thiết bị này (endpoint phiên từ xa chưa sẵn sàng trên máy chủ).',
     localDeviceLabel: 'Thiết bị hiện tại',
-    localDeviceSub: 'Phiên đăng nhập đang hoạt động',
     revokedSessionToast: 'Đã thu hồi thiết bị.',
     revokedOthersToast: (count) => `Đã đăng xuất ${count} thiết bị khác.`,
     appVersionLabel: (version) => `DevFlow Mobile v${version}`,
@@ -711,8 +703,6 @@ const EN_COPY: WorkspaceAccountCopy = {
     renameSuccess: 'Workspace name updated.',
     createSuccess: 'Workspace created.',
     ownerOnlyNote: 'Only the workspace Owner can rename or delete this workspace.',
-    t064GapNote:
-      'Rename / delete relies on Workspace Settings API (T-064), which is not enabled on this server.',
     dangerZoneTitle: 'DANGER ZONE',
     dangerZoneDesc: 'Permanently delete this workspace along with its boards, tasks, and history.',
     deleteConfirmLabel: (name) => `Type "${name}" exactly to confirm deletion`,
@@ -780,9 +770,6 @@ const EN_COPY: WorkspaceAccountCopy = {
     webhookUrlLabel: 'Webhook URL',
     graceActive: (until) => `Old secret valid until ${until}`,
     rotateSecret: 'Rotate Secret',
-    testWebhook: 'Test Webhook',
-    disconnect: 'Disconnect',
-    gapNotice: 'Backend gitci has no Test / Disconnect endpoints yet (guarded by feature flag).',
     statusVerified: 'Verified',
     statusDegraded: 'Degraded',
     statusPending: 'Pending ping',
@@ -875,10 +862,13 @@ const EN_COPY: WorkspaceAccountCopy = {
     pwdRuleCase: 'Upper & lower case',
     pwdRuleDigit: 'At least 1 digit',
     saveChangesCta: 'Save changes',
-    backendGapProfile:
-      'Profile editing (PATCH /api/v1/auth/me) awaits backend PR M-003 / T-072.',
-    backendGapPassword:
-      'Password change (POST /api/v1/auth/change-password) awaits backend PR M-003 / T-072.',
+    displayNameInvalid: 'Display name must be 1 to 255 characters.',
+    avatarUrlInvalid: 'Avatar must be a supported https URL of up to 512 characters.',
+    changePasswordWarning:
+      'Changing your password signs out all other devices and revokes every access token (PAT). This device stays signed in.',
+    passwordNotSetNotice:
+      'This account has no password yet. Use "Forgot password" to create one by email.',
+    openForgotPasswordCta: 'Open Forgot password',
     profileUpdated: 'Profile updated.',
     passwordUpdated: 'Password updated.',
   },
@@ -938,10 +928,7 @@ const EN_COPY: WorkspaceAccountCopy = {
     signOutOthersCta: 'Sign out all other devices',
     signOutOthersConfirmTitle: 'Sign out other devices',
     signOutOthersConfirmBody: 'Revoke every active session except this device?',
-    sessionsFallbackNote:
-      'Showing local current device only (remote sessions endpoint is unavailable).',
     localDeviceLabel: 'Current device',
-    localDeviceSub: 'Active session',
     revokedSessionToast: 'Session revoked.',
     revokedOthersToast: (count) => `Signed out ${count} other devices.`,
     appVersionLabel: (version) => `DevFlow Mobile v${version}`,

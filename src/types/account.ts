@@ -97,7 +97,8 @@ export interface SessionPage {
  */
 export interface UpdateProfileRequest {
   fullName?: string;
-  avatarUrl?: string | null;
+  /** HTTPS URL up to 512 characters; `''` clears the avatar. */
+  avatarUrl?: string;
 }
 
 export interface ChangePasswordRequest {

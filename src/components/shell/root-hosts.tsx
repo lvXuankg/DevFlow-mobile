@@ -64,7 +64,9 @@ function useRootRuntimeHosts(): void {
     if (!isNavigationReady || !isLocked) {
       return;
     }
-    if (segments[0] === '(auth)' && segments[1] === 'biometric-lock') {
+    // Typed routes narrow this tuple only when `.expo/types` exists, which is not the case on CI.
+    const [group, screen] = segments as readonly string[];
+    if (group === '(auth)' && screen === 'biometric-lock') {
       return;
     }
     router.replace('/(auth)/biometric-lock');

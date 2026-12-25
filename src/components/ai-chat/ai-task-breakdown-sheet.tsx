@@ -8,6 +8,7 @@ import {
   View,
 } from 'react-native';
 
+import { ProposalChecklistNotice } from '@/components/ai-chat/proposal-checklist-notice';
 import { BottomSheetShell } from '@/components/molecules';
 import {
   AppText,
@@ -23,8 +24,11 @@ import {
   isAiRateLimitCode,
   requestTaskBreakdown,
   resolveRetryAfterSeconds,
+  saveProposalChecklist,
 } from '@/lib/ai-chat-api';
+import { getErrorMessage } from '@/lib/error-messages';
 import { ApiError } from '@/lib/problem-detail';
+import { useLocaleStore } from '@/stores/locale-store';
 import { FONT_FAMILIES, RADIUS, SPACING, TYPOGRAPHY, useDevFlowTheme } from '@/theme';
 import {
   AI_CHAT_LIMITS,
@@ -83,6 +87,7 @@ function AiTaskBreakdownSheetContent({
 }: AiTaskBreakdownSheetProps) {
   const { colors } = useDevFlowTheme();
   const copy = useDiscoveryAiCopy();
+  const locale = useLocaleStore((state) => state.locale);
   const queryClient = useQueryClient();
 
   const [description, setDescription] = useState(initialDescription);
@@ -142,6 +147,8 @@ function AiTaskBreakdownSheetContent({
           createdTaskId: null,
           createdTaskKey: null,
           errorMessage: null,
+          failedChecklist: [],
+          checklistRetrying: false,
         }),
       );
       setProposals(next);
@@ -211,7 +218,7 @@ function AiTaskBreakdownSheetContent({
     updateProposal(proposal.id, { status: 'creating', errorMessage: null });
 
     try {
-      const created = await createConfirmedProposalTask({
+      const { task: created, failedChecklist } = await createConfirmedProposalTask({
         columnId: selectedColumnId,
         title: trimmedTitle,
         description: proposal.description,
@@ -224,21 +231,36 @@ function AiTaskBreakdownSheetContent({
         createdTaskId: created.id,
         createdTaskKey: created.taskKey,
         errorMessage: null,
+        failedChecklist,
       });
       onTaskCreated?.(created.id, created.taskKey);
       if (!skipInvalidate) {
         await invalidateCachesAfterProposalCreate(queryClient, selectedBoardId);
       }
       return true;
-    } catch {
+    } catch (error) {
       updateProposal(proposal.id, {
         status: 'error',
-        errorMessage: copy.aiChat.proposal.createFailed,
+        errorMessage:
+          getErrorMessage(error, locale) ?? copy.aiChat.proposal.createFailed,
       });
       return false;
     } finally {
       inFlightRef.current.delete(proposal.id);
     }
+  };
+
+  const handleRetryChecklist = async (proposal: ProposalTaskState) => {
+    if (!proposal.createdTaskId) {
+      return;
+    }
+    updateProposal(proposal.id, { checklistRetrying: true });
+    const failedChecklist = await saveProposalChecklist(
+      proposal.createdTaskId,
+      proposal.failedChecklist,
+    );
+    updateProposal(proposal.id, { checklistRetrying: false, failedChecklist });
+    await invalidateCachesAfterProposalCreate(queryClient, selectedBoardId);
   };
 
   const pendingProposals = proposals.filter((item) => item.status !== 'created');
@@ -628,6 +650,14 @@ function AiTaskBreakdownSheetContent({
                   </AppText>
                 ) : null}
 
+                <ProposalChecklistNotice
+                  proposal={item}
+                  onRetry={() => {
+                    void handleRetryChecklist(item);
+                  }}
+                  testID={`${testID}-checklist-failed-${idx}`}
+                />
+
                 <View style={styles.cardFooter}>
                   {item.checklist.length > 0 ? (
                     <Badge
@@ -644,7 +674,7 @@ function AiTaskBreakdownSheetContent({
                   {isCreated ? (
                     <Badge
                       label={copy.aiChat.breakdown.addedBadge(
-                        item.createdTaskKey ?? 'TASK',
+                        item.createdTaskKey ?? item.title,
                       )}
                       tone="success"
                       size="md"

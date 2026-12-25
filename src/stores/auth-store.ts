@@ -12,10 +12,15 @@ import { queryClient } from '@/lib/query-client';
 import { stompClient } from '@/lib/stomp-client';
 import { tokenStorage } from '@/lib/token-storage';
 import { clearOfflineOutbox } from '@/stores/offline-outbox-store';
-import { usePendingAuthFlowStore } from '@/stores/pending-auth-flow-store';
+import { resolveMfaDeadline, usePendingAuthFlowStore } from '@/stores/pending-auth-flow-store';
 import { useSyncStore } from '@/stores/sync-store';
 import { useWorkspaceStore } from '@/stores/workspace-store';
-import type { AuthResponse, UserSummary } from '@/types/auth';
+import {
+  isMfaRequiredResponse,
+  type AuthResponse,
+  type SignInResponse,
+  type UserSummary,
+} from '@/types/auth';
 
 const BIOMETRIC_ENABLED_KEY = 'devflow_biometric_enabled';
 const LAST_PROFILE_KEY = 'devflow_last_profile';
@@ -48,6 +53,8 @@ interface StoredLastProfile {
   avatarUrl: string | null;
 }
 
+export type SignInOutcome = 'signed_in' | 'mfa_required';
+
 export interface AuthState {
   status: AuthStatus;
   user: UserSummary | null;
@@ -60,7 +67,18 @@ export interface AuthState {
   lastAvatarUrl: string | null;
   hydrate: () => Promise<void>;
   setSession: (response: AuthResponse) => Promise<void>;
-  signIn: (email: string, password: string) => Promise<void>;
+  /** Applies an updated profile of the signed-in user without touching tokens. */
+  updateUser: (user: UserSummary) => Promise<void>;
+  /**
+   * Finishes any sign-in response: saves the session, or keeps the MFA challenge in RAM when the
+   * backend still needs a second factor (no token is written in that case).
+   */
+  completeSignIn: (response: SignInResponse) => Promise<SignInOutcome>;
+  signIn: (
+    email: string,
+    password: string,
+    turnstileToken?: string | null,
+  ) => Promise<SignInOutcome>;
   signOut: (options?: SignOutOptions) => Promise<void>;
   switchAccount: () => Promise<void>;
   setBiometricEnabled: (enabled: boolean) => Promise<void>;
@@ -337,9 +355,37 @@ export const useAuthStore = create<AuthState>((set, get) => {
       });
     },
 
-    async signIn(email, password) {
-      const response = await authFlowApi.login({ email, password });
+    async updateUser(user) {
+      if (get().user?.id !== user.id) {
+        return;
+      }
+      const profile = toLastProfile(user);
+      set({
+        user,
+        lastMaskedEmail: profile.maskedEmail,
+        lastDisplayName: profile.displayName,
+        lastAvatarUrl: profile.avatarUrl,
+      });
+      await persistLastProfile(profile);
+    },
+
+    async completeSignIn(response) {
+      const pendingStore = usePendingAuthFlowStore.getState();
+      if (isMfaRequiredResponse(response)) {
+        pendingStore.setPendingMfa({
+          challenge: response.challenge,
+          expiresAtMs: resolveMfaDeadline(response.expiresAt),
+        });
+        return 'mfa_required';
+      }
       await get().setSession(response);
+      pendingStore.setPendingMfa(null);
+      return 'signed_in';
+    },
+
+    async signIn(email, password, turnstileToken) {
+      const response = await authFlowApi.login({ email, password, turnstileToken });
+      return get().completeSignIn(response);
     },
 
     async signOut(options) {

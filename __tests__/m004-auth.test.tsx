@@ -13,6 +13,7 @@ import type { ReactElement } from 'react';
 
 import BiometricLockScreen from '@/app/(auth)/biometric-lock';
 import LoginScreen from '@/app/(auth)/login';
+import MfaScreen from '@/app/(auth)/mfa';
 import RegisterScreen from '@/app/(auth)/register';
 import VerifyEmailScreen from '@/app/(auth)/verify-email';
 import { BotChallengeModal } from '@/components/auth/bot-challenge-modal';
@@ -27,7 +28,7 @@ import { stompClient } from '@/lib/stomp-client';
 import { tokenStorage } from '@/lib/token-storage';
 import * as urlAllowlist from '@/lib/url-allowlist';
 import { useAuthStore } from '@/stores/auth-store';
-import { usePendingAuthFlowStore } from '@/stores/pending-auth-flow-store';
+import { resolveMfaDeadline, usePendingAuthFlowStore } from '@/stores/pending-auth-flow-store';
 import { useSyncStore } from '@/stores/sync-store';
 import { useWorkspaceStore } from '@/stores/workspace-store';
 import { DevFlowThemeProvider } from '@/theme';
@@ -329,6 +330,199 @@ describe('M-004 Auth Flow', () => {
       activeQueryClient = darkRender.queryClient;
       expect(screen.getByTestId('login-dawn-hero')).toBeOnTheScreen();
       expect(screen.getByTestId('login-submit-button')).toBeOnTheScreen();
+    });
+  });
+
+  describe('Login Turnstile and MFA', () => {
+    const SESSION = {
+      accessToken: 'acc-mfa',
+      refreshToken: 'ref-mfa',
+      tokenType: 'Bearer',
+      expiresIn: 900,
+      user: { id: 'u1', email: 'dev@devflow.io', fullName: 'Dev User', avatarUrl: null },
+    };
+
+    function setTurnstileSiteKey(value: string | null) {
+      Object.defineProperty(env, 'TURNSTILE_SITE_KEY', {
+        value,
+        configurable: true,
+        writable: true,
+      });
+    }
+
+    async function verifyTurnstile(token: string) {
+      await fireEvent.press(screen.getByTestId('login-bot-challenge-trigger'));
+      await fireEvent(screen.getByTestId('bot-challenge-webview'), 'message', {
+        nativeEvent: {
+          url: env.TURNSTILE_BASE_URL ?? '',
+          data: JSON.stringify({ type: 'verified', token }),
+        },
+      });
+      await fireEvent.press(screen.getByTestId('bot-challenge-continue'));
+    }
+
+    async function submitLogin() {
+      await fireEvent.changeText(screen.getByTestId('login-email-input'), 'dev@devflow.io');
+      await fireEvent.changeText(screen.getByTestId('login-password-input'), 'Password123');
+      await fireEvent.press(screen.getByTestId('login-submit-button'));
+    }
+
+    function startMfa(expiresInMs = 5 * 60_000) {
+      usePendingAuthFlowStore
+        .getState()
+        .setPendingMfa({ challenge: 'challenge-1', expiresAtMs: Date.now() + expiresInMs });
+    }
+
+    beforeEach(() => {
+      jest.spyOn(authFlowApi, 'getProviders').mockResolvedValue({ github: { enabled: true } });
+    });
+
+    it('never sends the login request before Turnstile is verified', async () => {
+      setTurnstileSiteKey('site-key');
+      const loginSpy = jest.spyOn(authFlowApi, 'login');
+
+      const { queryClient } = await renderWithProviders(<LoginScreen />);
+      activeQueryClient = queryClient;
+      await submitLogin();
+
+      expect(loginSpy).not.toHaveBeenCalled();
+      expect(screen.getByTestId('login-error-banner')).toBeOnTheScreen();
+    });
+
+    it('sends the Turnstile token and requires a new one after a failed attempt', async () => {
+      setTurnstileSiteKey('site-key');
+      Object.defineProperty(env, 'TURNSTILE_BASE_URL', {
+        value: 'https://devflow.example',
+        configurable: true,
+        writable: true,
+      });
+      const loginSpy = jest
+        .spyOn(authFlowApi, 'login')
+        .mockRejectedValue(
+          new ApiError('Bad', 401, { code: 'INVALID_CREDENTIALS', status: 401 }),
+        );
+
+      const { queryClient } = await renderWithProviders(<LoginScreen />);
+      activeQueryClient = queryClient;
+      await verifyTurnstile('token-1');
+      await submitLogin();
+
+      await waitFor(() => expect(loginSpy).toHaveBeenCalledTimes(1));
+      expect(loginSpy).toHaveBeenCalledWith({
+        email: 'dev@devflow.io',
+        password: 'Password123',
+        turnstileToken: 'token-1',
+      });
+
+      await fireEvent.press(screen.getByTestId('login-submit-button'));
+      expect(loginSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the MFA challenge in RAM only and opens the MFA screen on HTTP 202', async () => {
+      setTurnstileSiteKey(null);
+      jest.spyOn(authFlowApi, 'login').mockResolvedValue({
+        code: 'MFA_REQUIRED',
+        challenge: 'challenge-1',
+        expiresAt: new Date(Date.now() + 5 * 60_000).toISOString(),
+      });
+
+      const { queryClient } = await renderWithProviders(<LoginScreen />);
+      activeQueryClient = queryClient;
+      (SecureStore.setItemAsync as jest.Mock).mockClear();
+      await submitLogin();
+
+      await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/(auth)/mfa'));
+      expect(usePendingAuthFlowStore.getState().pendingMfa?.challenge).toBe('challenge-1');
+      expect(SecureStore.setItemAsync).not.toHaveBeenCalled();
+      expect(useAuthStore.getState().isAuthenticated).toBe(false);
+    });
+
+    it('signs in with a TOTP code and honours the pending redirect', async () => {
+      startMfa();
+      usePendingAuthFlowStore.getState().setPostLoginRedirect('/tasks/t-1');
+      const verifySpy = jest.spyOn(authFlowApi, 'verifyMfaChallenge').mockResolvedValue(SESSION);
+
+      const { queryClient } = await renderWithProviders(<MfaScreen />);
+      activeQueryClient = queryClient;
+
+      await fireEvent.changeText(screen.getByTestId('mfa-code-input'), '12345');
+      await fireEvent.press(screen.getByTestId('mfa-submit-button'));
+      expect(verifySpy).not.toHaveBeenCalled();
+
+      await fireEvent.changeText(screen.getByTestId('mfa-code-input'), '123 456');
+      await fireEvent.press(screen.getByTestId('mfa-submit-button'));
+
+      await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/tasks/t-1'));
+      expect(verifySpy).toHaveBeenCalledWith({
+        challenge: 'challenge-1',
+        factor: 'TOTP',
+        code: '123456',
+      });
+      expect(await tokenStorage.getTokens()).toEqual({
+        accessToken: 'acc-mfa',
+        refreshToken: 'ref-mfa',
+      });
+      expect(usePendingAuthFlowStore.getState().pendingMfa).toBeNull();
+    });
+
+    it('sends a recovery code unchanged and lets the user retry a wrong code', async () => {
+      startMfa();
+      const recoveryCode = 'AbCdEfGhIjKlMnOpQrSt-_';
+      const verifySpy = jest
+        .spyOn(authFlowApi, 'verifyMfaChallenge')
+        .mockRejectedValue(new ApiError('Bad', 401, { code: 'INVALID_MFA_CODE', status: 401 }));
+
+      const { queryClient } = await renderWithProviders(<MfaScreen />);
+      activeQueryClient = queryClient;
+
+      await fireEvent.press(screen.getByTestId('mfa-toggle-factor'));
+      await fireEvent.changeText(screen.getByTestId('mfa-code-input'), ` ${recoveryCode} `);
+      await fireEvent.press(screen.getByTestId('mfa-submit-button'));
+
+      await waitFor(() => {
+        expect(screen.getByTestId('mfa-code-input-helper')).toBeOnTheScreen();
+      });
+      expect(verifySpy).toHaveBeenCalledWith({
+        challenge: 'challenge-1',
+        factor: 'RECOVERY_CODE',
+        code: recoveryCode,
+      });
+      expect(screen.queryByTestId('mfa-expired-view')).toBeNull();
+    });
+
+    it('returns to login when the challenge is rejected, expired or missing', async () => {
+      startMfa();
+      jest
+        .spyOn(authFlowApi, 'verifyMfaChallenge')
+        .mockRejectedValue(
+          new ApiError('Expired', 401, { code: 'MFA_CHALLENGE_INVALID', status: 401 }),
+        );
+
+      const rejected = await renderWithProviders(<MfaScreen />);
+      await fireEvent.changeText(screen.getByTestId('mfa-code-input'), '123456');
+      await fireEvent.press(screen.getByTestId('mfa-submit-button'));
+      await waitFor(() => expect(screen.getByTestId('mfa-expired-view')).toBeOnTheScreen());
+      await fireEvent.press(screen.getByTestId('mfa-expired-login-button'));
+      expect(mockReplace).toHaveBeenCalledWith('/(auth)/login');
+      await rejected.unmount();
+
+      startMfa(-1);
+      const expired = await renderWithProviders(<MfaScreen />);
+      expect(screen.getByTestId('mfa-expired-view')).toBeOnTheScreen();
+      await expired.unmount();
+
+      mockReplace.mockClear();
+      usePendingAuthFlowStore.getState().setPendingMfa(null);
+      const missing = await renderWithProviders(<MfaScreen />);
+      activeQueryClient = missing.queryClient;
+      expect(mockReplace).toHaveBeenCalledWith('/(auth)/login');
+    });
+
+    it('does not lock the user out when the device clock is wrong', () => {
+      const now = Date.parse('2026-12-25T10:00:00Z');
+      expect(resolveMfaDeadline('2026-12-25T10:03:00Z', now)).toBe(now + 180_000);
+      expect(resolveMfaDeadline('2026-12-25T09:00:00Z', now)).toBe(now + 300_000);
+      expect(resolveMfaDeadline('2026-12-25T12:00:00Z', now)).toBe(now + 300_000);
     });
   });
 

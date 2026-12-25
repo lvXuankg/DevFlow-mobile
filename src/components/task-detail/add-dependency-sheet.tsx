@@ -4,7 +4,8 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import { BottomSheetShell } from '@/components/molecules/bottom-sheet-shell';
 import { AppText, Badge, Button, Icon, InputField, type BadgeTone } from '@/components/ui';
-import { isApiError } from '@/lib/problem-detail';
+import { translate } from '@/i18n';
+import { getErrorMessage } from '@/lib/error-messages';
 import { queryKeys } from '@/lib/query-keys';
 import { taskApi } from '@/lib/task-api';
 import { useDevFlowTheme } from '@/theme/theme-provider';
@@ -37,33 +38,7 @@ const STATUS_META: Record<ColumnStatusCategory, { label: string; tone: BadgeTone
 };
 
 export function mapTaskLinkErrorMessage(error: unknown): string {
-  if (isApiError(error)) {
-    if (error.code === 'TASK_SELF_LINK') {
-      return 'Không thể liên kết thẻ với chính nó.';
-    }
-    if (error.code === 'TASK_DEPENDENCY_CYCLE') {
-      return 'Hai thẻ không thể chờ nhau. Hãy chọn thẻ khác.';
-    }
-    if (error.code === 'TASK_LINK_ALREADY_EXISTS') {
-      return 'Hai thẻ này đã được liên kết với nhau.';
-    }
-    if (error.code === 'TASK_LINK_LIMIT_REACHED') {
-      return 'Mỗi chiều liên kết chỉ hỗ trợ tối đa 25 thẻ.';
-    }
-    if (error.status === 429) {
-      return 'Bạn thao tác quá nhanh. Vui lòng thử lại sau.';
-    }
-    if (error.status === 403) {
-      return 'Bạn không có quyền thêm liên kết cho thẻ này.';
-    }
-    if (error.message.trim().length > 0) {
-      return error.message;
-    }
-  }
-  if (error instanceof Error && error.message.trim().length > 0) {
-    return error.message;
-  }
-  return 'Không thể tạo liên kết phụ thuộc. Vui lòng thử lại.';
+  return getErrorMessage(error) ?? translate('taskDetail.errors.linkFailed');
 }
 
 export function AddDependencySheet(props: AddDependencySheetProps) {

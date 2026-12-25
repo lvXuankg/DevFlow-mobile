@@ -9,6 +9,8 @@ import { NotificationCenterScreen } from '@/components/inbox/notification-center
 import { NotificationPreferencesScreen } from '@/components/inbox/notification-preferences-screen';
 import { TriageInboxScreen } from '@/components/inbox/triage-inbox-screen';
 import { i18n } from '@/i18n';
+import { discoveryApi } from '@/lib/discovery-api';
+import { gitciApi } from '@/lib/gitci-api';
 import { notificationApi } from '@/lib/notification-api';
 import {
   applyRealtimeNotificationToCache,
@@ -17,6 +19,7 @@ import {
 import { ApiError } from '@/lib/problem-detail';
 import * as pushNotifications from '@/lib/push-notifications';
 import { queryKeys } from '@/lib/query-keys';
+import { getTaskWithEtag } from '@/lib/task-api';
 import { useLocaleStore } from '@/stores/locale-store';
 import { useNotificationSnoozeStore } from '@/stores/notification-snooze-store';
 import { useSyncStore } from '@/stores/sync-store';
@@ -28,6 +31,7 @@ import type {
   NotificationPreferences,
   NotificationResponse,
 } from '@/types/notifications';
+import type { TaskResponse } from '@/types/task';
 
 jest.mock('react-native-gesture-handler/ReanimatedSwipeable', () => {
   const ReactLib = require('react');
@@ -72,27 +76,73 @@ jest.mock('@/lib/notification-api', () => ({
     getNotificationPreferences: jest.fn(),
     updateNotificationPreferences: jest.fn(),
     getMutes: jest.fn(),
-    getMuteStatus: jest.fn(),
     setMute: jest.fn(),
     getDigestPreview: jest.fn(),
     registerDevice: jest.fn(),
     getDevices: jest.fn(),
     deleteDevice: jest.fn(),
-    getMyTasks: jest.fn(),
-    getGitCiRepositories: jest.fn(),
-    getCiFailureClusters: jest.fn(),
-    getGitCiTaskSummaries: jest.fn(),
-    getTaskPullRequests: jest.fn(),
-    getPullRequestChecks: jest.fn(),
   },
 }));
 
+jest.mock('@/lib/discovery-api', () => ({
+  discoveryApi: { getMyTasks: jest.fn() },
+}));
+
+jest.mock('@/lib/gitci-api', () => ({
+  gitciApi: {
+    getGitCiRepositories: jest.fn(),
+    getCiFailureClusters: jest.fn(),
+    getTaskGitSummariesBatched: jest.fn(),
+  },
+}));
+
+jest.mock('@/lib/task-api', () => ({
+  ...jest.requireActual<typeof import('@/lib/task-api')>('@/lib/task-api'),
+  getTaskWithEtag: jest.fn(),
+}));
+
+const mockGetTaskWithEtag = jest.mocked(getTaskWithEtag);
 const mockApi = notificationApi as jest.Mocked<typeof notificationApi>;
+const mockDiscoveryApi = jest.mocked(discoveryApi);
+const mockGitciApi = jest.mocked(gitciApi);
 
 const WS_ID = '11111111-1111-4111-8111-111111111111';
 const REPO_ID = '22222222-2222-4222-8222-222222222222';
 const TASK_RISK_ID = '33333333-3333-4333-8333-333333333333';
 const TASK_PR_ID = '44444444-4444-4444-8444-444444444444';
+
+const REVIEW_TASK: TaskResponse = {
+  id: TASK_RISK_ID,
+  taskKey: 'T-104',
+  columnId: 'col-3',
+  boardId: 'board-1',
+  workspaceId: WS_ID,
+  title: 'Đăng nhập bằng GitHub',
+  description: null,
+  priority: 'URGENT',
+  assigneeId: null,
+  assigneeIds: [],
+  dueDate: null,
+  position: 1000,
+  statusCategory: 'IN_REVIEW',
+  createdAt: '2026-09-01T00:00:00Z',
+  updatedAt: '2026-09-01T00:00:00Z',
+  version: 1,
+  archived: false,
+  archivedAt: null,
+  archivedBy: null,
+  labels: [],
+  issueType: 'TASK',
+  storyPoints: null,
+  blockedByCount: 0,
+  blocked: false,
+  checklistCompleted: 0,
+  checklistTotal: 0,
+  attachmentCount: 0,
+  sprintId: null,
+  backlogRank: null,
+  startDate: null,
+};
 
 function createPreferences(
   overrides: Partial<NotificationPreferences> = {},
@@ -240,7 +290,7 @@ describe('M-006 SCR-09 Triage Inbox & MOD-04/MOD-05', () => {
       hasNext: false,
     });
 
-    mockApi.getMyTasks.mockResolvedValue({
+    mockDiscoveryApi.getMyTasks.mockResolvedValue({
       items: [
         {
           taskId: TASK_RISK_ID,
@@ -275,7 +325,7 @@ describe('M-006 SCR-09 Triage Inbox & MOD-04/MOD-05', () => {
       totalPages: 1,
     });
 
-    mockApi.getGitCiRepositories.mockResolvedValue({
+    mockGitciApi.getGitCiRepositories.mockResolvedValue({
       repositories: [
         {
           id: REPO_ID,
@@ -294,7 +344,7 @@ describe('M-006 SCR-09 Triage Inbox & MOD-04/MOD-05', () => {
       ],
     });
 
-    mockApi.getCiFailureClusters.mockResolvedValue({
+    mockGitciApi.getCiFailureClusters.mockResolvedValue({
       items: [
         {
           clusterId: 'cluster-1',
@@ -318,47 +368,44 @@ describe('M-006 SCR-09 Triage Inbox & MOD-04/MOD-05', () => {
       hasNext: false,
     });
 
-    mockApi.getGitCiTaskSummaries.mockResolvedValue({
-      workspaceId: WS_ID,
-      items: [
-        {
-          taskId: TASK_RISK_ID,
-          commitCount: 2,
-          latestCommit: null,
-          prCount: 0,
-          openPrCount: 0,
-          primaryPr: null,
-          ci: {
-            status: 'FAILED',
-            providerConclusion: 'failure',
-            failedRunCount: 1,
-            runId: '48',
-            runAttempt: 2,
-            commitSha: '9f3c2a1deadbeef',
-            repositoryName: 'org/devflow-backend',
-            url: 'https://github.com/org/devflow-backend/actions/runs/1',
-            finishedAt: new Date().toISOString(),
-            staleForLatestCommit: false,
-          },
+    mockGitciApi.getTaskGitSummariesBatched.mockResolvedValue({
+      [TASK_RISK_ID]: {
+        taskId: TASK_RISK_ID,
+        commitCount: 2,
+        latestCommit: null,
+        prCount: 0,
+        openPrCount: 0,
+        primaryPr: null,
+        ci: {
+          status: 'FAILED',
+          providerConclusion: 'failure',
+          failedRunCount: 1,
+          runId: '48',
+          runAttempt: 2,
+          commitSha: '9f3c2a1deadbeef',
+          repositoryName: 'org/devflow-backend',
+          url: 'https://github.com/org/devflow-backend/actions/runs/1',
+          finishedAt: new Date().toISOString(),
+          staleForLatestCommit: false,
         },
-        {
-          taskId: TASK_PR_ID,
-          commitCount: 4,
-          latestCommit: null,
-          prCount: 1,
-          openPrCount: 1,
-          primaryPr: {
-            prNumber: 51,
-            title: 'feat: task detail mobile sheet',
-            status: 'OPEN',
-            url: 'https://github.com/org/devflow-backend/pull/51',
-            sourceBranch: 'feat/task-detail',
-            updatedAt: new Date().toISOString(),
-            repositoryName: 'org/devflow-backend',
-          },
-          ci: null,
+      },
+      [TASK_PR_ID]: {
+        taskId: TASK_PR_ID,
+        commitCount: 4,
+        latestCommit: null,
+        prCount: 1,
+        openPrCount: 1,
+        primaryPr: {
+          prNumber: 51,
+          title: 'feat: task detail mobile sheet',
+          status: 'OPEN',
+          url: 'https://github.com/org/devflow-backend/pull/51',
+          sourceBranch: 'feat/task-detail',
+          updatedAt: new Date().toISOString(),
+          repositoryName: 'org/devflow-backend',
         },
-      ],
+        ci: null,
+      },
     });
   };
 
@@ -384,7 +431,7 @@ describe('M-006 SCR-09 Triage Inbox & MOD-04/MOD-05', () => {
     await fireEvent.press(getByTestId('triage-open-risk-modal'));
     await waitFor(() => {
       expect(getByTestId('triage-risk-modal')).toBeTruthy();
-      expect(getByText('Chưa có dữ liệu tiến độ sprint')).toBeTruthy();
+      expect(getByTestId('triage-risk-modal-status')).toHaveTextContent('Cần làm');
       expect(getByText('Thẻ T-104 đã quá hạn 2 giờ nhưng vẫn ở Cần làm.')).toBeTruthy();
     });
 
@@ -405,6 +452,63 @@ describe('M-006 SCR-09 Triage Inbox & MOD-04/MOD-05', () => {
 
     await fireEvent.press(getByTestId('triage-ci-modal-view-pr'));
     expect(onOpenTask).toHaveBeenCalledWith(TASK_RISK_ID);
+  });
+
+  const setupUnassignedRiskAlert = () => {
+    setupTriageFixtures();
+    mockDiscoveryApi.getMyTasks.mockResolvedValue({
+      items: [],
+      page: 0,
+      size: 20,
+      totalElements: 0,
+      totalPages: 0,
+    });
+  };
+
+  it('loads the real task behind a risk alert that is not in my tasks', async () => {
+    setupUnassignedRiskAlert();
+    mockGetTaskWithEtag.mockResolvedValue({
+      data: REVIEW_TASK,
+      etag: '"1"',
+    });
+
+    const { getByTestId, getByText } = await renderWithProviders(<TriageInboxScreen />);
+
+    await waitFor(() => {
+      expect(getByText('Đăng nhập bằng GitHub')).toBeTruthy();
+    });
+    expect(mockGetTaskWithEtag.mock.calls[0]?.[0]).toBe(TASK_RISK_ID);
+
+    await fireEvent.press(getByTestId('triage-open-risk-modal'));
+    await waitFor(() => {
+      expect(getByTestId('triage-risk-modal-status')).toHaveTextContent('Duyệt');
+    });
+    // No due date on the task: the app must not claim it is overdue or due soon.
+    expect(getByTestId('triage-risk-modal-due-date')).toHaveTextContent('Chưa đặt hạn');
+    expect(getByText('T-104 · Có rủi ro')).toBeTruthy();
+    expect(getByTestId('triage-risk-modal-view-task')).toBeTruthy();
+  });
+
+  it('shows only the alert content when the referenced task cannot be loaded', async () => {
+    setupUnassignedRiskAlert();
+    mockGetTaskWithEtag.mockRejectedValue(
+      new ApiError('Not Found', 404, { status: 404, code: 'TASK_NOT_FOUND' }),
+    );
+
+    const { getByTestId, getByText, queryByTestId } = await renderWithProviders(
+      <TriageInboxScreen />,
+    );
+
+    await waitFor(() => {
+      expect(getByTestId('triage-open-risk-modal')).toBeTruthy();
+      expect(mockGetTaskWithEtag).toHaveBeenCalled();
+    });
+    await fireEvent.press(getByTestId('triage-open-risk-modal'));
+    await waitFor(() => {
+      expect(getByText('Thẻ T-104 đã quá hạn 2 giờ nhưng vẫn ở Cần làm.')).toBeTruthy();
+      expect(queryByTestId('triage-risk-modal-view-task')).toBeNull();
+    });
+    expect(queryByTestId('triage-risk-modal-status')).toBeNull();
   });
 
   it('strictly blocks non-github.com URLs and javascript: in MOD-05 and allows valid GitHub Actions URLs', async () => {
@@ -505,14 +609,14 @@ describe('M-006 SCR-09 Triage Inbox & MOD-04/MOD-05', () => {
     await waitFor(() => {
       expect(getByTestId('triage-no-workspace-card')).toBeTruthy();
     });
-    expect(mockApi.getMyTasks).not.toHaveBeenCalled();
-    expect(mockApi.getGitCiRepositories).not.toHaveBeenCalled();
+    expect(mockDiscoveryApi.getMyTasks).not.toHaveBeenCalled();
+    expect(mockGitciApi.getGitCiRepositories).not.toHaveBeenCalled();
   });
 
   it('renders empty state when workspace has no actionable items', async () => {
     mockApi.getNotifications.mockResolvedValue({ content: [], page: 0, size: 50, hasNext: false });
-    mockApi.getMyTasks.mockResolvedValue({ items: [], page: 0, size: 20, totalElements: 0, totalPages: 0 });
-    mockApi.getGitCiRepositories.mockResolvedValue({ repositories: [] });
+    mockDiscoveryApi.getMyTasks.mockResolvedValue({ items: [], page: 0, size: 20, totalElements: 0, totalPages: 0 });
+    mockGitciApi.getGitCiRepositories.mockResolvedValue({ repositories: [] });
 
     const { getByTestId, getByText } = await renderWithProviders(<TriageInboxScreen />);
 

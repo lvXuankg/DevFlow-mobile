@@ -129,15 +129,45 @@ export interface CreateConfirmedProposalTaskInput {
   signal?: AbortSignal;
 }
 
+export interface CreatedProposalTask {
+  task: TaskResponse;
+  /** Checklist titles the server did not save; the task itself exists. */
+  failedChecklist: string[];
+}
+
 /**
- * Creates a task ONLY after explicit user confirmation via `POST /api/v1/columns/{columnId}/tasks`.
- * Optionally attaches checklist items via best-effort sequential calls.
+ * Saves checklist items one by one so the server keeps their order.
+ * Returns the titles that were not saved, so the caller can offer a retry.
+ */
+export async function saveProposalChecklist(
+  taskId: string,
+  items: readonly string[],
+  signal?: AbortSignal,
+): Promise<string[]> {
+  const failed: string[] = [];
+  for (const rawItem of items.slice(0, AI_CHAT_LIMITS.MAX_CHECKLIST_ITEMS)) {
+    const title = rawItem.trim();
+    if (title.length === 0) {
+      continue;
+    }
+    try {
+      await taskApi.createChecklistItem(taskId, { title }, signal);
+    } catch {
+      failed.push(title);
+    }
+  }
+  return failed;
+}
+
+/**
+ * Creates a task ONLY after explicit user confirmation via `POST /api/v1/columns/{columnId}/tasks`,
+ * then its checklist. A checklist failure never rejects: it is reported in `failedChecklist`.
  */
 export async function createConfirmedProposalTask(
   input: CreateConfirmedProposalTaskInput,
-): Promise<TaskResponse> {
+): Promise<CreatedProposalTask> {
   const title = input.title.trim().slice(0, AI_CHAT_LIMITS.MAX_PROPOSED_TITLE_LENGTH);
-  const created = await taskApi.createTask(
+  const task = await taskApi.createTask(
     input.columnId,
     {
       title,
@@ -148,22 +178,13 @@ export async function createConfirmedProposalTask(
     input.signal,
   );
 
-  const items = input.checklist ?? [];
-  if (items.length > 0 && created.id) {
-    for (const rawItem of items.slice(0, AI_CHAT_LIMITS.MAX_CHECKLIST_ITEMS)) {
-      const cleaned = rawItem.trim();
-      if (cleaned.length === 0) {
-        continue;
-      }
-      try {
-        await taskApi.createChecklistItem(created.id, { title: cleaned }, input.signal);
-      } catch {
-        // Keep created task intact if an optional checklist item fails.
-      }
-    }
-  }
+  const failedChecklist = await saveProposalChecklist(
+    task.id,
+    input.checklist ?? [],
+    input.signal,
+  );
 
-  return created;
+  return { task, failedChecklist };
 }
 
 /**
@@ -197,5 +218,6 @@ export const aiChatApi = {
   requestTaskBreakdown,
   requestProjectQuery,
   createConfirmedProposalTask,
+  saveProposalChecklist,
   invalidateCachesAfterProposalCreate,
 };

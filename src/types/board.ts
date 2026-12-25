@@ -151,6 +151,7 @@ export interface TaskListItem {
   title: string;
   priority: TaskPriority;
   assigneeId: string | null;
+  assigneeIds: string[];
   dueDate: string | null;
   position: number;
   statusCategory: ColumnStatusCategory;
@@ -331,7 +332,8 @@ export interface BoardBulkActionRequest {
   action: BoardBulkActionType;
   taskIds: string[];
   destinationColumnId?: string | null;
-  assigneeId?: string | null;
+  /** Replaces all assignees; an empty list unassigns everyone. */
+  assigneeIds?: string[];
   priority?: TaskPriority | null;
   archived?: boolean | null;
 }
@@ -372,6 +374,7 @@ export interface BoardScheduleTaskItem {
   issueType: TaskIssueType;
   storyPoints: number | null;
   assigneeId: string | null;
+  assigneeIds: string[];
   startDate: string | null;
   dueDate: string | null;
   position: number;

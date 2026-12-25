@@ -5,7 +5,6 @@ import { StyleSheet, View } from 'react-native';
 import { BottomSheetShell } from '@/components/molecules';
 import { AppText, Badge, Button, Icon } from '@/components/ui';
 import { openSafeGitHubUrl } from '@/lib/url-allowlist';
-import { useLocaleStore } from '@/stores/locale-store';
 import { RADIUS, SPACING, useDevFlowTheme } from '@/theme';
 
 export interface CiFailureSummaryTarget {
@@ -57,7 +56,6 @@ export function CiFailureSummarySheet({
 }: CiFailureSummarySheetProps) {
   const { colors } = useDevFlowTheme();
   const { t } = useTranslation();
-  const locale = useLocaleStore((state) => state.locale);
 
   const targetKey = `${visible ? '1' : '0'}:${target?.id ?? ''}:${target?.actionsUrl ?? ''}`;
   const [urlErrorState, setUrlErrorState] = useState<{
@@ -113,10 +111,6 @@ export function CiFailureSummarySheet({
       setOpeningGithub(false);
     }
   };
-
-  const viewPrLabel = locale === 'en' ? 'View PR' : 'Xem PR';
-  const openActionsLabel =
-    locale === 'en' ? 'Open GitHub Actions' : 'Mở GitHub Actions';
 
   const secondaryBadgeText = (() => {
     const shortSha = target?.commitSha ? target.commitSha.slice(0, 7) : null;
@@ -251,7 +245,7 @@ export function CiFailureSummarySheet({
           <View style={styles.actionsRow}>
             <View style={styles.actionCell}>
               <Button
-                label={openActionsLabel}
+                label={t('inbox.ciModal.openActions')}
                 variant="secondary"
                 size="md"
                 leftIcon="ExternalLink"
@@ -264,7 +258,7 @@ export function CiFailureSummarySheet({
             </View>
             <View style={styles.actionCell}>
               <Button
-                label={viewPrLabel}
+                label={t('inbox.ciModal.viewPr')}
                 variant="primary"
                 size="md"
                 fullWidth

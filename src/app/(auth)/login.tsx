@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -13,17 +13,21 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import '@/i18n';
 import { AuthAlertModal } from '@/components/auth/auth-alert-modal';
+import { BotChallengeModal } from '@/components/auth/bot-challenge-modal';
+import { BotChallengeRow } from '@/components/auth/bot-challenge-row';
 import { ResendVerificationSheet } from '@/components/auth/resend-verification-sheet';
 import { DawnHeroArtwork } from '@/components/illustrations';
 import { AppStatusBar } from '@/components/molecules';
 import { AppText, BrandMark, Button, Icon, InputField } from '@/components/ui';
 import { authFlowApi } from '@/lib/auth-api';
+import * as env from '@/lib/env';
 import { getErrorMessage } from '@/lib/error-messages';
 import {
   getUtf8ByteLength,
   MAX_PASSWORD_UTF8_BYTES,
   normalizeEmail,
 } from '@/lib/password-validation';
+import { consumePostLoginHref } from '@/lib/post-login-redirect';
 import { ApiError } from '@/lib/problem-detail';
 import { queryKeys } from '@/lib/query-keys';
 import { useAuthStore } from '@/stores/auth-store';
@@ -32,26 +36,17 @@ import { selectIsGlobalSyncBannerVisible, useSyncStore } from '@/stores/sync-sto
 import { DAWN_ARTWORK_PALETTE, RADIUS, SPACING, useDevFlowTheme } from '@/theme';
 
 const EMAIL_FORMAT_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const CONTROL_CHAR_REGEX = /[\u0000-\u001F\u007F]/;
 
 interface AlertModalState {
   mode: 'rate_limit' | 'github_link_required';
   retryAfterSeconds?: number;
 }
 
-function isSafeInternalRedirect(value: string | null): value is string {
-  return (
-    typeof value === 'string' &&
-    value.startsWith('/') &&
-    !value.startsWith('//') &&
-    !CONTROL_CHAR_REGEX.test(value)
-  );
-}
-
 /**
  * SCR-02: Login Screen (`35:565` Dark, `72:5386` Unverified, `77:1634` Daylight).
  * Directly on `bgCanvas` with no card wrapper and no backend health pill.
- * Note: `/api/v1/auth/login` does not require Turnstile.
+ * The backend verifies Turnstile before the credentials, so a token is mandatory whenever a site
+ * key is configured.
  */
 export default function LoginScreen() {
   const { colors } = useDevFlowTheme();
@@ -77,6 +72,9 @@ export default function LoginScreen() {
   const [resendOpen, setResendOpen] = useState(false);
   const [alertModal, setAlertModal] = useState<AlertModalState | null>(null);
   const [dismissedOauthParam, setDismissedOauthParam] = useState(false);
+  const isTurnstileRequired = Boolean(env.TURNSTILE_SITE_KEY);
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [botModalVisible, setBotModalVisible] = useState(false);
 
   useEffect(() => {
     // Consume RAM prefill after mount so React StrictMode double-mounts keep the initial value.
@@ -136,25 +134,23 @@ export default function LoginScreen() {
       return;
     }
 
+    if (isTurnstileRequired && !turnstileToken) {
+      setErrorMessage(t('auth.register.securityRequired'));
+      setBotModalVisible(true);
+      return;
+    }
+
     setSubmitting(true);
     try {
-      await signIn(normalizedEmail, password);
+      const outcome = await signIn(normalizedEmail, password, turnstileToken);
       setPassword('');
 
-      const pendingStore = usePendingAuthFlowStore.getState();
-      const redirect = pendingStore.postLoginRedirect;
-      if (isSafeInternalRedirect(redirect)) {
-        pendingStore.setPostLoginRedirect(null);
-        router.replace(redirect as Href);
+      if (outcome === 'mfa_required') {
+        router.replace('/(auth)/mfa');
         return;
       }
 
-      if (pendingStore.peekPendingInviteToken()) {
-        router.replace('/(auth)/invite');
-        return;
-      }
-
-      router.replace('/(tabs)/inbox');
+      router.replace(consumePostLoginHref());
     } catch (error) {
       if (error instanceof ApiError) {
         if (error.code === 'EMAIL_NOT_VERIFIED') {
@@ -185,6 +181,8 @@ export default function LoginScreen() {
         setErrorMessage(resolved);
       }
     } finally {
+      // Turnstile tokens are single use, whatever the outcome of the request was.
+      setTurnstileToken(null);
       setSubmitting(false);
     }
   };
@@ -295,6 +293,14 @@ export default function LoginScreen() {
                 </AppText>
               </Pressable>
             </View>
+
+            {isTurnstileRequired ? (
+              <BotChallengeRow
+                verified={turnstileToken !== null}
+                onPress={() => setBotModalVisible(true)}
+                testID="login-bot-challenge-trigger"
+              />
+            ) : null}
 
             {errorMessage ? (
               <View
@@ -434,12 +440,27 @@ export default function LoginScreen() {
         }}
       />
 
+      <BotChallengeModal
+        visible={botModalVisible}
+        onVerified={(token) => {
+          setTurnstileToken(token);
+          setBotModalVisible(false);
+          setErrorMessage(null);
+        }}
+        onClose={() => setBotModalVisible(false)}
+      />
+
       <AuthAlertModal
         visible={effectiveAlertModal !== null}
         mode={effectiveAlertModal?.mode ?? 'rate_limit'}
         retryAfterSeconds={effectiveAlertModal?.retryAfterSeconds}
         onRetry={() => {
           closeAlertModal();
+          if (isTurnstileRequired) {
+            // The previous token is spent; the user has to verify again before retrying.
+            setErrorMessage(t('auth.register.securityRequired'));
+            return;
+          }
           void handleSubmit();
         }}
         onPrimaryAction={closeAlertModal}

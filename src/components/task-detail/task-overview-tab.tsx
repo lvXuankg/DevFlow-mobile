@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -21,9 +22,12 @@ import {
 } from '@/components/task-detail/safe-markdown-preview';
 import { ScheduleEstimationSheet } from '@/components/task-detail/schedule-estimation-sheet';
 import { TaskLabelsPickerSheet } from '@/components/task-detail/task-labels-picker-sheet';
-import { AppText, Avatar, Badge, Button, Icon, InputField } from '@/components/ui';
+import { AppText, AvatarGroup, Badge, Button, Icon, InputField } from '@/components/ui';
 import { formatShortDate } from '@/i18n';
+import { getAvatarToneForId } from '@/lib/assignee-avatars';
+import { hasSameAssignees, readAssigneeIds, toAssigneeFields } from '@/lib/assignees';
 import { isTaskOverdue } from '@/lib/board-filters';
+import { getErrorMessage } from '@/lib/error-messages';
 import { ApiError } from '@/lib/problem-detail';
 import { queryKeys } from '@/lib/query-keys';
 import {
@@ -97,6 +101,7 @@ function formatScheduleSummary(
   startDate: string | null,
   dueDate: string | null,
   locale: 'vi' | 'en',
+  t: TFunction,
   overdue: boolean,
   overdueTag: string,
 ): string {
@@ -111,7 +116,7 @@ function formatScheduleSummary(
   if (startLabel) {
     return `${startLabel} → —`;
   }
-  return locale === 'en' ? 'Set dates' : 'Chọn lịch';
+  return t('taskDetail.overview.setDates');
 }
 
 function buildDraftSnapshotText(title: string, description: string): string {
@@ -219,9 +224,9 @@ export function TaskOverviewTab({
   const [draftTitle, setDraftTitle] = useState(task.title);
   const [draftDescription, setDraftDescription] = useState(task.description ?? '');
   const [draftPriority, setDraftPriority] = useState<TaskPriority>(task.priority);
-  const [draftAssigneeId, setDraftAssigneeId] = useState<string | null>(task.assigneeId);
-  const [selectedAssigneeCache, setSelectedAssigneeCache] =
-    useState<WorkspaceMemberSummary | null>(null);
+  const [draftAssigneeIds, setDraftAssigneeIds] = useState<string[]>(() => readAssigneeIds(task));
+  // Profiles picked from search results that may not be on the first members page.
+  const [pickedMembers, setPickedMembers] = useState<readonly WorkspaceMemberSummary[]>([]);
 
   const [descriptionMode, setDescriptionMode] = useState<'edit' | 'preview'>('preview');
   const [priorityPickerOpen, setPriorityPickerOpen] = useState(false);
@@ -276,7 +281,7 @@ export function TaskOverviewTab({
     draftTitle !== task.title ||
     draftDescription !== (task.description ?? '') ||
     draftPriority !== task.priority ||
-    draftAssigneeId !== task.assigneeId;
+    !hasSameAssignees(draftAssigneeIds, readAssigneeIds(task));
 
   const customFieldsDirty = useMemo(() => {
     for (const [fieldId, draftValue] of Object.entries(customDrafts)) {
@@ -293,12 +298,12 @@ export function TaskOverviewTab({
     setDraftTitle(task.title);
     setDraftDescription(task.description ?? '');
     setDraftPriority(task.priority);
-    setDraftAssigneeId(task.assigneeId);
+    setDraftAssigneeIds(readAssigneeIds(task));
     setCustomDrafts({});
     setCustomFieldErrors({});
     setSaveError(null);
     setPriorityPickerOpen(false);
-  }, [task.assigneeId, task.description, task.priority, task.title]);
+  }, [task]);
 
   const draftSnapshotText = useMemo(
     () => buildDraftSnapshotText(draftTitle, draftDescription),
@@ -318,7 +323,7 @@ export function TaskOverviewTab({
       setDraftTitle(task.title);
       setDraftDescription(task.description ?? '');
       setDraftPriority(task.priority);
-      setDraftAssigneeId(task.assigneeId);
+      setDraftAssigneeIds(readAssigneeIds(task));
       setCustomDrafts({});
       setCustomFieldErrors({});
       setSaveError(null);
@@ -331,9 +336,9 @@ export function TaskOverviewTab({
       setDraftTitle(task.title);
       setDraftDescription(task.description ?? '');
       setDraftPriority(task.priority);
-      setDraftAssigneeId(task.assigneeId);
+      setDraftAssigneeIds(readAssigneeIds(task));
     }
-  }, [isDirty, reloadRevision, task.assigneeId, task.description, task.id, task.priority, task.title, task.version]);
+  }, [isDirty, reloadRevision, task]);
 
   useEffect(() => {
     onDirtyChange?.(isDirty, draftSnapshotText);
@@ -349,34 +354,25 @@ export function TaskOverviewTab({
     };
   }, [discardDraft, draftSnapshotText, onRegisterDraftHandle]);
 
-  const resolvedAssignee = useMemo(() => {
-    if (!draftAssigneeId) {
-      return null;
-    }
-    if (selectedAssigneeCache && selectedAssigneeCache.userId === draftAssigneeId) {
-      return selectedAssigneeCache;
-    }
-    const fromQuery = membersQuery.data?.items.find(
-      (member) => member.userId === draftAssigneeId,
-    );
-    if (fromQuery) {
-      return fromQuery;
-    }
-    if (currentUser && currentUser.id === draftAssigneeId) {
-      return {
-        userId: currentUser.id,
-        fullName: currentUser.fullName,
-        avatarUrl: currentUser.avatarUrl,
-        role: 'MEMBER',
-      };
-    }
-    return {
-      userId: draftAssigneeId,
-      fullName: draftAssigneeId.slice(0, 8),
-      avatarUrl: null,
-      role: 'MEMBER',
-    };
-  }, [currentUser, draftAssigneeId, membersQuery.data?.items, selectedAssigneeCache]);
+  const resolvedAssignees = useMemo(
+    () =>
+      draftAssigneeIds.map((userId): WorkspaceMemberSummary => {
+        const known =
+          pickedMembers.find((member) => member.userId === userId) ??
+          membersQuery.data?.items.find((member) => member.userId === userId);
+        if (known) {
+          return known;
+        }
+        const isSelf = currentUser?.id === userId;
+        return {
+          userId,
+          fullName: isSelf ? currentUser.fullName : userId.slice(0, 8),
+          avatarUrl: isSelf ? currentUser.avatarUrl : null,
+          role: 'MEMBER',
+        };
+      }),
+    [currentUser, draftAssigneeIds, membersQuery.data?.items, pickedMembers],
+  );
 
   const [mountNowMs] = useState(() => Date.now());
   const overdue = isTaskOverdue(task, new Date(mountNowMs));
@@ -400,17 +396,17 @@ export function TaskOverviewTab({
       taskKey: task.taskKey,
       title: draftTitle.trim() || task.title,
       status: task.statusCategory,
-      priority: draftPriority,
       dueDate: task.dueDate,
       workspaceId: task.workspaceId,
       isOverdue: overdue,
+      isDueSoon: dueSoon,
     });
   };
 
-  const handleSelectAssignee = (assignee: WorkspaceMemberSummary | null) => {
+  const handleAssigneesChange = (nextAssignees: WorkspaceMemberSummary[]) => {
     setSaveError(null);
-    setSelectedAssigneeCache(assignee);
-    setDraftAssigneeId(assignee ? assignee.userId : null);
+    setPickedMembers(nextAssignees);
+    setDraftAssigneeIds(nextAssignees.map((member) => member.userId));
   };
 
   const handleLabelsSaved = (nextLabels: TaskLabelRef[]) => {
@@ -462,7 +458,7 @@ export function TaskOverviewTab({
     const trimmedTitle = draftTitle.trim();
     if (trimmedTitle.length === 0) {
       setSaveError(
-        locale === 'en' ? 'Title cannot be empty.' : 'Tiêu đề không được để trống.',
+        t('taskDetail.overview.titleRequired'),
       );
       return;
     }
@@ -489,9 +485,7 @@ export function TaskOverviewTab({
       if (Object.keys(nextFieldErrors).length > 0) {
         setCustomFieldErrors(nextFieldErrors);
         setSaveError(
-          locale === 'en'
-            ? 'Please review highlighted custom fields.'
-            : 'Vui lòng kiểm tra các trường thông tin thêm.',
+          t('taskDetail.overview.reviewCustomFields'),
         );
         return;
       }
@@ -508,7 +502,7 @@ export function TaskOverviewTab({
           title: trimmedTitle,
           priority: draftPriority,
           description: draftDescription.length > 0 ? draftDescription : null,
-          assigneeId: draftAssigneeId,
+          assigneeIds: draftAssigneeIds,
           // Explicitly forward dueDate so backend PUT never clears it unintentionally.
           dueDate: task.dueDate,
         };
@@ -528,15 +522,13 @@ export function TaskOverviewTab({
               title: request.title,
               priority: request.priority,
               description: request.description,
-              assigneeId: request.assigneeId,
+              ...toAssigneeFields(request.assigneeIds),
             },
             etag: currentEtagRef.current,
           });
           if (customFieldPayload.length > 0) {
             setSaveError(
-              locale === 'en'
-                ? 'Custom fields need a connection and were not saved.'
-                : 'Trường thông tin thêm cần có mạng và chưa được lưu.',
+              t('taskDetail.overview.customFieldsOffline'),
             );
           }
           return;
@@ -547,7 +539,7 @@ export function TaskOverviewTab({
         setDraftTitle(updated.data.title);
         setDraftDescription(updated.data.description ?? '');
         setDraftPriority(updated.data.priority);
-        setDraftAssigneeId(updated.data.assigneeId);
+        setDraftAssigneeIds(readAssigneeIds(updated.data));
         onTaskSynced(updated);
         void queryClient.invalidateQueries({ queryKey: queryKeys.boards.columnTasksRoot(boardId) });
       }
@@ -568,27 +560,12 @@ export function TaskOverviewTab({
         onConflict?.(draftSnapshotText);
         return;
       }
-      if (error instanceof ApiError && error.isRateLimited) {
-        const waitSec = error.retryAfterSeconds;
-        setSaveError(
-          waitSec
-            ? locale === 'en'
-              ? `Too many requests. Retry in ${waitSec}s.`
-              : `Thao tác quá nhanh. Thử lại sau ${waitSec} giây.`
-            : error.message,
-        );
-        return;
-      }
       if (isOutboxFullError(error)) {
         setSaveError(getOutboxFullMessage());
         return;
       }
       setSaveError(
-        error instanceof Error && error.message
-          ? error.message
-          : locale === 'en'
-            ? 'Unable to save changes.'
-            : 'Không thể lưu thay đổi.',
+        getErrorMessage(error) ?? t('taskDetail.errors.saveFailed'),
       );
     } finally {
       setSaving(false);
@@ -666,7 +643,7 @@ export function TaskOverviewTab({
           editable={!readOnly}
           multiline
           scrollEnabled={false}
-          placeholder={locale === 'en' ? 'Task title…' : 'Tiêu đề công việc…'}
+          placeholder={t('taskDetail.overview.titlePlaceholder')}
           placeholderTextColor={colors.textMuted}
           selectionColor={colors.brandPrimary}
           testID={`${testID}-title-input`}
@@ -723,9 +700,7 @@ export function TaskOverviewTab({
                 label={
                   task.storyPoints !== null
                     ? t('taskDetail.storyPoints', { count: task.storyPoints })
-                    : locale === 'en'
-                      ? '+ Points'
-                      : '+ Điểm'
+                    : t('taskDetail.overview.addPoints')
                 }
               />
             </Pressable>
@@ -734,7 +709,7 @@ export function TaskOverviewTab({
               <Badge
                 tone="violet"
                 size="md"
-                label={locale === 'en' ? 'Sprint' : 'Sprint'}
+                label={t('taskDetail.overview.sprintBadge')}
                 testID={`${testID}-sprint-badge`}
               />
             ) : null}
@@ -806,24 +781,31 @@ export function TaskOverviewTab({
                   borderColor: colors.borderSubtle,
                 },
               ]}>
-              {resolvedAssignee ? (
-                <Avatar
-                  name={resolvedAssignee.fullName}
-                  uri={resolvedAssignee.avatarUrl}
+              {resolvedAssignees.length > 0 ? (
+                <AvatarGroup
+                  people={resolvedAssignees.map((member) => ({
+                    name: member.fullName,
+                    uri: member.avatarUrl,
+                    tone: getAvatarToneForId(member.userId),
+                  }))}
                   size="sm"
-                  tone="indigo"
+                  max={2}
                 />
               ) : (
                 <Icon name="Users" size={16} color={colors.textMuted} />
               )}
               <AppText
                 variant="bodySmall"
-                tone={resolvedAssignee ? 'primary' : 'muted'}
+                tone={resolvedAssignees.length > 0 ? 'primary' : 'muted'}
                 numberOfLines={1}
                 style={styles.flexOne}>
-                {resolvedAssignee
-                  ? resolvedAssignee.fullName
-                  : t('board.filters.unassigned')}
+                {resolvedAssignees.length === 0
+                  ? t('board.filters.unassigned')
+                  : resolvedAssignees.length === 1
+                    ? resolvedAssignees[0].fullName
+                    : t('taskDetail.assigneePicker.peopleCount', {
+                        count: resolvedAssignees.length,
+                      })}
               </AppText>
               <Icon name="ChevronDown" size={14} color={colors.textMuted} />
             </Pressable>
@@ -854,6 +836,7 @@ export function TaskOverviewTab({
                   task.startDate,
                   task.dueDate,
                   locale,
+                  t,
                   overdue,
                   t('taskDetail.overdueTag'),
                 )}
@@ -1019,9 +1002,7 @@ export function TaskOverviewTab({
               multiline
               textAlignVertical="top"
               placeholder={
-                locale === 'en'
-                  ? 'Write task description in Markdown…'
-                  : 'Nhập mô tả công việc bằng Markdown…'
+                t('taskDetail.overview.descriptionPlaceholder')
               }
               placeholderTextColor={colors.textMuted}
               selectionColor={colors.brandPrimary}
@@ -1039,7 +1020,7 @@ export function TaskOverviewTab({
             <SafeMarkdownPreview
               content={draftDescription}
               emptyText={
-                locale === 'en' ? 'No description yet.' : 'Chưa có mô tả.'
+                t('taskDetail.overview.emptyDescription')
               }
               testID={`${testID}-description-preview`}
             />
@@ -1154,9 +1135,7 @@ export function TaskOverviewTab({
                           ? '2026-12-31'
                           : field.fieldType === 'NUMBER'
                             ? '0'
-                            : locale === 'en'
-                              ? 'Enter value…'
-                              : 'Nhập giá trị…'
+                            : t('taskDetail.overview.customFieldPlaceholder')
                       }
                       onChangeText={(text) =>
                         handleCustomFieldChange(field.fieldId, text)
@@ -1242,12 +1221,12 @@ export function TaskOverviewTab({
         visible={assigneeSheetOpen}
         onClose={() => setAssigneeSheetOpen(false)}
         workspaceId={workspaceId}
-        selectedAssigneeId={draftAssigneeId}
+        selectedMembers={resolvedAssignees}
         currentUserId={currentUser?.id ?? null}
         currentUserName={currentUser?.fullName ?? null}
         currentUserAvatarUrl={currentUser?.avatarUrl ?? null}
         readOnly={readOnly}
-        onSelect={handleSelectAssignee}
+        onChange={handleAssigneesChange}
         testID={`${testID}-assignee-sheet`}
       />
 

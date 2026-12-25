@@ -8,11 +8,13 @@ import Animated, {
   withSpring,
 } from 'react-native-reanimated';
 
-import { AppText, Badge, Icon } from '@/components/ui';
+import { AppText, AvatarGroup, Badge, Icon } from '@/components/ui';
 import { useAgileCopy } from '@/i18n/agile-copy';
+import { buildAssigneeAvatars } from '@/lib/assignee-avatars';
 import { useDevFlowTheme } from '@/theme';
 import { RADIUS, SPACING } from '@/theme/tokens';
 import type { BacklogTaskItem, ReorderBacklogTaskRequest } from '@/types/agile';
+import type { WorkspaceMemberSummary } from '@/types/task';
 
 const ESTIMATED_ROW_HEIGHT = 82;
 
@@ -43,6 +45,7 @@ export function buildReorderRequest(
 
 interface BacklogRowProps {
   item: BacklogTaskItem;
+  members: readonly WorkspaceMemberSummary[];
   index: number;
   total: number;
   readOnly: boolean;
@@ -56,6 +59,7 @@ interface BacklogRowProps {
 
 function BacklogTaskRow({
   item,
+  members,
   index,
   total,
   readOnly,
@@ -170,6 +174,13 @@ function BacklogTaskRow({
           {item.blocked ? (
             <Badge label="Blocked" tone="danger" size="sm" icon="Ban" />
           ) : null}
+          <AvatarGroup
+            people={buildAssigneeAvatars(item, (userId) =>
+              members.find((member) => member.userId === userId),
+            )}
+            size="xs"
+            testID={`${testID}-assignees-${item.id}`}
+          />
         </View>
         <AppText variant="bodySmall" tone="primary" numberOfLines={2}>
           {item.title}
@@ -236,6 +247,7 @@ function BacklogTaskRow({
 
 export interface BacklogReorderListProps {
   items: readonly BacklogTaskItem[];
+  members: readonly WorkspaceMemberSummary[];
   readOnly?: boolean;
   onReorder: (fromIndex: number, toIndex: number, request: ReorderBacklogTaskRequest) => void;
   onPressTask: (taskId: string) => void;
@@ -245,6 +257,7 @@ export interface BacklogReorderListProps {
 
 export function BacklogReorderList({
   items,
+  members,
   readOnly = false,
   onReorder,
   onPressTask,
@@ -286,6 +299,7 @@ export function BacklogReorderList({
         <BacklogTaskRow
           key={item.id}
           item={item}
+          members={members}
           index={idx}
           total={items.length}
           readOnly={readOnly}

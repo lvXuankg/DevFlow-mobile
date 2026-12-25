@@ -45,12 +45,11 @@ import { ScheduleEstimationSheet } from '@/components/task-detail/schedule-estim
 import {
   AppText,
   Avatar,
-  Badge,
   Button,
   Icon,
-  type IconName,
 } from '@/components/ui';
 import { authApi } from '@/lib/api-client';
+import { addAssigneeId, MAX_TASK_ASSIGNEES, readAssigneeIds } from '@/lib/assignees';
 import { boardApi } from '@/lib/board-api';
 import {
   countActiveBoardFilters,
@@ -123,11 +122,11 @@ type ColumnTaskCacheSnapshot = [QueryKey, TaskPageResponse | undefined][];
 export interface BoardWorkspaceScreenProps {
   boardId?: string;
   onOpenTask: (taskId: string) => void;
-  onNavigateBoardSection?: (
+  onNavigateBoardSection: (
     boardId: string | undefined,
     section: Exclude<BoardSubNavKey, 'board'>,
   ) => void;
-  onNavigateBoardAdmin?: (boardId: string, destination: BoardAdminDestination) => void;
+  onNavigateBoardAdmin: (boardId: string, destination: BoardAdminDestination) => void;
   onSwitchWorkspace?: () => void;
 }
 
@@ -196,7 +195,6 @@ export function BoardWorkspaceScreen({
   const pruneSelectedTaskIds = useBoardStore((state) => state.pruneSelectedTaskIds);
   const clearSelection = useBoardStore((state) => state.clearSelection);
 
-  const [activeSection, setActiveSection] = useState<BoardSubNavKey>('board');
   const [columnPagesByBoard, setColumnPagesByBoard] = useState<Record<string, Record<string, number>>>({});
   const [notice, setNotice] = useState<InlineNotice | null>(null);
   const [seedingColumns, setSeedingColumns] = useState(false);
@@ -816,13 +814,21 @@ export function BoardWorkspaceScreen({
       }
       try {
         const fresh = await taskApi.getTaskWithEtag(task.id);
+        const assigneeIds = addAssigneeId(readAssigneeIds(fresh.data), currentUserId);
+        if (!assigneeIds) {
+          showNotice(
+            'warning',
+            t('taskDetail.assigneePicker.limitReached', { max: MAX_TASK_ASSIGNEES }),
+          );
+          return;
+        }
         await taskApi.updateTask(
           task.id,
           {
             title: fresh.data.title,
             description: fresh.data.description,
             priority: fresh.data.priority,
-            assigneeId: currentUserId,
+            assigneeIds,
             dueDate: fresh.data.dueDate,
           },
           fresh.etag,
@@ -1017,7 +1023,7 @@ export function BoardWorkspaceScreen({
     async (payload: {
       action: BoardBulkActionType;
       destinationColumnId?: string | null;
-      assigneeId?: string | null;
+      assigneeIds?: string[];
       priority?: TaskPriority | null;
       archived?: boolean;
     }) => {
@@ -1028,7 +1034,7 @@ export function BoardWorkspaceScreen({
         action: payload.action,
         taskIds: selectedTaskIds,
         destinationColumnId: payload.destinationColumnId,
-        assigneeId: payload.assigneeId,
+        assigneeIds: payload.assigneeIds,
         priority: payload.priority,
         archived: payload.archived,
       });
@@ -1069,15 +1075,9 @@ export function BoardWorkspaceScreen({
 
   const handleSelectSubNav = useCallback(
     (section: BoardSubNavKey) => {
-      if (section === 'board') {
-        setActiveSection('board');
-        return;
-      }
-      if (onNavigateBoardSection) {
+      if (section !== 'board') {
         onNavigateBoardSection(effectiveBoardId ?? undefined, section);
-        return;
       }
-      setActiveSection(section);
     },
     [effectiveBoardId, onNavigateBoardSection],
   );
@@ -1091,20 +1091,15 @@ export function BoardWorkspaceScreen({
         destination === 'reports' ||
         destination === 'automation'
       ) {
-        if (onNavigateBoardSection) {
-          onNavigateBoardSection(effectiveBoardId ?? undefined, destination);
-          return;
-        }
-        setActiveSection(destination);
-        showNotice('info', t('common.comingSoon'));
+        onNavigateBoardSection(effectiveBoardId ?? undefined, destination);
         return;
       }
       if (!effectiveBoardId) {
         return;
       }
-      onNavigateBoardAdmin?.(effectiveBoardId, destination);
+      onNavigateBoardAdmin(effectiveBoardId, destination);
     },
-    [effectiveBoardId, onNavigateBoardAdmin, onNavigateBoardSection, showNotice, t],
+    [effectiveBoardId, onNavigateBoardAdmin, onNavigateBoardSection],
   );
 
   const handleSelectView = (nextView: BoardViewMode) => {
@@ -1165,41 +1160,6 @@ export function BoardWorkspaceScreen({
     );
   };
 
-  const renderSubSectionPlaceholder = (
-    icon: IconName,
-    title: string,
-    description: string,
-    sectionKey: Exclude<BoardSubNavKey, 'board'>,
-  ) => (
-    <View style={styles.centeredScrollPadding}>
-      <View
-        testID={`board-section-${sectionKey}`}
-        style={[
-          styles.sectionPlaceholderCard,
-          shadows.card,
-          {
-            backgroundColor: colors.bgSurface,
-            borderColor: colors.borderSubtle,
-          },
-        ]}>
-        <View
-          style={[
-            styles.sectionIconBox,
-            { backgroundColor: colors.brandPrimarySubtle },
-          ]}>
-          <Icon name={icon} size={24} color={colors.brandPrimary} />
-        </View>
-        <Badge label={t('common.comingSoon')} tone="brand" size="sm" />
-        <AppText variant="displayMedium" tone="primary" align="center">
-          {title}
-        </AppText>
-        <AppText variant="bodySmall" tone="muted" align="center">
-          {description}
-        </AppText>
-      </View>
-    </View>
-  );
-
   const renderMainContent = () => {
     // Loading state (no cached boards yet)
     if (
@@ -1256,7 +1216,7 @@ export function BoardWorkspaceScreen({
             accessibilityRole="alert"
             testID="board-error-state"
             style={[
-              styles.sectionPlaceholderCard,
+              styles.errorCard,
               shadows.card,
               {
                 backgroundColor: colors.bgSurface,
@@ -1265,7 +1225,7 @@ export function BoardWorkspaceScreen({
             ]}>
             <View
               style={[
-                styles.sectionIconBox,
+                styles.errorIconBox,
                 { backgroundColor: colors.dangerBg },
               ]}>
               <Icon name="AlertCircle" size={24} color={colors.dangerFg} />
@@ -1305,32 +1265,6 @@ export function BoardWorkspaceScreen({
             onCreateBoard={() => setCreateBoardOpen(true)}
           />
         </ScrollView>
-      );
-    }
-
-    // Sub-nav sections (Plan / Reports / Automation — Phase 4 placeholders)
-    if (activeSection === 'plan') {
-      return renderSubSectionPlaceholder(
-        'Kanban',
-        t('nav.boardSubNav.plan'),
-        t('board.sections.planPlaceholder'),
-        'plan',
-      );
-    }
-    if (activeSection === 'reports') {
-      return renderSubSectionPlaceholder(
-        'BarChart',
-        t('nav.boardSubNav.reports'),
-        t('board.sections.reportsPlaceholder'),
-        'reports',
-      );
-    }
-    if (activeSection === 'automation') {
-      return renderSubSectionPlaceholder(
-        'Zap',
-        t('nav.boardSubNav.automation'),
-        t('board.sections.automationPlaceholder'),
-        'automation',
       );
     }
 
@@ -1755,7 +1689,7 @@ export function BoardWorkspaceScreen({
       {/* Unified BoardSubNav directly below TopAppBar (plan §1.3) */}
       <View style={styles.subNavWrap}>
         <BoardSubNav
-          activeSection={activeSection}
+          activeSection="board"
           onSelect={handleSelectSubNav}
           testID="board-screen-sub-nav"
         />
@@ -1776,7 +1710,6 @@ export function BoardWorkspaceScreen({
         onSelectBoard={(nextBoardId) => {
           setActiveBoard(nextBoardId, workspaceId);
           setWorkspaceActiveBoard(nextBoardId);
-          setActiveSection('board');
         }}
         onOpenCreateBoard={() => setCreateBoardOpen(true)}
         onSwitchWorkspace={() => onSwitchWorkspace?.()}
@@ -1905,7 +1838,6 @@ export function BoardWorkspaceScreen({
           onCreated={(newBoardId) => {
             setActiveBoard(newBoardId, workspaceId);
             setWorkspaceActiveBoard(newBoardId);
-            setActiveSection('board');
             void queryClient.invalidateQueries({ queryKey: queryKeys.boards.all });
           }}
         />
@@ -2109,7 +2041,7 @@ const styles = StyleSheet.create({
     paddingBottom: 120,
     gap: SPACING.md,
   },
-  sectionPlaceholderCard: {
+  errorCard: {
     borderRadius: RADIUS.lg,
     borderWidth: 1,
     padding: SPACING['2xl'],
@@ -2117,7 +2049,7 @@ const styles = StyleSheet.create({
     gap: SPACING.md,
     borderCurve: 'continuous',
   },
-  sectionIconBox: {
+  errorIconBox: {
     width: 52,
     height: 52,
     borderRadius: RADIUS.full,

@@ -15,12 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ModalDialogShell, TopAppBar } from '@/components/molecules';
 import { AppText, Badge, Button, Icon, ToggleSwitch } from '@/components/ui';
 import { useWorkspaceAccountCopy } from '@/i18n/workspace-account-copy';
-import {
-  SESSIONS_API_ENABLED,
-  accountApi,
-  accountQueryKeys,
-  isAccountEndpointUnavailableError,
-} from '@/lib/account-api';
+import { accountApi, accountQueryKeys } from '@/lib/account-api';
 import { promptBiometricVerification } from '@/lib/biometric-lock';
 import { getErrorMessage } from '@/lib/error-messages';
 import { queryClient } from '@/lib/query-client';
@@ -67,25 +62,10 @@ export function SecurityScreen() {
   const sessionsQuery = useQuery({
     queryKey: accountQueryKeys.sessions,
     queryFn: ({ signal }) => accountApi.listSessions({ limit: 20 }, signal),
-    enabled: SESSIONS_API_ENABLED,
     retry: false,
   });
 
-  const sessionsUnavailable =
-    !SESSIONS_API_ENABLED ||
-    (sessionsQuery.isError && isAccountEndpointUnavailableError(sessionsQuery.error));
-
-  const sessions: SessionSummary[] = sessionsUnavailable
-    ? [
-        {
-          sessionId: 'local-current-device',
-          startedAt: new Date().toISOString(),
-          lastIssuedAt: new Date().toISOString(),
-          deviceLabel: copy.security.localDeviceLabel,
-          current: true,
-        },
-      ]
-    : (sessionsQuery.data?.sessions ?? []);
+  const sessions: SessionSummary[] = sessionsQuery.data?.sessions ?? [];
 
   const otherSessions = sessions.filter((s) => s.current !== true);
 
@@ -311,25 +291,23 @@ export function SecurityScreen() {
             </AppText>
           </View>
 
-          {sessionsUnavailable ? (
-            <View
-              testID="security-sessions-fallback-note"
-              style={[
-                styles.noticeBox,
-                { backgroundColor: colors.infoBg, borderColor: colors.infoFg },
-              ]}>
-              <AppText variant="bodySmall" color={colors.infoFg}>
-                {copy.security.sessionsFallbackNote}
-              </AppText>
-            </View>
-          ) : null}
-
-          {sessionsQuery.isPending && !sessionsUnavailable ? (
+          {sessionsQuery.isPending ? (
             <ActivityIndicator color={colors.brandPrimary} />
-          ) : sessionsQuery.isError && !sessionsUnavailable ? (
-            <AppText selectable variant="bodySmall" tone="danger">
-              {getErrorMessage(sessionsQuery.error)}
-            </AppText>
+          ) : sessionsQuery.isError ? (
+            <View style={styles.sessionsError} testID="security-sessions-error">
+              <AppText selectable variant="bodySmall" tone="danger">
+                {getErrorMessage(sessionsQuery.error)}
+              </AppText>
+              <Button
+                label={copy.common.retry}
+                variant="secondary"
+                size="sm"
+                onPress={() => {
+                  void sessionsQuery.refetch();
+                }}
+                testID="security-sessions-retry"
+              />
+            </View>
           ) : (
             <View style={styles.sessionsList}>
               {sessions.map((session, index) => {
@@ -358,12 +336,10 @@ export function SecurityScreen() {
                         ) : null}
                       </View>
                       <AppText variant="microCaption" tone="muted">
-                        {sessionsUnavailable
-                          ? copy.security.localDeviceSub
-                          : new Date(session.lastIssuedAt).toLocaleString()}
+                        {new Date(session.lastIssuedAt).toLocaleString()}
                       </AppText>
                     </View>
-                    {!isCurrent && !sessionsUnavailable ? (
+                    {!isCurrent ? (
                       <Button
                         label={copy.security.revokeSessionCta}
                         variant="danger"
@@ -381,7 +357,7 @@ export function SecurityScreen() {
             </View>
           )}
 
-          {otherSessions.length > 0 && !sessionsUnavailable ? (
+          {otherSessions.length > 0 ? (
             <Button
               label={copy.security.signOutOthersCta}
               variant="danger"
@@ -472,6 +448,10 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.md,
     borderWidth: 1,
     padding: SPACING.md,
+  },
+  sessionsError: {
+    alignItems: 'flex-start',
+    gap: SPACING.sm,
   },
   sessionsList: {
     gap: SPACING.sm,

@@ -16,6 +16,7 @@ import {
 } from '@/lib/deep-links';
 import { getErrorMessage } from '@/lib/error-messages';
 import { generatePkceChallenge, verifyOAuthState } from '@/lib/pkce';
+import { consumePostLoginHref } from '@/lib/post-login-redirect';
 import { ApiError } from '@/lib/problem-detail';
 import { queryClient } from '@/lib/query-client';
 import { queryKeys } from '@/lib/query-keys';
@@ -213,7 +214,14 @@ export default function OAuthGithubRoute() {
           codeVerifier,
         });
 
-        await useAuthStore.getState().setSession(session);
+        const outcome = await useAuthStore.getState().completeSignIn(session);
+        if (outcome === 'mfa_required') {
+          if (mountedRef.current) {
+            router.replace('/(auth)/mfa');
+          }
+          return;
+        }
+
         await queryClient.invalidateQueries({
           queryKey: queryKeys.workspaces.all,
         });
@@ -222,10 +230,7 @@ export default function OAuthGithubRoute() {
           return;
         }
 
-        const pendingInvite = usePendingAuthFlowStore
-          .getState()
-          .peekPendingInviteToken();
-        router.replace(pendingInvite ? '/(auth)/invite' : '/(tabs)/inbox');
+        router.replace(consumePostLoginHref());
       } catch (error) {
         if (!mountedRef.current) {
           return;

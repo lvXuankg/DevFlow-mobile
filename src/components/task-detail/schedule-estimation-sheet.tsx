@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { BottomSheetShell } from '@/components/molecules';
 import { AppText, Button, Icon } from '@/components/ui';
+import { getErrorMessage } from '@/lib/error-messages';
 import { ApiError } from '@/lib/problem-detail';
 import { queryKeys } from '@/lib/query-keys';
 import { taskApi } from '@/lib/task-api';
@@ -304,11 +305,7 @@ function ScheduleEstimationSheetOpen({
         return;
       }
       setSaveError(
-        error instanceof Error && error.message
-          ? error.message
-          : locale === 'en'
-            ? 'Unable to save schedule and estimation.'
-            : 'Không thể lưu lịch và ước lượng.',
+        getErrorMessage(error) ?? t('taskDetail.schedulePicker.saveFailed'),
       );
     } finally {
       setSaving(false);
@@ -506,7 +503,7 @@ function ScheduleEstimationSheetOpen({
         <View style={styles.calendarHeader}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={locale === 'en' ? 'Previous month' : 'Tháng trước'}
+            accessibilityLabel={t('taskDetail.schedulePicker.previousMonth')}
             hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
             onPress={() => shiftMonth(-1)}
             testID={`${testID}-prev-month`}
@@ -520,7 +517,7 @@ function ScheduleEstimationSheetOpen({
 
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={locale === 'en' ? 'Next month' : 'Tháng sau'}
+            accessibilityLabel={t('taskDetail.schedulePicker.nextMonth')}
             hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
             onPress={() => shiftMonth(1)}
             testID={`${testID}-next-month`}

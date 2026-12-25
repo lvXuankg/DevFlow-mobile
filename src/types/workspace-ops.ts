@@ -59,9 +59,6 @@ export interface WorkspaceMemberSummary {
   fullName: string;
   avatarUrl: string | null;
   role: string;
-  /** Optional future backend fields (rendered when present, omitted when absent). */
-  email?: string | null;
-  githubLogin?: string | null;
 }
 
 export interface WorkspaceMemberPageResponse {

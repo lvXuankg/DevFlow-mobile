@@ -25,7 +25,9 @@ export interface TaskResponse {
   title: string;
   description: string | null;
   priority: TaskPriority;
+  /** Primary assignee, always `assigneeIds[0]`. */
   assigneeId: string | null;
+  assigneeIds: string[];
   dueDate: string | null;
   position: number;
   statusCategory: ColumnStatusCategory;
@@ -57,7 +59,7 @@ export interface CreateTaskRequest {
   title: string;
   description?: string | null;
   priority?: TaskPriority;
-  assigneeId?: string | null;
+  assigneeIds?: string[];
   startDate?: string | null;
   dueDate?: string | null;
   issueType?: TaskIssueType;
@@ -78,12 +80,13 @@ export interface CreateTaskFromTemplateRequest {
 /**
  * Payload for `PUT /api/v1/tasks/{taskId}` (requires `If-Match`).
  * Omitted `startDate`, `issueType`, or `storyPoints` preserve existing values on the server.
+ * `assigneeIds` is NOT preserved when omitted, so callers must always send the full list.
  */
 export interface UpdateTaskRequest {
   title: string;
   description?: string | null;
   priority: TaskPriority;
-  assigneeId?: string | null;
+  assigneeIds: string[];
   startDate?: string | null;
   dueDate?: string | null;
   issueType?: TaskIssueType;

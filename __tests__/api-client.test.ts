@@ -5,6 +5,7 @@ import {
   apiRequest,
   apiRequestWithMeta,
   authApi,
+  postSessionRotation,
   refreshAccessTokenSingleFlight,
   setUnauthorizedHandler,
   subscribeTokenRefresh,
@@ -212,6 +213,81 @@ describe('api-client & problem-detail', () => {
     expect(stored).toEqual({
       accessToken: 'fresh-access',
       refreshToken: 'fresh-refresh',
+    });
+  });
+
+  it('keeps the user signed in when other requests hit 401 while the session is being replaced', async () => {
+    await tokenStorage.saveTokens('old-access', 'old-refresh');
+    const unauthorized = jest.fn();
+    setUnauthorizedHandler(unauthorized);
+    const notified: string[] = [];
+    const unsubscribe = subscribeTokenRefresh((token) => notified.push(token));
+    const refreshCalls: string[] = [];
+    let releaseRotation: () => void = () => undefined;
+    const rotationGate = new Promise<void>((resolve) => {
+      releaseRotation = resolve;
+    });
+
+    fetchMock.mockImplementation(async (input: string, init: RequestInit) => {
+      const auth = (init.headers as Record<string, string>).Authorization;
+      if (input.endsWith('/api/v1/auth/refresh')) {
+        // The backend already revoked the old refresh token.
+        refreshCalls.push(String(init.body));
+        return makeJsonResponse({ status: 401, code: 'INVALID_TOKEN' }, { status: 401 });
+      }
+      if (input.endsWith('/api/v1/auth/change-password')) {
+        await rotationGate;
+        return makeJsonResponse({
+          accessToken: 'new-access',
+          refreshToken: 'new-refresh',
+          user: { id: 'u-1', email: 'a@b.co', fullName: 'A', avatarUrl: null },
+        });
+      }
+      return auth === 'Bearer new-access'
+        ? makeJsonResponse({ ok: true })
+        : makeJsonResponse({ status: 401, code: 'AUTHENTICATION_REQUIRED' }, { status: 401 });
+    });
+
+    const rotation = postSessionRotation('/api/v1/auth/change-password', {
+      currentPassword: 'Old12345',
+      newPassword: 'New12345',
+    });
+    const concurrent = apiRequest<{ ok: boolean }>('/api/v1/boards/b-1');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    releaseRotation();
+
+    await expect(concurrent).resolves.toEqual({ ok: true });
+    await expect(rotation).resolves.toMatchObject({ accessToken: 'new-access' });
+    await expect(tokenStorage.getTokens()).resolves.toEqual({
+      accessToken: 'new-access',
+      refreshToken: 'new-refresh',
+    });
+    await expect(apiRequest('/api/v1/boards/b-2')).resolves.toEqual({ ok: true });
+    expect(refreshCalls).toEqual([]);
+    expect(unauthorized).not.toHaveBeenCalled();
+    expect(notified).toEqual(['new-access']);
+
+    unsubscribe();
+    setUnauthorizedHandler(null);
+  });
+
+  it('keeps the current tokens when the session replacement is rejected', async () => {
+    await tokenStorage.saveTokens('access-1', 'refresh-1');
+    fetchMock.mockResolvedValueOnce(
+      makeJsonResponse({ status: 403, code: 'INVALID_CURRENT_PASSWORD' }, { status: 403 }),
+    );
+
+    await expect(
+      postSessionRotation('/api/v1/auth/change-password', {
+        currentPassword: 'wrong',
+        newPassword: 'New12345',
+      }),
+    ).rejects.toMatchObject({ status: 403, code: 'INVALID_CURRENT_PASSWORD' });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await expect(tokenStorage.getTokens()).resolves.toEqual({
+      accessToken: 'access-1',
+      refreshToken: 'refresh-1',
     });
   });
 

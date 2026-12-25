@@ -6,6 +6,11 @@ export {
   type AvatarTone,
 } from './avatar';
 export {
+  AvatarGroup,
+  type AvatarGroupPerson,
+  type AvatarGroupProps,
+} from './avatar-group';
+export {
   Badge,
   type BadgeProps,
   type BadgeSize,

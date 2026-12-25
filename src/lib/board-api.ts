@@ -1,10 +1,5 @@
 import { apiClient } from '@/lib/api-client';
-import {
-  downloadAndShareExport,
-  EXPORT_TIMEOUT_MS,
-  type ExportFileFormat,
-  type SaveAndShareExportResult,
-} from '@/lib/csv-export';
+import type { ExportFileFormat } from '@/lib/csv-export';
 import {
   BOARD_LIMITS,
   DEFAULT_BOARD_COLUMNS,
@@ -158,13 +153,6 @@ export function deleteBoard(boardId: string, signal?: AbortSignal): Promise<void
 export function listColumns(boardId: string, signal?: AbortSignal): Promise<ColumnResponse[]> {
   return apiClient.get<ColumnResponse[]>(
     `/api/v1/boards/${encodeURIComponent(boardId)}/columns`,
-    signal,
-  );
-}
-
-export function getColumn(columnId: string, signal?: AbortSignal): Promise<ColumnResponse> {
-  return apiClient.get<ColumnResponse>(
-    `/api/v1/columns/${encodeURIComponent(columnId)}`,
     signal,
   );
 }
@@ -403,8 +391,8 @@ export function executeBulkAction(
   if (request.action === 'MOVE' && request.destinationColumnId !== undefined) {
     payload.destinationColumnId = request.destinationColumnId;
   }
-  if (request.action === 'ASSIGN' && request.assigneeId !== undefined) {
-    payload.assigneeId = request.assigneeId;
+  if (request.action === 'ASSIGN' && request.assigneeIds !== undefined) {
+    payload.assigneeIds = request.assigneeIds;
   }
   if (request.action === 'PRIORITY' && request.priority !== undefined) {
     payload.priority = request.priority;
@@ -607,33 +595,6 @@ export interface ExportBoardOptions {
   timeoutMs?: number;
 }
 
-export function exportBoard(
-  options: ExportBoardOptions,
-): Promise<SaveAndShareExportResult> {
-  const {
-    boardId,
-    format,
-    days = 14,
-    includeArchived = false,
-    dialogTitle,
-    signal,
-    timeoutMs = EXPORT_TIMEOUT_MS,
-  } = options;
-  const safeDays = clampInt(days, BOARD_LIMITS.MIN_PROGRESS_DAYS, BOARD_LIMITS.MAX_PROGRESS_DAYS);
-  const qs = buildQuery([
-    ['days', safeDays],
-    ['includeArchived', includeArchived],
-  ]);
-  return downloadAndShareExport({
-    path: `/api/v1/boards/${encodeURIComponent(boardId)}/export/${format}${qs}`,
-    format,
-    fallbackFilename: `board-${boardId.slice(0, 8)}.${format}`,
-    dialogTitle,
-    signal,
-    timeoutMs,
-  });
-}
-
 export const boardApi = {
   listWorkspaceBoards,
   getBoard,
@@ -642,7 +603,6 @@ export const boardApi = {
   updateBoard,
   deleteBoard,
   listColumns,
-  getColumn,
   createColumn,
   seedDefaultBoardColumns,
   updateColumn,
@@ -670,5 +630,4 @@ export const boardApi = {
   createBoardCustomField,
   updateBoardCustomField,
   deleteBoardCustomField,
-  exportBoard,
 };

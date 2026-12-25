@@ -78,6 +78,9 @@ export interface ProposalTaskState {
   createdTaskId: string | null;
   createdTaskKey: string | null;
   errorMessage: string | null;
+  /** Checklist titles still missing on the created task. */
+  failedChecklist: string[];
+  checklistRetrying: boolean;
 }
 
 export type ChatMessageRole = 'user' | 'assistant';

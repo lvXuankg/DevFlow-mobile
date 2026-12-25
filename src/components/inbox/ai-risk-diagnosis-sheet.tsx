@@ -6,14 +6,14 @@ import { AppText, Badge, Button, Icon } from '@/components/ui';
 import { formatShortDate } from '@/i18n';
 import { useLocaleStore } from '@/stores/locale-store';
 import { SPACING, useDevFlowTheme } from '@/theme';
-import type { TaskColumnStatus, TaskPriority } from '@/types/notifications';
+import type { TaskColumnStatus } from '@/types/notifications';
 
 export interface AiRiskDiagnosisTarget {
-  taskId: string;
-  taskKey: string;
+  /** `null` when the alert references a task that could not be loaded. */
+  taskId: string | null;
+  taskKey: string | null;
   title: string;
-  status: TaskColumnStatus;
-  priority: TaskPriority;
+  status: TaskColumnStatus | null;
   dueDate: string | null;
   workspaceId?: string | null;
   workspaceName?: string | null;
@@ -23,6 +23,7 @@ export interface AiRiskDiagnosisTarget {
   diagnosisContent?: string | null;
   flaggedAt?: string | null;
   isOverdue: boolean;
+  isDueSoon: boolean;
 }
 
 export interface AiRiskDiagnosisSheetProps {
@@ -30,7 +31,8 @@ export interface AiRiskDiagnosisSheetProps {
   onClose: () => void;
   target: AiRiskDiagnosisTarget | null;
   onViewTask: (taskId: string) => void;
-  onSnoozeAlert: (target: AiRiskDiagnosisTarget) => void;
+  /** Omit to hide the snooze action. */
+  onSnoozeAlert?: (target: AiRiskDiagnosisTarget) => void;
   testID?: string;
 }
 
@@ -70,8 +72,10 @@ export function AiRiskDiagnosisSheet({
         return t('board.columns.inReview');
       case 'DONE':
         return t('board.columns.done');
-      default:
+      case 'TODO':
         return t('board.columns.todo');
+      default:
+        return null;
     }
   })();
 
@@ -88,17 +92,28 @@ export function AiRiskDiagnosisSheet({
     }
   })();
 
-  const diagnosisText =
+  const serverDiagnosis =
     target?.diagnosisContent && target.diagnosisContent.trim().length > 0
       ? target.diagnosisContent.trim()
-      : t('inbox.riskModal.fallbackSummary');
+      : null;
+  const diagnosisText =
+    serverDiagnosis ??
+    (target?.isOverdue || target?.isDueSoon
+      ? t('inbox.riskModal.fallbackSummary')
+      : t('inbox.riskModal.atRiskSummary'));
 
-  const noSprintProgressFallback =
-    locale === 'en'
-      ? 'No sprint progress data available'
-      : 'Chưa có dữ liệu tiến độ sprint';
-
-  const snoozeAlertLabel = locale === 'en' ? 'Snooze alert' : 'Tạm ẩn cảnh báo';
+  const badgeLabel = (() => {
+    const taskKey = target?.taskKey;
+    if (!taskKey) {
+      return t('inbox.riskModal.atRiskBadgeNoKey');
+    }
+    if (target.isOverdue) {
+      return t('inbox.riskModal.overdueBadge', { taskKey });
+    }
+    return target.isDueSoon
+      ? t('inbox.riskModal.dueBadge', { taskKey })
+      : t('inbox.riskModal.atRiskBadge', { taskKey });
+  })();
 
   return (
     <BottomSheetShell
@@ -115,11 +130,7 @@ export function AiRiskDiagnosisSheet({
               tone={target.isOverdue ? 'danger' : 'warning'}
               size="md"
               dot
-              label={
-                target.isOverdue
-                  ? t('inbox.riskModal.overdueBadge', { taskKey: target.taskKey })
-                  : t('inbox.riskModal.dueBadge', { taskKey: target.taskKey })
-              }
+              label={badgeLabel}
               testID={`${testID}-badge`}
             />
             {flaggedTime ? (
@@ -154,67 +165,79 @@ export function AiRiskDiagnosisSheet({
                 {diagnosisText}
               </AppText>
             </View>
-            <AppText variant="microCaption" tone="muted">
-              {t('inbox.riskModal.noServerDiagnosisNote')}
-            </AppText>
+            {serverDiagnosis === null ? (
+              <AppText variant="microCaption" tone="muted">
+                {t('inbox.riskModal.noServerDiagnosisNote')}
+              </AppText>
+            ) : null}
           </View>
 
-          <View style={styles.metricsRow}>
-            <View
-              style={[
-                styles.metricTile,
-                { backgroundColor: colors.bgSurfaceElevated },
-              ]}>
-              <AppText variant="labelSmall" tone="muted" numberOfLines={2}>
-                {noSprintProgressFallback}
-              </AppText>
-              <AppText variant="microCaption" tone="muted" numberOfLines={1}>
-                {dueDateFormatted
-                  ? t('taskDetail.dueDate', { date: dueDateFormatted })
-                  : t('inbox.riskModal.metricWindowLabel')}
-              </AppText>
-            </View>
+          {statusLabel ? (
+            <View style={styles.metricsRow}>
+              <View
+                style={[
+                  styles.metricTile,
+                  { backgroundColor: colors.bgSurfaceElevated },
+                ]}>
+                <AppText
+                  variant="headingSmall"
+                  tone="primary"
+                  numberOfLines={1}
+                  testID={`${testID}-due-date`}>
+                  {dueDateFormatted ?? t('inbox.riskModal.noDueDate')}
+                </AppText>
+                <AppText variant="microCaption" tone="muted" numberOfLines={1}>
+                  {t('inbox.riskModal.dueDateLabel')}
+                </AppText>
+              </View>
 
-            <View
-              style={[
-                styles.metricTile,
-                { backgroundColor: colors.bgSurfaceElevated },
-              ]}>
-              <AppText
-                variant="headingSmall"
-                color={statusColor}
-                numberOfLines={1}
-                testID={`${testID}-status`}>
-                {statusLabel}
-              </AppText>
-              <AppText variant="microCaption" tone="muted" numberOfLines={1}>
-                {t('inbox.riskModal.metricStatusLabel')}
-              </AppText>
+              <View
+                style={[
+                  styles.metricTile,
+                  { backgroundColor: colors.bgSurfaceElevated },
+                ]}>
+                <AppText
+                  variant="headingSmall"
+                  color={statusColor}
+                  numberOfLines={1}
+                  testID={`${testID}-status`}>
+                  {statusLabel}
+                </AppText>
+                <AppText variant="microCaption" tone="muted" numberOfLines={1}>
+                  {t('inbox.riskModal.metricStatusLabel')}
+                </AppText>
+              </View>
             </View>
-          </View>
+          ) : null}
 
           <View style={styles.actions}>
-            <Button
-              label={t('inbox.riskModal.viewTaskAction')}
-              variant="primary"
-              size="lg"
-              leftIcon="ArrowRight"
-              fullWidth
-              onPress={() => {
-                onClose();
-                onViewTask(target.taskId);
-              }}
-              testID={`${testID}-view-task`}
-            />
-            <Button
-              label={snoozeAlertLabel}
-              variant="secondary"
-              size="md"
-              leftIcon="Clock"
-              fullWidth
-              onPress={() => onSnoozeAlert(target)}
-              testID={`${testID}-snooze`}
-            />
+            {target.taskId ? (
+              <Button
+                label={t('inbox.riskModal.viewTaskAction')}
+                variant="primary"
+                size="lg"
+                leftIcon="ArrowRight"
+                fullWidth
+                onPress={() => {
+                  if (target.taskId) {
+                    onClose();
+                    onViewTask(target.taskId);
+                  }
+                }}
+                testID={`${testID}-view-task`}
+              />
+            ) : null}
+            {onSnoozeAlert ? (
+              <Button
+                label={t('inbox.riskModal.snoozeAction')}
+                variant="secondary"
+                size="md"
+                leftIcon="Clock"
+                fullWidth
+                onPress={() => onSnoozeAlert(target)}
+                testID={`${testID}-snooze`}
+              />
+            ) : null}
           </View>
         </>
       ) : null}
