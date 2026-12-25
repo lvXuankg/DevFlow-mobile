@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { BottomSheetShell } from '@/components/molecules';
 import { AppText, Icon, type IconName } from '@/components/ui';
+import { readAssigneeIds } from '@/lib/assignees';
 import { RADIUS, SPACING, useDevFlowTheme } from '@/theme';
 import type { CardQuickActionsSheetProps } from '@/types/phase3-contracts';
 
@@ -79,7 +80,7 @@ export function CardQuickActionsSheet({
 
   const prefix = testID ?? 'card-quick-actions-sheet';
   const alreadyAssignedToMe = Boolean(
-    task && currentUserId && task.assigneeId === currentUserId,
+    task && currentUserId && readAssigneeIds(task).includes(currentUserId),
   );
 
   return (

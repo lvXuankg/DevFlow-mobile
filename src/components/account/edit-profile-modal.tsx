@@ -1,19 +1,24 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { BottomSheetShell } from '@/components/molecules';
 import { AppText, Badge, Button, Icon, InputField } from '@/components/ui';
 import { useWorkspaceAccountCopy } from '@/i18n/workspace-account-copy';
-import {
-  CHANGE_PASSWORD_API_ENABLED,
-  PROFILE_EDIT_API_ENABLED,
-  accountApi,
-  isAccountEndpointUnavailableError,
-} from '@/lib/account-api';
+import { accountApi, accountQueryKeys } from '@/lib/account-api';
 import { getErrorMessage } from '@/lib/error-messages';
 import { validatePassword } from '@/lib/password-validation';
+import { ApiError } from '@/lib/problem-detail';
+import { useAuthStore } from '@/stores/auth-store';
 import { RADIUS, SPACING, useDevFlowTheme } from '@/theme';
+import type { UpdateProfileRequest } from '@/types/account';
 import type { UserSummary } from '@/types/auth';
+
+const MAX_DISPLAY_NAME_LENGTH = 255;
+const MAX_AVATAR_URL_LENGTH = 512;
+// Same shape the backend accepts: https, a host, no user info, no fragment, no whitespace.
+const AVATAR_URL_REGEX = /^https:\/\/[^\s/?#@]+([/?][^\s#]*)?$/i;
 
 export type EditProfileModalTab = 'profile' | 'password';
 
@@ -21,8 +26,10 @@ export interface EditProfileModalProps {
   visible: boolean;
   initialTab?: EditProfileModalTab;
   user: UserSummary | null;
+  /** `false` for GitHub-only accounts, which must create a password by email first. */
+  hasPassword?: boolean;
   onClose: () => void;
-  onUpdated?: () => void;
+  onUpdated?: (kind: EditProfileModalTab) => void;
 }
 
 export function EditProfileModal(props: EditProfileModalProps) {
@@ -37,9 +44,12 @@ function EditProfileModalContent({
   visible,
   initialTab = 'profile',
   user,
+  hasPassword = true,
   onClose,
   onUpdated,
 }: EditProfileModalProps) {
+  const router = useRouter();
+  const queryClient = useQueryClient();
   const { colors } = useDevFlowTheme();
   const copy = useWorkspaceAccountCopy();
 
@@ -50,31 +60,57 @@ function EditProfileModalContent({
   const [newPassword, setNewPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [errorText, setErrorText] = useState<string | null>(null);
-  const [statusText, setStatusText] = useState<string | null>(null);
-  const [profileGap, setProfileGap] = useState(!PROFILE_EDIT_API_ENABLED);
-  const [passwordGap, setPasswordGap] = useState(!CHANGE_PASSWORD_API_ENABLED);
+  const [fieldErrors, setFieldErrors] = useState<{
+    fullName?: string;
+    avatarUrl?: string;
+    currentPassword?: string;
+  }>({});
+  const [passwordMissing, setPasswordMissing] = useState(!hasPassword);
 
   const pwdCheck = validatePassword(newPassword);
+  const trimmedName = fullName.trim();
+  const trimmedAvatarUrl = avatarUrl.trim();
+  const profileChanges: UpdateProfileRequest = {
+    ...(trimmedName !== (user?.fullName ?? '') ? { fullName: trimmedName } : {}),
+    ...(trimmedAvatarUrl !== (user?.avatarUrl ?? '') ? { avatarUrl: trimmedAvatarUrl } : {}),
+  };
+
+  const clearErrors = () => {
+    setErrorText(null);
+    setFieldErrors({});
+  };
 
   const handleSaveProfile = async () => {
-    if (profileGap) {
-      setErrorText(copy.profile.backendGapProfile);
+    clearErrors();
+    const nameInvalid =
+      trimmedName.length === 0 || trimmedName.length > MAX_DISPLAY_NAME_LENGTH;
+    const avatarInvalid =
+      profileChanges.avatarUrl !== undefined &&
+      profileChanges.avatarUrl.length > 0 &&
+      (profileChanges.avatarUrl.length > MAX_AVATAR_URL_LENGTH ||
+        !AVATAR_URL_REGEX.test(profileChanges.avatarUrl));
+    if (nameInvalid || avatarInvalid) {
+      setFieldErrors({
+        fullName: nameInvalid ? copy.profile.displayNameInvalid : undefined,
+        avatarUrl: avatarInvalid ? copy.profile.avatarUrlInvalid : undefined,
+      });
       return;
     }
+
     setSubmitting(true);
-    setErrorText(null);
     try {
-      await accountApi.patchProfile({
-        fullName: fullName.trim(),
-        avatarUrl: avatarUrl.trim() || null,
-      });
-      setStatusText(copy.profile.profileUpdated);
-      onUpdated?.();
+      const updated = await accountApi.patchProfile(profileChanges);
+      queryClient.setQueryData(accountQueryKeys.me, updated);
+      await useAuthStore.getState().updateUser(updated);
+      onUpdated?.('profile');
       onClose();
     } catch (error) {
-      if (isAccountEndpointUnavailableError(error)) {
-        setProfileGap(true);
-        setErrorText(copy.profile.backendGapProfile);
+      const errors = error instanceof ApiError ? error.problem?.errors : undefined;
+      if (errors?.fullName || errors?.avatarUrl) {
+        setFieldErrors({
+          fullName: errors.fullName ? copy.profile.displayNameInvalid : undefined,
+          avatarUrl: errors.avatarUrl ? copy.profile.avatarUrlInvalid : undefined,
+        });
       } else {
         setErrorText(getErrorMessage(error));
       }
@@ -84,29 +120,23 @@ function EditProfileModalContent({
   };
 
   const handleChangePassword = async () => {
-    if (passwordGap) {
-      setErrorText(copy.profile.backendGapPassword);
-      return;
-    }
-    if (!pwdCheck.isValid) {
-      setErrorText(copy.profile.pwdRuleLength);
-      return;
-    }
+    clearErrors();
     setSubmitting(true);
-    setErrorText(null);
     try {
-      await accountApi.changePassword({
-        currentPassword,
-        newPassword,
-      });
+      const session = await accountApi.changePassword({ currentPassword, newPassword });
+      await useAuthStore.getState().updateUser(session.user);
       setCurrentPassword('');
       setNewPassword('');
-      setStatusText(copy.profile.passwordUpdated);
+      void queryClient.invalidateQueries({ queryKey: accountQueryKeys.sessions });
+      void queryClient.invalidateQueries({ queryKey: accountQueryKeys.tokens });
+      onUpdated?.('password');
       onClose();
     } catch (error) {
-      if (isAccountEndpointUnavailableError(error)) {
-        setPasswordGap(true);
-        setErrorText(copy.profile.backendGapPassword);
+      const code = error instanceof ApiError ? error.code : undefined;
+      if (code === 'PASSWORD_NOT_SET') {
+        setPasswordMissing(true);
+      } else if (code === 'INVALID_CURRENT_PASSWORD') {
+        setFieldErrors({ currentPassword: getErrorMessage(error) ?? undefined });
       } else {
         setErrorText(getErrorMessage(error));
       }
@@ -117,8 +147,8 @@ function EditProfileModalContent({
 
   const isDisabled =
     tab === 'profile'
-      ? profileGap || fullName.trim().length === 0
-      : passwordGap || currentPassword.length === 0 || !pwdCheck.isValid;
+      ? trimmedName.length === 0 || Object.keys(profileChanges).length === 0
+      : passwordMissing || currentPassword.length === 0 || !pwdCheck.isValid;
 
   return (
     <BottomSheetShell
@@ -159,8 +189,7 @@ function EditProfileModalContent({
               accessibilityState={{ selected }}
               onPress={() => {
                 setTab(item);
-                setErrorText(null);
-                setStatusText(null);
+                clearErrors();
               }}
               testID={`mod-42-tab-${item}`}
               style={[
@@ -177,24 +206,11 @@ function EditProfileModalContent({
 
       {tab === 'profile' ? (
         <View style={styles.section}>
-          {profileGap ? (
-            <View
-              testID="mod-42-profile-gap-banner"
-              style={[
-                styles.noticeBox,
-                { backgroundColor: colors.warningBg, borderColor: colors.warningFg },
-              ]}>
-              <Icon name="AlertTriangle" size={16} color={colors.warningFg} />
-              <AppText variant="bodySmall" color={colors.warningFg} style={styles.flexOne}>
-                {copy.profile.backendGapProfile}
-              </AppText>
-            </View>
-          ) : null}
-
           <InputField
             label={copy.profile.displayNameLabel}
             value={fullName}
             onChangeText={setFullName}
+            errorText={fieldErrors.fullName}
             testID="mod-42-fullname-input"
           />
           <InputField
@@ -202,31 +218,55 @@ function EditProfileModalContent({
             placeholder={copy.profile.avatarUrlPlaceholder}
             value={avatarUrl}
             onChangeText={setAvatarUrl}
+            errorText={fieldErrors.avatarUrl}
             autoCapitalize="none"
             autoCorrect={false}
             testID="mod-42-avatar-input"
           />
         </View>
+      ) : passwordMissing ? (
+        <View style={styles.section} testID="mod-42-password-not-set">
+          <View
+            style={[
+              styles.noticeBox,
+              { backgroundColor: colors.infoBg, borderColor: colors.infoFg },
+            ]}>
+            <Icon name="Lock" size={16} color={colors.infoFg} />
+            <AppText variant="bodySmall" color={colors.infoFg} style={styles.flexOne}>
+              {copy.profile.passwordNotSetNotice}
+            </AppText>
+          </View>
+          <Button
+            label={copy.profile.openForgotPasswordCta}
+            variant="secondary"
+            size="md"
+            fullWidth
+            onPress={() => {
+              onClose();
+              router.push('/(auth)/forgot-password');
+            }}
+            testID="mod-42-open-forgot-password"
+          />
+        </View>
       ) : (
         <View style={styles.section}>
-          {passwordGap ? (
-            <View
-              testID="mod-42-password-gap-banner"
-              style={[
-                styles.noticeBox,
-                { backgroundColor: colors.warningBg, borderColor: colors.warningFg },
-              ]}>
-              <Icon name="AlertTriangle" size={16} color={colors.warningFg} />
-              <AppText variant="bodySmall" color={colors.warningFg} style={styles.flexOne}>
-                {copy.profile.backendGapPassword}
-              </AppText>
-            </View>
-          ) : null}
+          <View
+            testID="mod-42-password-warning"
+            style={[
+              styles.noticeBox,
+              { backgroundColor: colors.warningBg, borderColor: colors.warningFg },
+            ]}>
+            <Icon name="AlertTriangle" size={16} color={colors.warningFg} />
+            <AppText variant="bodySmall" color={colors.warningFg} style={styles.flexOne}>
+              {copy.profile.changePasswordWarning}
+            </AppText>
+          </View>
 
           <InputField
             label={copy.profile.currentPasswordLabel}
             value={currentPassword}
             onChangeText={setCurrentPassword}
+            errorText={fieldErrors.currentPassword}
             secureTextEntry
             testID="mod-42-current-password"
           />
@@ -267,11 +307,6 @@ function EditProfileModalContent({
       {errorText ? (
         <AppText selectable variant="bodySmall" tone="danger">
           {errorText}
-        </AppText>
-      ) : null}
-      {statusText ? (
-        <AppText variant="bodySmall" tone="success">
-          {statusText}
         </AppText>
       ) : null}
     </BottomSheetShell>

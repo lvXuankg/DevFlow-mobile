@@ -1,5 +1,8 @@
 import { create } from 'zustand';
 
+import { persistentStorage } from '@/lib/persistent-storage';
+import { useAuthStore } from '@/stores/auth-store';
+
 function parseIsoTimestampMs(iso: string | null | undefined): number | null {
   if (typeof iso !== 'string' || iso.trim().length === 0) {
     return null;
@@ -21,8 +24,9 @@ export interface NotificationSnoozeState {
 }
 
 /**
- * In-memory snooze state for notifications.
- * Hydrated from backend `preferences.snoozeUntil` when fetched and cleared on sign-out.
+ * Snooze state for notifications.
+ * Per-item snoozes are device-local (the backend has no per-notification snooze), persisted per
+ * user and wiped on sign-out. The global snooze mirrors backend `preferences.snoozeUntil`.
  */
 export const useNotificationSnoozeStore = create<NotificationSnoozeState>((set, get) => ({
   snoozedById: {},
@@ -108,3 +112,73 @@ export const useNotificationSnoozeStore = create<NotificationSnoozeState>((set, 
     set({ snoozedById: {}, globalSnoozeUntil: null });
   },
 }));
+
+export function getSnoozeStorageKey(userId: string): string {
+  return `devflow.notification-snooze.${userId}`;
+}
+
+function parseStoredSnoozes(raw: string | null): Record<string, string> {
+  if (!raw) {
+    return {};
+  }
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+      return {};
+    }
+    return Object.fromEntries(
+      Object.entries(parsed).filter(
+        (entry): entry is [string, string] =>
+          typeof entry[1] === 'string' && parseIsoTimestampMs(entry[1]) !== null,
+      ),
+    );
+  } catch {
+    return {};
+  }
+}
+
+/** User whose snoozes are in memory; every write below goes to this user's storage key. */
+let ownerUserId: string | null = null;
+
+async function loadSnoozesFor(userId: string): Promise<void> {
+  const raw = await persistentStorage.getItem(getSnoozeStorageKey(userId)).catch(() => null);
+  const stored = parseStoredSnoozes(raw);
+  if (ownerUserId !== userId || Object.keys(stored).length === 0) {
+    return;
+  }
+  // Snoozes made while the read was in flight win over the stored ones.
+  useNotificationSnoozeStore.setState((state) => ({
+    snoozedById: { ...stored, ...state.snoozedById },
+  }));
+  useNotificationSnoozeStore.getState().pruneExpired();
+}
+
+function switchOwner(nextUserId: string | null): void {
+  if (nextUserId === ownerUserId) {
+    return;
+  }
+  if (ownerUserId !== null) {
+    // Still owned by the previous user, so this also removes their stored snoozes.
+    useNotificationSnoozeStore.getState().clearAll();
+  }
+  ownerUserId = nextUserId;
+  if (nextUserId !== null) {
+    void loadSnoozesFor(nextUserId);
+  }
+}
+
+useNotificationSnoozeStore.subscribe((state, prevState) => {
+  if (ownerUserId === null || state.snoozedById === prevState.snoozedById) {
+    return;
+  }
+  const key = getSnoozeStorageKey(ownerUserId);
+  const write =
+    Object.keys(state.snoozedById).length === 0
+      ? persistentStorage.removeItem(key)
+      : persistentStorage.setItem(key, JSON.stringify(state.snoozedById));
+  // Best effort: a failed write only means the snooze does not survive a restart.
+  void write.catch(() => {});
+});
+
+useAuthStore.subscribe((state) => switchOwner(state.user?.id ?? null));
+switchOwner(useAuthStore.getState().user?.id ?? null);

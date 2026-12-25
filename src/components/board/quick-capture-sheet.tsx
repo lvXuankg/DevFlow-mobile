@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { BottomSheetShell } from '@/components/molecules';
 import { AppText, Avatar, Button, InputField } from '@/components/ui';
+import { addAssigneeId } from '@/lib/assignees';
 import { getErrorMessage } from '@/lib/error-messages';
 import { ApiError } from '@/lib/problem-detail';
 import { queryKeys } from '@/lib/query-keys';
@@ -96,7 +97,7 @@ function QuickCaptureSheetContent({
   const [priority, setPriority] = useState<TaskPriority>('MEDIUM');
   const [issueType, setIssueType] = useState<TaskIssueType>('TASK');
   const [storyPoints, setStoryPoints] = useState<number | null>(null);
-  const [assigneeId, setAssigneeId] = useState<string | null>(null);
+  const [assigneeIds, setAssigneeIds] = useState<string[]>([]);
   const [duePreset, setDuePreset] = useState<QuickDuePreset>('none');
   const [submitting, setSubmitting] = useState(false);
   const [titleError, setTitleError] = useState<string | null>(null);
@@ -115,11 +116,21 @@ function QuickCaptureSheetContent({
     setPriority(tpl.defaultPriority);
     setIssueType(tpl.defaultIssueType);
     setStoryPoints(tpl.defaultStoryPoints);
+    setAssigneeIds((prev) => prev.slice(0, 1));
     if (!description.trim() && tpl.descriptionTemplate) {
       setDescription(tpl.descriptionTemplate);
     }
     setTitleError(null);
     setSubmitError(null);
+  };
+
+  const handleToggleAssignee = (userId: string) => {
+    setAssigneeIds((prev) => {
+      if (prev.includes(userId)) {
+        return prev.filter((id) => id !== userId);
+      }
+      return selectedTemplate ? [userId] : (addAssigneeId(prev, userId) ?? prev);
+    });
   };
 
   const handleSubmit = async () => {
@@ -158,7 +169,8 @@ function QuickCaptureSheetContent({
             priority,
             issueType,
             ...(storyPoints !== null ? { storyPoints } : {}),
-            ...(assigneeId ? { assigneeId } : {}),
+            // The template endpoint only accepts one assignee; the picker enforces it.
+            ...(assigneeIds.length > 0 ? { assigneeId: assigneeIds[0] } : {}),
             ...(dueDate ? { dueDate } : {}),
           })
         : await taskApi.createTask(targetColumnId, {
@@ -167,7 +179,7 @@ function QuickCaptureSheetContent({
             priority,
             issueType,
             ...(storyPoints !== null ? { storyPoints } : {}),
-            ...(assigneeId ? { assigneeId } : {}),
+            ...(assigneeIds.length > 0 ? { assigneeIds } : {}),
             ...(dueDate ? { dueDate } : {}),
           });
 
@@ -483,34 +495,40 @@ function QuickCaptureSheetContent({
           <AppText variant="eyebrow" tone="muted">
             {t('board.quickCreate.assigneeLabel')}
           </AppText>
+          {selectedTemplate ? (
+            <AppText variant="microCaption" tone="muted">
+              {t('board.quickCreate.templateSingleAssignee')}
+            </AppText>
+          ) : null}
           <View style={styles.chipWrap}>
             <Pressable
               accessibilityRole="button"
-              accessibilityState={{ selected: assigneeId === null }}
-              onPress={() => setAssigneeId(null)}
+              accessibilityState={{ selected: assigneeIds.length === 0 }}
+              onPress={() => setAssigneeIds([])}
               style={[
                 styles.chip,
                 {
                   backgroundColor:
-                    assigneeId === null ? colors.brandPrimarySubtle : colors.bgSurface,
+                    assigneeIds.length === 0 ? colors.brandPrimarySubtle : colors.bgSurface,
                   borderColor:
-                    assigneeId === null ? colors.brandPrimary : colors.borderSubtle,
+                    assigneeIds.length === 0 ? colors.brandPrimary : colors.borderSubtle,
                 },
               ]}>
               <AppText
                 variant="labelSmall"
-                color={assigneeId === null ? colors.brandPrimary : colors.textSecondary}>
+                color={assigneeIds.length === 0 ? colors.brandPrimary : colors.textSecondary}>
                 {t('board.filters.unassigned')}
               </AppText>
             </Pressable>
             {members.map((member) => {
-              const selected = assigneeId === member.userId;
+              const selected = assigneeIds.includes(member.userId);
               return (
                 <Pressable
                   key={member.userId}
                   accessibilityRole="button"
                   accessibilityState={{ selected }}
-                  onPress={() => setAssigneeId(member.userId)}
+                  onPress={() => handleToggleAssignee(member.userId)}
+                  testID={`${prefix}-assignee-${member.userId}`}
                   style={[
                     styles.memberChip,
                     {

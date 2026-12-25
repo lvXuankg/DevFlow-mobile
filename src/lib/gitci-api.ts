@@ -1,6 +1,8 @@
 import { apiClient } from '@/lib/api-client';
 import {
   GITCI_LIMITS,
+  type CiFailureClusterPage,
+  type GitCiRepositoriesResponse,
   type GitCiTaskSummariesResponse,
   type GitCiTaskSummary,
   type PullRequestChecksResponse,
@@ -94,6 +96,38 @@ export async function getTaskGitSummariesBatched(
   return map;
 }
 
+export function getGitCiRepositories(
+  workspaceId: string,
+  signal?: AbortSignal,
+): Promise<GitCiRepositoriesResponse> {
+  return apiClient.get<GitCiRepositoriesResponse>(
+    `/api/v1/gitci/workspaces/${encodeURIComponent(workspaceId)}/repositories`,
+    signal,
+  );
+}
+
+export interface GetCiFailureClustersParams {
+  workspaceId: string;
+  repositoryId: string;
+  page?: number;
+  size?: number;
+}
+
+export function getCiFailureClusters(
+  params: GetCiFailureClustersParams,
+  signal?: AbortSignal,
+): Promise<CiFailureClusterPage> {
+  const page = clampInt(params.page ?? 0, 0, GITCI_LIMITS.MAX_CLUSTER_PAGE_INDEX);
+  const size = clampInt(params.size ?? 10, 1, GITCI_LIMITS.MAX_CLUSTER_PAGE_SIZE);
+  const query = [
+    `workspaceId=${encodeURIComponent(params.workspaceId)}`,
+    `repositoryId=${encodeURIComponent(params.repositoryId)}`,
+    `page=${page}`,
+    `size=${size}`,
+  ].join('&');
+  return apiClient.get<CiFailureClusterPage>(`/api/v1/gitci/failures/clusters?${query}`, signal);
+}
+
 /** Note: singular `/pull-request` path matches `TaskPullRequestController`. */
 export function getTaskPullRequests(
   workspaceId: string,
@@ -158,6 +192,8 @@ export const gitciApi = {
   chunkTaskIds,
   getTaskGitSummariesChunk,
   getTaskGitSummariesBatched,
+  getGitCiRepositories,
+  getCiFailureClusters,
   getTaskPullRequests,
   getPullRequestChecks,
   getTaskGitActivity,

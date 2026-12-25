@@ -13,6 +13,30 @@ export interface AuthResponse {
   user: UserSummary;
 }
 
+/** HTTP 202 body: password/GitHub was accepted but a second factor is still required. */
+export interface MfaRequiredResponse {
+  code: 'MFA_REQUIRED';
+  /** Single-use, short-lived. Keep in RAM only; never log it or put it in a URL. */
+  challenge: string;
+  expiresAt: string;
+}
+
+export type SignInResponse = AuthResponse | MfaRequiredResponse;
+
+export type MfaFactor = 'TOTP' | 'RECOVERY_CODE';
+
+export interface MfaVerifyRequest {
+  challenge: string;
+  factor: MfaFactor;
+  code: string;
+}
+
+export function isMfaRequiredResponse(
+  response: SignInResponse,
+): response is MfaRequiredResponse {
+  return 'code' in response && response.code === 'MFA_REQUIRED';
+}
+
 export interface AuthHealthResponse {
   module: string;
   status: string;

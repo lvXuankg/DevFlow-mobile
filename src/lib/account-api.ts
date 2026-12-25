@@ -1,6 +1,6 @@
-import { apiClient, apiRequest } from '@/lib/api-client';
+import { apiClient, apiRequest, postSessionRotation } from '@/lib/api-client';
+import { getSessionPlatformHeaders } from '@/lib/device-info';
 import { API_BASE_URL } from '@/lib/env';
-import { ApiError } from '@/lib/problem-detail';
 import type {
   BlockingWorkspace,
   ChangePasswordRequest,
@@ -13,20 +13,7 @@ import type {
   SignInMethodsResponse,
   UpdateProfileRequest,
 } from '@/types/account';
-import type { UserSummary, WorkspaceSummary } from '@/types/auth';
-
-/**
- * Backend gap (M-003 / T-072): `PATCH /api/v1/auth/me` and
- * `POST /api/v1/auth/change-password` are not yet exposed by `AuthController`.
- */
-export const PROFILE_EDIT_API_ENABLED = false;
-export const CHANGE_PASSWORD_API_ENABLED = false;
-
-/**
- * `GET/DELETE /api/v1/auth/me/sessions` is implemented in `BrowserSessionController`.
- * Gracefully falls back to a local current-device card if an older backend returns 404/501.
- */
-export const SESSIONS_API_ENABLED = true;
+import type { AuthResponse, UserSummary, WorkspaceSummary } from '@/types/auth';
 
 export const accountQueryKeys = {
   me: ['auth', 'me'] as const,
@@ -35,13 +22,6 @@ export const accountQueryKeys = {
   sessions: ['auth', 'sessions'] as const,
   blockingWorkspaces: ['auth', 'me', 'blocking-workspaces'] as const,
 } as const;
-
-export function isAccountEndpointUnavailableError(error: unknown): boolean {
-  return (
-    error instanceof ApiError &&
-    (error.status === 404 || error.status === 405 || error.status === 501)
-  );
-}
 
 export function getMcpSseUrl(baseUrl: string = API_BASE_URL): string {
   const normalized = baseUrl.trim().replace(/\/+$/, '');
@@ -240,7 +220,8 @@ export async function revokeAllOtherSessions(
 }
 
 /**
- * M-003 / T-072 adapter for profile edits (`PATCH /api/v1/auth/me`).
+ * Updates display name and/or avatar (`PATCH /api/v1/auth/me`). Omitted fields stay unchanged;
+ * an empty `avatarUrl` clears the avatar.
  */
 export function patchProfile(
   request: UpdateProfileRequest,
@@ -250,15 +231,16 @@ export function patchProfile(
 }
 
 /**
- * M-003 / T-072 adapter for changing password (`POST /api/v1/auth/change-password`).
+ * Changes the password (`POST /api/v1/auth/change-password`). The backend revokes every session and
+ * PAT and returns a fresh session for this device, which is stored before this resolves.
  */
 export function changePassword(
   request: ChangePasswordRequest,
   signal?: AbortSignal,
-): Promise<void> {
-  return apiClient.post<void>('/api/v1/auth/change-password', request, {
+): Promise<AuthResponse> {
+  return postSessionRotation('/api/v1/auth/change-password', request, {
     signal,
-    headers: { 'Cache-Control': 'no-store' },
+    headers: { ...getSessionPlatformHeaders(), 'Cache-Control': 'no-store' },
   });
 }
 

@@ -1,4 +1,10 @@
-import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  useQueries,
+  useQuery,
+  useQueryClient,
+  type UseQueryResult,
+} from '@tanstack/react-query';
+import type { TFunction } from 'i18next';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -26,8 +32,12 @@ import {
 import { TopAppBar } from '@/components/molecules';
 import { AppText, Badge, Button, Icon } from '@/components/ui';
 import { formatRelativeTime } from '@/i18n';
+import { discoveryApi } from '@/lib/discovery-api';
+import { gitciApi } from '@/lib/gitci-api';
 import { notificationApi } from '@/lib/notification-api';
 import { queryKeys } from '@/lib/query-keys';
+import { getTaskWithEtag } from '@/lib/task-api';
+import type { TaskWithEtag } from '@/types/task';
 import { useLocaleStore } from '@/stores/locale-store';
 import { useNotificationSnoozeStore } from '@/stores/notification-snooze-store';
 import { selectIsGlobalSyncBannerVisible, useSyncStore } from '@/stores/sync-store';
@@ -38,13 +48,9 @@ import {
   SPACING,
   useDevFlowTheme,
 } from '@/theme';
-import type {
-  CiFailureClusterItem,
-  GitCiRepository,
-  GitCiTaskSummary,
-  MyTaskItem,
-  NotificationResponse,
-} from '@/types/notifications';
+import type { MyTaskItem } from '@/types/discovery';
+import type { CiFailureClusterItem, GitCiRepository } from '@/types/gitci';
+import type { NotificationResponse } from '@/types/notifications';
 
 type TriageScopeFilter = 'all' | 'workspace';
 type TriageSectionKey = 'risk' | 'ci' | 'review' | 'mentions';
@@ -62,11 +68,12 @@ interface TriageReviewItem {
 interface TriageCiCardItem extends CiFailureSummaryTarget {
   repoAndAge: string;
   displaySummary: string;
-  attemptLabel: string;
+  attemptLabel: string | null;
   badgeLabel: string;
 }
 
 const MAX_ACTIVE_REPOS_FANOUT = 3;
+const MAX_RISK_TASK_LOOKUPS = 10;
 const DUE_SOON_WINDOW_MS = 48 * 60 * 60_000;
 const TICKET_DASH_COUNT = 34;
 const TASK_KEY_REGEX = /\b([A-Z][A-Z0-9]+-\d+)\b/;
@@ -82,33 +89,47 @@ function extractRunNumber(text: string): string | null {
   return match ? match[1] : null;
 }
 
-function formatOverdueDuration(
-  dueDateIso: string,
+/** Module-level so `useQueries` can keep a stable combined result between renders. */
+function combineRiskTaskLookups(results: UseQueryResult<TaskWithEtag>[]) {
+  return results.map((result) => ({ task: result.data?.data, isError: result.isError }));
+}
+
+function resolveDueState(
+  dueDate: string | null,
   nowMs: number,
-  isEn: boolean,
-): { isOverdue: boolean; label: string } {
-  const dueMs = Date.parse(dueDateIso);
+): { isOverdue: boolean; isDueSoon: boolean } {
+  const dueMs = dueDate ? Date.parse(dueDate) : Number.NaN;
+  return {
+    isOverdue: Number.isFinite(dueMs) && dueMs < nowMs,
+    isDueSoon:
+      Number.isFinite(dueMs) && dueMs >= nowMs && dueMs - nowMs <= DUE_SOON_WINDOW_MS,
+  };
+}
+
+function formatRiskTiming(dueDate: string | null, nowMs: number, t: TFunction): string {
+  const dueMs = dueDate ? Date.parse(dueDate) : Number.NaN;
   if (!Number.isFinite(dueMs)) {
-    return { isOverdue: false, label: isEn ? 'Due soon' : 'Sắp đến hạn' };
+    return t('inbox.triage.atRisk');
   }
   const diffMs = nowMs - dueMs;
   if (diffMs <= 0) {
-    const absHours = Math.max(1, Math.round(Math.abs(diffMs) / 3_600_000));
-    return {
-      isOverdue: false,
-      label: isEn ? `Due in ${absHours}h` : `Còn ${absHours} giờ`,
-    };
+    return t('inbox.triage.dueInHours', {
+      count: Math.max(1, Math.round(-diffMs / 3_600_000)),
+    });
   }
-  if (diffMs < 3_600_000) {
-    const mins = Math.max(1, Math.round(diffMs / 60_000));
-    return { isOverdue: true, label: isEn ? `${mins}m` : `${mins} phút` };
-  }
-  if (diffMs < 86_400_000) {
-    const hours = Math.max(1, Math.round(diffMs / 3_600_000));
-    return { isOverdue: true, label: isEn ? `${hours}h` : `${hours} giờ` };
-  }
-  const days = Math.max(1, Math.round(diffMs / 86_400_000));
-  return { isOverdue: true, label: isEn ? `${days}d` : `${days} ngày` };
+  const duration =
+    diffMs < 3_600_000
+      ? t('inbox.triage.durationMinutes', {
+          count: Math.max(1, Math.round(diffMs / 60_000)),
+        })
+      : diffMs < 86_400_000
+        ? t('inbox.triage.durationHours', {
+            count: Math.max(1, Math.round(diffMs / 3_600_000)),
+          })
+        : t('inbox.triage.durationDays', {
+            count: Math.max(1, Math.round(diffMs / 86_400_000)),
+          });
+  return t('inbox.triage.overdueBy', { duration });
 }
 
 function isNotificationSnoozedAt(
@@ -185,7 +206,6 @@ export function TriageInboxScreen({
   const queryClient = useQueryClient();
 
   const locale = useLocaleStore((state) => state.locale);
-  const isEn = locale === 'en';
   const activeWorkspaceId = useWorkspaceStore((state) => state.activeWorkspaceId);
   const isGlobalSyncBannerVisible = useSyncStore(selectIsGlobalSyncBannerVisible);
   const snoozedById = useNotificationSnoozeStore((state) => state.snoozedById);
@@ -234,7 +254,7 @@ export function TriageInboxScreen({
       {
         queryKey: queryKeys.triage.feed(activeWorkspaceId, { section: 'my-tasks' }),
         queryFn: ({ signal }) =>
-          notificationApi.getMyTasks(
+          discoveryApi.getMyTasks(
             {
               workspaceId: activeWorkspaceId,
               sort: 'dueDate',
@@ -248,7 +268,7 @@ export function TriageInboxScreen({
       },
       {
         queryKey: queryKeys.gitci.repositories(activeWorkspaceId ?? 'none'),
-        queryFn: ({ signal }) => notificationApi.getGitCiRepositories(activeWorkspaceId!, signal),
+        queryFn: ({ signal }) => gitciApi.getGitCiRepositories(activeWorkspaceId!, signal),
         enabled: Boolean(activeWorkspaceId),
         retry: false,
       },
@@ -273,7 +293,7 @@ export function TriageInboxScreen({
         size: 10,
       }),
       queryFn: ({ signal }: { signal: AbortSignal }) =>
-        notificationApi.getCiFailureClusters(
+        gitciApi.getCiFailureClusters(
           {
             workspaceId: activeWorkspaceId!,
             repositoryId: repo.id,
@@ -295,7 +315,7 @@ export function TriageInboxScreen({
   const taskSummariesQuery = useQuery({
     queryKey: queryKeys.gitci.taskSummaries(activeWorkspaceId ?? 'none', myTaskIds),
     queryFn: ({ signal }) =>
-      notificationApi.getGitCiTaskSummaries(activeWorkspaceId!, myTaskIds, signal),
+      gitciApi.getTaskGitSummariesBatched(activeWorkspaceId!, myTaskIds, signal),
     enabled: Boolean(activeWorkspaceId) && myTaskIds.length > 0,
     retry: false,
   });
@@ -308,13 +328,7 @@ export function TriageInboxScreen({
     return map;
   }, [myTasksQuery.data?.items]);
 
-  const summaryByTaskId = useMemo(() => {
-    const map = new Map<string, GitCiTaskSummary>();
-    for (const summary of taskSummariesQuery.data?.items ?? []) {
-      map.set(summary.taskId, summary);
-    }
-    return map;
-  }, [taskSummariesQuery.data?.items]);
+  const summaryByTaskId = taskSummariesQuery.data;
 
   const visibleNotifications = useMemo<NotificationResponse[]>(() => {
     const all = notificationsQuery.data?.content ?? [];
@@ -328,6 +342,33 @@ export function TriageInboxScreen({
       return true;
     });
   }, [notificationsQuery.data?.content, referenceNowMs, scopeWorkspaceId, snoozedById]);
+
+  // Risk alerts can reference tasks outside "my tasks"; load those so the card shows real fields.
+  const unmatchedRiskTaskIds = useMemo(() => {
+    if (myTasksQuery.isLoading) {
+      return [];
+    }
+    const ids = new Set<string>();
+    for (const notif of visibleNotifications) {
+      if (
+        notif.type === 'risk.deadline_flagged' &&
+        notif.referenceId &&
+        !taskById.has(notif.referenceId)
+      ) {
+        ids.add(notif.referenceId);
+      }
+    }
+    return [...ids].slice(0, MAX_RISK_TASK_LOOKUPS);
+  }, [myTasksQuery.isLoading, taskById, visibleNotifications]);
+
+  const riskTaskLookups = useQueries({
+    queries: unmatchedRiskTaskIds.map((taskId) => ({
+      queryKey: queryKeys.tasks.detail(taskId),
+      queryFn: ({ signal }: { signal: AbortSignal }) => getTaskWithEtag(taskId, signal),
+      retry: false,
+    })),
+    combine: combineRiskTaskLookups,
+  });
 
   // 1) Risk items: overdue/due-soon tasks + `risk.deadline_flagged` notifications
   const riskItems = useMemo<AiRiskDiagnosisTarget[]>(() => {
@@ -348,12 +389,7 @@ export function TriageInboxScreen({
         continue;
       }
       const matchedNotif = riskNotifByTaskId.get(task.taskId);
-      const dueMs = task.dueDate ? Date.parse(task.dueDate) : Number.NaN;
-      const isOverdue = Number.isFinite(dueMs) && dueMs < referenceNowMs;
-      const isDueSoon =
-        Number.isFinite(dueMs) &&
-        dueMs >= referenceNowMs &&
-        dueMs - referenceNowMs <= DUE_SOON_WINDOW_MS;
+      const { isOverdue, isDueSoon } = resolveDueState(task.dueDate, referenceNowMs);
 
       if (!isOverdue && !isDueSoon && !matchedNotif) {
         continue;
@@ -365,7 +401,6 @@ export function TriageInboxScreen({
         taskKey: task.taskKey,
         title: task.title,
         status: task.status,
-        priority: task.priority,
         dueDate: task.dueDate,
         workspaceId: task.workspaceId,
         workspaceName: task.workspaceName,
@@ -373,7 +408,8 @@ export function TriageInboxScreen({
         notificationId: matchedNotif?.id ?? null,
         diagnosisContent: matchedNotif?.content ?? null,
         flaggedAt: matchedNotif?.createdAt ?? null,
-        isOverdue: isOverdue || Boolean(matchedNotif),
+        isOverdue,
+        isDueSoon,
       });
     }
 
@@ -381,32 +417,46 @@ export function TriageInboxScreen({
       if (notif.type !== 'risk.deadline_flagged') {
         continue;
       }
-      const refId = notif.referenceId ?? notif.id;
-      if (seenTaskIds.has(refId)) {
+      const refId = notif.referenceId;
+      // One card per task; `taskById` also skips finished tasks filtered out above.
+      if (refId && (seenTaskIds.has(refId) || taskById.has(refId))) {
         continue;
       }
-      seenTaskIds.add(refId);
-      const extractedKey =
-        extractTaskKey(notif.title) ?? extractTaskKey(notif.content) ?? 'TASK';
+      if (refId) {
+        seenTaskIds.add(refId);
+      }
+      const lookup = refId ? riskTaskLookups[unmatchedRiskTaskIds.indexOf(refId)] : undefined;
+      const task = lookup?.task;
+      if (task && (task.archived || task.statusCategory === 'DONE')) {
+        continue;
+      }
       items.push({
-        taskId: notif.referenceId ?? notif.id,
-        taskKey: extractedKey,
-        title: notif.title,
-        status: 'TODO',
-        priority: 'HIGH',
-        dueDate: null,
-        workspaceId: notif.workspaceId ?? activeWorkspaceId,
+        taskId: lookup?.isError ? null : refId,
+        taskKey:
+          task?.taskKey ?? extractTaskKey(notif.title) ?? extractTaskKey(notif.content),
+        title: task?.title ?? notif.title,
+        status: task?.statusCategory ?? null,
+        dueDate: task?.dueDate ?? null,
+        workspaceId: task?.workspaceId ?? notif.workspaceId ?? activeWorkspaceId,
         workspaceName: null,
         boardName: null,
         notificationId: notif.id,
         diagnosisContent: notif.content,
         flaggedAt: notif.createdAt,
-        isOverdue: true,
+        ...resolveDueState(task?.dueDate ?? null, referenceNowMs),
       });
     }
 
     return items;
-  }, [activeWorkspaceId, myTasksQuery.data?.items, referenceNowMs, visibleNotifications]);
+  }, [
+    activeWorkspaceId,
+    myTasksQuery.data?.items,
+    referenceNowMs,
+    riskTaskLookups,
+    taskById,
+    unmatchedRiskTaskIds,
+    visibleNotifications,
+  ]);
 
   // 2) CI Failure items: `ci.task_failed` / `ci.failure_summarized` notifications + failure clusters
   const ciItems = useMemo<TriageCiCardItem[]>(() => {
@@ -425,7 +475,7 @@ export function TriageInboxScreen({
 
       const matchedTask = notif.referenceId ? taskById.get(notif.referenceId) : undefined;
       const matchedSummary = notif.referenceId
-        ? summaryByTaskId.get(notif.referenceId)
+        ? summaryByTaskId?.[notif.referenceId]
         : undefined;
       const runNumber =
         matchedSummary?.ci?.runId ??
@@ -457,9 +507,9 @@ export function TriageInboxScreen({
           : repoName ?? t('inbox.ciModal.title'),
         repoAndAge: repoName ? `${repoName} · ${relative}` : relative,
         displaySummary: notif.content || notif.title,
-        attemptLabel: t('inbox.triage.ciAttempt', {
-          attempt: Math.max(1, matchedSummary?.ci?.runAttempt ?? 1),
-        }),
+        attemptLabel: matchedSummary?.ci
+          ? t('inbox.triage.ciAttempt', { attempt: matchedSummary.ci.runAttempt })
+          : null,
       });
     }
 
@@ -501,9 +551,9 @@ export function TriageInboxScreen({
             : repo.repository,
           repoAndAge: `${repo.repository} · ${relative}`,
           displaySummary: cluster.label,
-          attemptLabel: t('inbox.triage.ciAttempt', {
-            attempt: Math.max(1, latestAttempt?.runAttempt ?? cluster.count),
-          }),
+          attemptLabel: latestAttempt
+            ? t('inbox.triage.ciAttempt', { attempt: latestAttempt.runAttempt })
+            : null,
         });
       }
     });
@@ -525,7 +575,7 @@ export function TriageInboxScreen({
     const items: TriageReviewItem[] = [];
     const seenKeys = new Set<string>();
 
-    for (const summary of taskSummariesQuery.data?.items ?? []) {
+    for (const summary of Object.values(summaryByTaskId ?? {})) {
       if (summary.openPrCount <= 0 || !summary.primaryPr) {
         continue;
       }
@@ -582,7 +632,7 @@ export function TriageInboxScreen({
     }
 
     return items;
-  }, [locale, referenceNowMs, taskById, taskSummariesQuery.data?.items, visibleNotifications]);
+  }, [locale, referenceNowMs, taskById, summaryByTaskId, visibleNotifications]);
 
   // 4) Mentions (`Đề cập`) notifications
   const mentionItems = useMemo<NotificationResponse[]>(() => {
@@ -661,6 +711,9 @@ export function TriageInboxScreen({
     try {
       await Promise.allSettled([
         queryClient.invalidateQueries({ queryKey: queryKeys.triage.all }),
+        ...unmatchedRiskTaskIds.map((taskId) =>
+          queryClient.invalidateQueries({ queryKey: queryKeys.tasks.detail(taskId) }),
+        ),
         queryClient.invalidateQueries({ queryKey: queryKeys.notifications.unreadCount() }),
         queryClient.invalidateQueries({ queryKey: queryKeys.notifications.preferences() }),
         ...(activeWorkspaceId
@@ -674,7 +727,7 @@ export function TriageInboxScreen({
     } finally {
       setRefreshing(false);
     }
-  }, [activeWorkspaceId, queryClient]);
+  }, [activeWorkspaceId, queryClient, unmatchedRiskTaskIds]);
 
   const handleKpiPress = (section: TriageSectionKey) => {
     setSelectedSection((prev) => (prev === section ? null : section));
@@ -699,19 +752,6 @@ export function TriageInboxScreen({
   const unreadBadgeText = unreadCount > 99 ? '99+' : String(unreadCount);
 
   const primaryRisk = riskItems[0] ?? null;
-  const primaryRiskTiming = primaryRisk?.dueDate
-    ? formatOverdueDuration(primaryRisk.dueDate, referenceNowMs, isEn)
-    : null;
-
-  const allCaughtUpLabel = isEn
-    ? 'You are all caught up'
-    : 'Bạn đã xử lý xong mọi việc cần chú ý';
-  const noWorkspaceTitle = isEn
-    ? 'No workspace selected'
-    : 'Chưa chọn không gian làm việc';
-  const noWorkspaceBody = isEn
-    ? 'Select a workspace to see assigned overdue tasks, CI failures, and open pull requests.'
-    : 'Hãy chọn một không gian làm việc để xem thẻ rủi ro, lỗi kiểm thử CI và yêu cầu duyệt PR.';
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.bgCanvas }]}>
@@ -873,10 +913,10 @@ export function TriageInboxScreen({
                 ]}>
                 <Icon name="LayoutGrid" size={24} color={colors.textMuted} />
                 <AppText variant="cardTitle" tone="primary" align="center">
-                  {noWorkspaceTitle}
+                  {t('inbox.triage.noWorkspaceTitle')}
                 </AppText>
                 <AppText variant="bodySmall" tone="muted" align="center">
-                  {noWorkspaceBody}
+                  {t('inbox.triage.noWorkspaceBody')}
                 </AppText>
               </View>
             ) : null}
@@ -890,7 +930,7 @@ export function TriageInboxScreen({
                 ]}>
                 <Icon name="Inbox" size={28} color={colors.successFg} />
                 <AppText variant="cardTitle" tone="primary" align="center">
-                  {allCaughtUpLabel}
+                  {t('inbox.triage.allCaughtUp')}
                 </AppText>
                 <AppText variant="bodySmall" tone="muted" align="center">
                   {t('inbox.emptySubtitle')}
@@ -938,15 +978,7 @@ export function TriageInboxScreen({
                           {primaryRisk.taskKey}
                         </AppText>
                         <AppText variant="bodySmall" color="#792F1F">
-                          {primaryRiskTiming
-                            ? primaryRiskTiming.isOverdue
-                              ? t('inbox.triage.overdueBy', {
-                                  duration: primaryRiskTiming.label,
-                                })
-                              : primaryRiskTiming.label
-                            : isEn
-                              ? 'Overdue'
-                              : 'Quá hạn'}
+                          {formatRiskTiming(primaryRisk.dueDate, referenceNowMs, t)}
                         </AppText>
                       </View>
 

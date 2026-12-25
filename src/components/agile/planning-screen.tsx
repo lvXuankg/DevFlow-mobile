@@ -785,6 +785,7 @@ export function PlanningScreen({ boardId }: PlanningScreenProps) {
 
               <BacklogReorderList
                 items={backlogItems}
+                members={ctx.members}
                 readOnly={ctx.isBoardArchived}
                 onReorder={(fromIndex, toIndex, request) =>
                   reorderMutation.mutate({ fromIndex, toIndex, request })

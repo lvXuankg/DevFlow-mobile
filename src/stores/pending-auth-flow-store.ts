@@ -6,11 +6,31 @@ export interface PendingOAuthState {
   startedAt: number;
 }
 
+export interface PendingMfaState {
+  challenge: string;
+  /** Deadline on the device clock (epoch ms). */
+  expiresAtMs: number;
+}
+
+const MFA_CHALLENGE_MAX_TTL_MS = 5 * 60_000;
+
+/**
+ * Converts the server's `expiresAt` into a device-clock deadline. When the device clock is so far
+ * off that the remaining time is impossible, assume the full lifetime instead of locking the user
+ * out; the server still has the final say through `MFA_CHALLENGE_INVALID`.
+ */
+export function resolveMfaDeadline(expiresAt: string, nowMs = Date.now()): number {
+  const remaining = Date.parse(expiresAt) - nowMs;
+  const isPlausible = remaining > 0 && remaining <= MFA_CHALLENGE_MAX_TTL_MS;
+  return nowMs + (isPlausible ? remaining : MFA_CHALLENGE_MAX_TTL_MS);
+}
+
 export interface PendingAuthFlowState {
   pendingInviteToken: string | null;
   pendingOAuth: PendingOAuthState | null;
   prefillEmail: string | null;
   postLoginRedirect: string | null;
+  pendingMfa: PendingMfaState | null;
   setPendingInviteToken: (token: string | null) => void;
   consumePendingInviteToken: () => string | null;
   peekPendingInviteToken: () => string | null;
@@ -19,6 +39,7 @@ export interface PendingAuthFlowState {
   setPrefillEmail: (email: string | null) => void;
   consumePrefillEmail: () => string | null;
   setPostLoginRedirect: (href: string | null) => void;
+  setPendingMfa: (pending: PendingMfaState | null) => void;
   clearAll: () => void;
 }
 
@@ -27,11 +48,12 @@ const INITIAL_STATE = {
   pendingOAuth: null as PendingOAuthState | null,
   prefillEmail: null as string | null,
   postLoginRedirect: null as string | null,
+  pendingMfa: null as PendingMfaState | null,
 };
 
 /**
  * Volatile RAM-only store for ephemeral auth/onboarding flow state (invite
- * tokens, OAuth PKCE verifier/state, email prefill, post-login redirect).
+ * tokens, OAuth PKCE verifier/state, MFA challenge, email prefill, post-login redirect).
  * Intentionally never persisted to AsyncStorage or SecureStore.
  */
 export const usePendingAuthFlowStore = create<PendingAuthFlowState>((set, get) => ({
@@ -64,6 +86,8 @@ export const usePendingAuthFlowStore = create<PendingAuthFlowState>((set, get) =
   },
 
   setPostLoginRedirect: (href) => set({ postLoginRedirect: href }),
+
+  setPendingMfa: (pending) => set({ pendingMfa: pending }),
 
   clearAll: () => set({ ...INITIAL_STATE }),
 }));

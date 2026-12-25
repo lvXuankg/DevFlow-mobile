@@ -104,6 +104,7 @@ function createMockTask(id: string, taskKey: string, title: string): TaskRespons
     description: null,
     priority: 'MEDIUM',
     assigneeId: null,
+    assigneeIds: [],
     dueDate: null,
     position: 0,
     statusCategory: 'TODO',
@@ -221,7 +222,6 @@ describe('M-016 STOMP chunk assembly, routing & REST fallback contract', () => {
     expect(sendSpy).toHaveBeenCalledWith({
       conversationId: 'conv-1',
       workspaceId: 'ws-1',
-      projectId: 'ws-1',
       message: 'Hi',
     });
 
@@ -282,12 +282,15 @@ describe('M-016 TaskProposalCard, SCR-26 & MOD-37 components', () => {
             createdTaskId: null,
             createdTaskKey: null,
             errorMessage: null,
+            failedChecklist: [],
+            checklistRetrying: false,
           },
         ]}
         columns={COLUMNS}
         targetColumnId="col-todo"
         onSelectTargetColumn={jest.fn()}
         onCreateTask={onCreateTask}
+        onRetryChecklist={jest.fn()}
         onOpenBreakdown={jest.fn()}
       />,
       client,
@@ -320,12 +323,15 @@ describe('M-016 TaskProposalCard, SCR-26 & MOD-37 components', () => {
                 createdTaskId: 'task-999',
                 createdTaskKey: 'T-999',
                 errorMessage: null,
+                failedChecklist: [],
+                checklistRetrying: false,
               },
             ]}
             columns={COLUMNS}
             targetColumnId="col-todo"
             onSelectTargetColumn={jest.fn()}
             onCreateTask={onCreateTask}
+            onRetryChecklist={jest.fn()}
             onOpenBreakdown={jest.fn()}
           />
         </DevFlowThemeProvider>
@@ -486,5 +492,66 @@ describe('M-016 TaskProposalCard, SCR-26 & MOD-37 components', () => {
     expect(getByTestId('ai-breakdown-sheet-added-0')).toBeTruthy();
     expect(getByTestId('ai-breakdown-sheet-item-error-1')).toBeTruthy();
     expect(getByTestId('ai-breakdown-sheet-added-2')).toBeTruthy();
+  });
+
+  it('MOD-37 reports checklist items that were not saved and saves only those again', async () => {
+    const client = createTestClient();
+    jest.spyOn(apiClient, 'post').mockResolvedValue({
+      subtasks: [
+        { title: 'Task One', description: '', checklist: ['Step A', 'Step B', 'Step C'] },
+      ],
+    });
+    const createTaskSpy = jest
+      .spyOn(taskApi, 'createTask')
+      .mockResolvedValue(createMockTask('id-1', 'T-501', 'Task One'));
+    createTaskSpy.mockClear();
+    const checklistSpy = jest
+      .spyOn(taskApi, 'createChecklistItem')
+      .mockImplementation(async (_taskId, request) => {
+        if (request.title === 'Step B') {
+          throw new ApiError('Server error', 500);
+        }
+        return {} as Awaited<ReturnType<typeof taskApi.createChecklistItem>>;
+      });
+
+    const { getByTestId, queryByTestId } = await renderWithProviders(
+      <AiTaskBreakdownSheet
+        visible
+        onClose={jest.fn()}
+        workspaceId="ws-1"
+        boards={BOARDS.items}
+        selectedBoardId="board-1"
+        onSelectBoard={jest.fn()}
+        columns={COLUMNS}
+        selectedColumnId="col-todo"
+        onSelectColumn={jest.fn()}
+        initialDescription="Build biometric app lock"
+      />,
+      client,
+    );
+    await fireEvent.press(getByTestId('ai-breakdown-sheet-analyze-button'));
+    await waitFor(() => expect(getByTestId('ai-breakdown-sheet-add-0')).toBeTruthy());
+    await fireEvent.press(getByTestId('ai-breakdown-sheet-add-0'));
+
+    await waitFor(() =>
+      expect(getByTestId('ai-breakdown-sheet-checklist-failed-0')).toHaveTextContent(
+        /còn 1 mục kiểm tra chưa lưu được/,
+      ),
+    );
+    expect(checklistSpy.mock.calls.map((call) => call[1].title)).toEqual([
+      'Step A',
+      'Step B',
+      'Step C',
+    ]);
+
+    checklistSpy.mockClear();
+    checklistSpy.mockResolvedValue({} as Awaited<ReturnType<typeof taskApi.createChecklistItem>>);
+    await fireEvent.press(getByTestId('ai-breakdown-sheet-checklist-failed-0-retry'));
+
+    await waitFor(() =>
+      expect(queryByTestId('ai-breakdown-sheet-checklist-failed-0')).toBeNull(),
+    );
+    expect(checklistSpy.mock.calls.map((call) => call[1].title)).toEqual(['Step B']);
+    expect(createTaskSpy).toHaveBeenCalledTimes(1);
   });
 });

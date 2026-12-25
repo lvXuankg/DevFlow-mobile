@@ -128,7 +128,6 @@ export function sendAiChatMessage(params: {
   return stompClient.sendChatMessage({
     conversationId: params.conversationId,
     workspaceId: params.workspaceId,
-    projectId: params.workspaceId,
     message: params.message,
   });
 }

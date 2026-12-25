@@ -77,6 +77,8 @@ function toProposalStates(messageId: string, proposals: readonly ProposedTaskDto
     createdTaskId: null,
     createdTaskKey: null,
     errorMessage: null,
+    failedChecklist: [],
+    checklistRetrying: false,
   }));
 }
 
@@ -148,7 +150,12 @@ export interface AiChatStoreState {
     patch: Partial<
       Pick<
         ProposalTaskState,
-        'status' | 'createdTaskId' | 'createdTaskKey' | 'errorMessage'
+        | 'status'
+        | 'createdTaskId'
+        | 'createdTaskKey'
+        | 'errorMessage'
+        | 'failedChecklist'
+        | 'checklistRetrying'
       >
     >,
   ) => void;

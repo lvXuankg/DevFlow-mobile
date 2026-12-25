@@ -95,6 +95,7 @@ function makeTask(index: number, overrides: Partial<TaskListItem> = {}): TaskLis
     title: overrides.title ?? `Công việc ${index}`,
     priority: overrides.priority ?? 'MEDIUM',
     assigneeId: overrides.assigneeId ?? 'user-1',
+    assigneeIds: overrides.assigneeIds ?? [overrides.assigneeId ?? 'user-1'],
     dueDate: overrides.dueDate ?? '2026-12-20T10:00:00Z',
     position: overrides.position ?? index,
     statusCategory: overrides.statusCategory ?? 'TODO',
@@ -128,6 +129,7 @@ function makeScheduleTask(
     issueType: overrides.issueType ?? 'FEATURE',
     storyPoints: overrides.storyPoints ?? 5,
     assigneeId: overrides.assigneeId ?? 'user-1',
+    assigneeIds: overrides.assigneeIds ?? [overrides.assigneeId ?? 'user-1'],
     startDate: overrides.startDate ?? null,
     dueDate: overrides.dueDate ?? null,
     position: overrides.position ?? 0,
@@ -470,7 +472,7 @@ describe('M-008 Board List, Bulk, Timeline & Calendar Views', () => {
       await waitFor(() =>
         expect(onSubmit).toHaveBeenCalledWith({
           action: 'ASSIGN',
-          assigneeId: null,
+          assigneeIds: [],
         }),
       );
       await assignView.unmount();

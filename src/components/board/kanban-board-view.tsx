@@ -25,9 +25,9 @@ import {
   Badge,
   Button,
   Icon,
-  type AvatarTone,
   type BadgeTone,
 } from '@/components/ui';
+import { buildAssigneeAvatars } from '@/lib/assignee-avatars';
 import { isTaskOverdue } from '@/lib/board-filters';
 import {
   COMPONENT_RADIUS,
@@ -73,16 +73,6 @@ export interface KanbanBoardViewProps {
   onAddColumn: () => void;
   onQuickAddTask: (columnId: string) => void;
   testID?: string;
-}
-
-const AVATAR_TONES: readonly AvatarTone[] = ['indigo', 'sky', 'violet', 'emerald'];
-
-function getAvatarTone(userId: string): AvatarTone {
-  let hash = 0;
-  for (let i = 0; i < userId.length; i += 1) {
-    hash = (hash + userId.charCodeAt(i)) % AVATAR_TONES.length;
-  }
-  return AVATAR_TONES[hash] ?? 'indigo';
 }
 
 function getStatusColorKey(category: ColumnStatusCategory) {
@@ -309,17 +299,14 @@ export function KanbanBoardView({
         tone: mapLabelTone(label.color),
       }));
 
-      const member = item.assigneeId ? membersById[item.assigneeId] : undefined;
-      const assignee = member
-        ? {
-            name:
-              item.assigneeId === currentUserId
-                ? `${member.fullName} (Tôi)`
-                : member.fullName,
-            uri: member.avatarUrl,
-            tone: getAvatarTone(member.userId),
-          }
-        : undefined;
+      const assignees = buildAssigneeAvatars(
+        item,
+        (userId) => membersById[userId],
+        (member) =>
+          member.userId === currentUserId
+            ? `${member.fullName} ${t('taskDetail.assigneePicker.meSuffix')}`
+            : member.fullName,
+      );
 
       const overdue = isTaskOverdue(item);
       const formattedDue = formatDueDayMonth(item.dueDate);
@@ -342,7 +329,7 @@ export function KanbanBoardView({
           isBlocked={item.blocked}
           blockedLabel={t('taskDetail.blocked')}
           labels={labels.length > 0 ? labels : undefined}
-          assignee={assignee}
+          assignees={assignees}
           checklist={
             item.checklistTotal > 0
               ? { completed: item.checklistCompleted, total: item.checklistTotal }

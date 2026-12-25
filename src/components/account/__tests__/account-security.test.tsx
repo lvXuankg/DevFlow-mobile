@@ -8,6 +8,7 @@ import type { ReactNode } from 'react';
 
 import {
   DeleteAccountModal,
+  EditProfileModal,
   PatRevealModal,
   ProfileScreen,
   SecurityScreen,
@@ -249,9 +250,12 @@ describe('M-018 Account, PAT/MCP, Biometric Security & GDPR', () => {
       expect(useThemeStore.getState().preference).toBe('light');
       expect(AsyncStorage.setItem).toHaveBeenCalledWith('devflow.theme.preference', 'light');
     });
+
+    expect(getByTestId('profile-locale-vi')).toBeTruthy();
+    expect(getByTestId('profile-locale-en')).toBeTruthy();
   });
 
-  it('SCR-33 computes biometric auto-lock timer accurately and falls back gracefully when sessions returns 404', async () => {
+  it('SCR-33 computes biometric auto-lock timer accurately and offers a retry when sessions fail to load', async () => {
     expect(computeBackgroundElapsedMs(1000, 61_000)).toBe(60_000);
     expect(computeBackgroundElapsedMs(null, 61_000)).toBe(0);
     expect(
@@ -287,18 +291,136 @@ describe('M-018 Account, PAT/MCP, Biometric Security & GDPR', () => {
       }),
     ).toBe(false);
 
-    (accountApi.listSessions as jest.Mock).mockRejectedValueOnce(
-      new ApiError('Not Found', 404, { status: 404 }),
-    );
+    (accountApi.listSessions as jest.Mock)
+      .mockRejectedValueOnce(new ApiError('Unavailable', 503, { status: 503 }))
+      .mockResolvedValueOnce({
+        sessions: [
+          {
+            sessionId: 's-1',
+            startedAt: '2026-12-20T10:00:00Z',
+            lastIssuedAt: '2026-12-20T10:00:00Z',
+            deviceLabel: 'Pixel 9',
+            current: true,
+          },
+        ],
+        nextCursor: null,
+      });
 
     const { getByTestId } = await render(<SecurityScreen />, {
       wrapper: createWrapper(),
     });
 
     await waitFor(() => {
-      expect(getByTestId('security-sessions-fallback-note')).toBeTruthy();
-      expect(getByTestId('security-session-local-current-device')).toBeTruthy();
+      expect(getByTestId('security-sessions-error')).toBeTruthy();
     });
+    await fireEvent.press(getByTestId('security-sessions-retry'));
+    await waitFor(() => {
+      expect(getByTestId('security-session-s-1')).toBeTruthy();
+    });
+  });
+
+  it('MOD-42 sends only changed profile fields and updates the signed-in user', async () => {
+    const onClose = jest.fn();
+    const onUpdated = jest.fn();
+    (accountApi.patchProfile as jest.Mock).mockResolvedValueOnce({
+      id: 'user-1',
+      email: 'dev@devflow.io',
+      fullName: 'New Name',
+      avatarUrl: null,
+    });
+    const view = await render(
+      <EditProfileModal
+        visible
+        user={useAuthStore.getState().user}
+        onClose={onClose}
+        onUpdated={onUpdated}
+      />,
+      { wrapper: createWrapper() },
+    );
+
+    expect(view.getByTestId('mod-42-save-button').props.accessibilityState?.disabled).toBe(true);
+
+    await fireEvent.changeText(view.getByTestId('mod-42-fullname-input'), '  New Name ');
+    await fireEvent.changeText(view.getByTestId('mod-42-avatar-input'), 'http://img.dev/a.png');
+    await fireEvent.press(view.getByTestId('mod-42-save-button'));
+    expect(accountApi.patchProfile).not.toHaveBeenCalled();
+    expect(view.getByText(/địa chỉ https/)).toBeTruthy();
+
+    await fireEvent.changeText(view.getByTestId('mod-42-avatar-input'), '');
+    await fireEvent.press(view.getByTestId('mod-42-save-button'));
+
+    await waitFor(() => {
+      expect(onUpdated).toHaveBeenCalledWith('profile');
+    });
+    expect(accountApi.patchProfile).toHaveBeenCalledWith({ fullName: 'New Name' });
+    expect(useAuthStore.getState().user?.fullName).toBe('New Name');
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('MOD-42 warns before changing the password, marks a wrong current password and stays signed in', async () => {
+    const onClose = jest.fn();
+    const onUpdated = jest.fn();
+    (accountApi.changePassword as jest.Mock)
+      .mockRejectedValueOnce(
+        new ApiError('Current password is incorrect.', 403, {
+          status: 403,
+          code: 'INVALID_CURRENT_PASSWORD',
+        }),
+      )
+      .mockResolvedValueOnce({
+        accessToken: 'new-access',
+        refreshToken: 'new-refresh',
+        user: useAuthStore.getState().user,
+      });
+    const view = await render(
+      <EditProfileModal
+        visible
+        initialTab="password"
+        user={useAuthStore.getState().user}
+        onClose={onClose}
+        onUpdated={onUpdated}
+      />,
+      { wrapper: createWrapper() },
+    );
+
+    expect(view.getByTestId('mod-42-password-warning')).toBeTruthy();
+    await fireEvent.changeText(view.getByTestId('mod-42-current-password'), 'Wrong123');
+    await fireEvent.changeText(view.getByTestId('mod-42-new-password'), 'NewPass123');
+    await fireEvent.press(view.getByTestId('mod-42-save-button'));
+    await waitFor(() => {
+      expect(view.getByText('Mật khẩu hiện tại không đúng.')).toBeTruthy();
+    });
+    expect(onClose).not.toHaveBeenCalled();
+
+    await fireEvent.changeText(view.getByTestId('mod-42-current-password'), 'OldPass123');
+    await fireEvent.press(view.getByTestId('mod-42-save-button'));
+    await waitFor(() => {
+      expect(onUpdated).toHaveBeenCalledWith('password');
+    });
+    expect(accountApi.changePassword).toHaveBeenLastCalledWith({
+      currentPassword: 'OldPass123',
+      newPassword: 'NewPass123',
+    });
+    expect(useAuthStore.getState().isAuthenticated).toBe(true);
+  });
+
+  it('MOD-42 guides accounts without a password to Forgot password', async () => {
+    const onClose = jest.fn();
+    const view = await render(
+      <EditProfileModal
+        visible
+        initialTab="password"
+        hasPassword={false}
+        user={useAuthStore.getState().user}
+        onClose={onClose}
+      />,
+      { wrapper: createWrapper() },
+    );
+
+    expect(view.queryByTestId('mod-42-current-password')).toBeNull();
+    await fireEvent.press(view.getByTestId('mod-42-open-forgot-password'));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(mockPush).toHaveBeenCalledWith('/(auth)/forgot-password');
   });
 
   it('MOD-43 blocks deletion when owner-transfer required, handles 403 reauth failure, and wipes local data on 204', async () => {

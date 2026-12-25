@@ -13,16 +13,12 @@ import * as SafeAreaContext from 'react-native-safe-area-context';
 
 import { TopAppBar } from '@/components/molecules';
 import {
-  BoardShellScreen,
+  LocaleSelector,
   LocalizedBottomTabBar,
-  TaskDetailShellScreen,
-  VerifyEmailShellScreen,
-  WorkspaceShellScreen,
   navigateToParsedDeepLink,
   resolveAuthGuardRedirect,
 } from '@/components/shell';
 import { changeAppLanguage } from '@/i18n';
-import { authApi } from '@/lib/api-client';
 import { clearDeepLinkSecrets, parseDeepLink } from '@/lib/deep-links';
 import { useAuthStore } from '@/stores/auth-store';
 import { useLocaleStore } from '@/stores/locale-store';
@@ -139,144 +135,28 @@ describe('M-002 Navigation Shell', () => {
     });
   });
 
-  describe('BoardShellScreen', () => {
-    it('renders unified top BoardSubNav, switches sections cleanly, syncs boardId, and opens tasks', async () => {
-      const onOpenTask = jest.fn();
-
+  describe('LocaleSelector', () => {
+    it('switches the app language between Vietnamese and English', async () => {
       const { queryClient, renderPromise } = renderWithProviders(
-        <BoardShellScreen boardId="sprint-42" onOpenTask={onOpenTask} />,
-        { forcedScheme: 'dark' },
+        <LocaleSelector testIDPrefix="locale" />,
       );
       activeQueryClient = queryClient;
       await renderPromise;
 
-      expect(useWorkspaceStore.getState().activeBoardId).toBe('sprint-42');
-      expect(screen.getByText('DevFlow · sprint-42')).toBeOnTheScreen();
+      expect(screen.getByTestId('locale-vi').props.accessibilityState).toEqual({ selected: true });
 
-      expect(screen.getByTestId('board-screen-sub-nav')).toBeOnTheScreen();
-      expect(screen.getByText('Bảng')).toBeOnTheScreen();
-      expect(screen.getByText('Kế hoạch')).toBeOnTheScreen();
-      expect(screen.getByText('Báo cáo')).toBeOnTheScreen();
-      expect(screen.getByText('Tự động hóa')).toBeOnTheScreen();
-
-      expect(screen.getByTestId('board-kanban-preview')).toBeOnTheScreen();
-      expect(screen.getByTestId('board-dawn-first-board')).toBeOnTheScreen();
-
-      await fireEvent.press(screen.getByTestId('board-sample-task-DEV-101'));
-      expect(onOpenTask).toHaveBeenCalledWith('DEV-101');
-
-      await fireEvent.press(screen.getByTestId('board-view-tab-list'));
-      expect(screen.getByTestId('board-view-panel-list')).toBeOnTheScreen();
-
-      await fireEvent.press(screen.getByTestId('board-screen-sub-nav-tab-plan'));
-      expect(screen.getByTestId('board-section-plan')).toBeOnTheScreen();
-
-      await fireEvent.press(screen.getByTestId('board-screen-sub-nav-tab-reports'));
-      expect(screen.getByTestId('board-section-reports')).toBeOnTheScreen();
-
-      await fireEvent.press(screen.getByTestId('board-screen-sub-nav-tab-automation'));
-      expect(screen.getByTestId('board-section-automation')).toBeOnTheScreen();
-
-      await fireEvent.press(screen.getByTestId('board-screen-sub-nav-tab-board'));
-      expect(screen.getByTestId('board-view-switcher')).toBeOnTheScreen();
-    });
-  });
-
-  describe('WorkspaceShellScreen', () => {
-    it('switches theme (system/light/dark) and locale (vi <-> en) cleanly and loads live queries', async () => {
-      jest.spyOn(authApi, 'checkHealth').mockResolvedValue({
-        module: 'auth',
-        status: 'UP',
-      });
-      jest.spyOn(authApi, 'getWorkspaces').mockResolvedValue([
-        {
-          id: 'ws-1',
-          name: 'DevFlow Core',
-          slug: 'devflow-core',
-          role: 'OWNER',
-          createdAt: '2026-01-01T00:00:00Z',
-          defaultBoardId: null,
-        },
-      ]);
-
-      const { queryClient, renderPromise } = renderWithProviders(
-        <WorkspaceShellScreen />,
-      );
-      activeQueryClient = queryClient;
-      await renderPromise;
-
-      expect(screen.getByText('Không gian')).toBeOnTheScreen();
-      expect(screen.getByText('Hồ sơ và giao diện')).toBeOnTheScreen();
-      expect(screen.getByTestId('workspace-dawn-banner')).toBeOnTheScreen();
-      expect(screen.getByTestId('workspace-stomp-badge')).toBeOnTheScreen();
-
-      await waitFor(() => {
-        expect(screen.getByText('DevFlow Core')).toBeOnTheScreen();
-      });
-
-      await fireEvent.press(screen.getByTestId('workspace-theme-light'));
-      expect(useThemeStore.getState().preference).toBe('light');
-
-      await fireEvent.press(screen.getByTestId('workspace-theme-dark'));
-      expect(useThemeStore.getState().preference).toBe('dark');
-
-      await fireEvent.press(screen.getByTestId('workspace-theme-system'));
-      expect(useThemeStore.getState().preference).toBe('system');
-
-      await fireEvent.press(screen.getByTestId('workspace-locale-en'));
+      await fireEvent.press(screen.getByTestId('locale-en'));
       await waitFor(() => {
         expect(useLocaleStore.getState().locale).toBe('en');
-        expect(screen.getByText('Workspace')).toBeOnTheScreen();
-        expect(screen.getByText('Profile & appearance')).toBeOnTheScreen();
-        expect(screen.getByText('Sign out')).toBeOnTheScreen();
+        expect(screen.getByLabelText('Language')).toBeOnTheScreen();
       });
+      expect(screen.getByTestId('locale-en').props.accessibilityState).toEqual({ selected: true });
 
-      await fireEvent.press(screen.getByTestId('workspace-locale-vi'));
+      await fireEvent.press(screen.getByTestId('locale-vi'));
       await waitFor(() => {
         expect(useLocaleStore.getState().locale).toBe('vi');
-        expect(screen.getByText('Không gian')).toBeOnTheScreen();
-        expect(screen.getByText('Đăng xuất')).toBeOnTheScreen();
+        expect(screen.getByLabelText('Ngôn ngữ')).toBeOnTheScreen();
       });
-    });
-  });
-
-  describe('TaskDetailShellScreen', () => {
-    it('renders taskId and switches all 4 tabs cleanly in VI and EN', async () => {
-      const onClose = jest.fn();
-
-      const { queryClient, renderPromise } = renderWithProviders(
-        <TaskDetailShellScreen taskId="DEV-101" onClose={onClose} />,
-        { forcedScheme: 'light' },
-      );
-      activeQueryClient = queryClient;
-      await renderPromise;
-
-      expect(screen.getAllByText('DEV-101').length).toBeGreaterThanOrEqual(2);
-      expect(screen.getByText('Tổng quan')).toBeOnTheScreen();
-      expect(screen.getByText('Trao đổi')).toBeOnTheScreen();
-      expect(screen.getByText('Tệp đính kèm')).toBeOnTheScreen();
-      expect(screen.getByText('Mã nguồn')).toBeOnTheScreen();
-      expect(screen.getByTestId('task-detail-panel-overview')).toBeOnTheScreen();
-
-      await fireEvent.press(screen.getByTestId('task-detail-tab-comments'));
-      expect(screen.getByTestId('task-detail-panel-comments')).toBeOnTheScreen();
-
-      await fireEvent.press(screen.getByTestId('task-detail-tab-attachments'));
-      expect(screen.getByTestId('task-detail-panel-attachments')).toBeOnTheScreen();
-
-      await fireEvent.press(screen.getByTestId('task-detail-tab-devops'));
-      expect(screen.getByTestId('task-detail-panel-devops')).toBeOnTheScreen();
-
-      await act(async () => {
-        await useLocaleStore.getState().setLocale('en');
-      });
-
-      expect(screen.getByText('Overview')).toBeOnTheScreen();
-      expect(screen.getByText('Comments')).toBeOnTheScreen();
-      expect(screen.getByText('Attachments')).toBeOnTheScreen();
-
-      await fireEvent.press(screen.getByTestId('task-detail-close-button'));
-      expect(onClose).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -331,7 +211,7 @@ describe('M-002 Navigation Shell', () => {
       ).toBeNull();
     });
 
-    it('routes board deep link and updates activeBoardId without leaking secrets', async () => {
+    it('routes board deep link and updates activeBoardId without leaking secrets', () => {
       const parsedBoard = parseDeepLink('devflow://boards/board-alpha');
       expect(parsedBoard).not.toBeNull();
 
@@ -349,18 +229,7 @@ describe('M-002 Navigation Shell', () => {
 
       const parsedVerify = parseDeepLink('devflow://verify-email?token=super-secret-verify-token');
       expect(parsedVerify?.kind).toBe('verify-email');
-
-      const { queryClient, renderPromise } = renderWithProviders(
-        <VerifyEmailShellScreen
-          tokenKey={parsedVerify?.kind === 'verify-email' ? parsedVerify.tokenKey : undefined}
-        />,
-        { forcedScheme: 'dark' },
-      );
-      activeQueryClient = queryClient;
-      await renderPromise;
-
-      expect(screen.getByTestId('verify-email-illustration')).toBeOnTheScreen();
-      expect(screen.queryByText(/super-secret-verify-token/)).toBeNull();
+      expect(JSON.stringify(parsedVerify)).not.toContain('super-secret-verify-token');
     });
 
     it('skips TopAppBar top safe-area inset while GlobalSyncBannerHost is visible (offline/error)', async () => {

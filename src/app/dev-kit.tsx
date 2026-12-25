@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { Redirect, useRouter } from 'expo-router';
 
 import { DevKitPreview } from '@/components/dev-kit-preview';
 
@@ -6,7 +6,7 @@ export default function DevKitRoute() {
   const router = useRouter();
 
   if (!__DEV__) {
-    return null;
+    return <Redirect href="/" />;
   }
 
   return (

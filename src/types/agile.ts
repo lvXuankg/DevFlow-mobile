@@ -42,6 +42,7 @@ export interface BacklogTaskItem {
   issueType: TaskIssueType;
   storyPoints: number | null;
   assigneeId: string | null;
+  assigneeIds: string[];
   dueDate: string | null;
   sprintId: string | null;
   backlogRank: string | null;

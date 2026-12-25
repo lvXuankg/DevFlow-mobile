@@ -1,4 +1,5 @@
 import { getCurrentLocale, translate, type AppLocale, type TranslationKey } from '@/i18n';
+import { getBusinessErrorCopy } from '@/lib/error-code-copy';
 import { ApiError } from '@/lib/problem-detail';
 
 export interface ErrorDescriptor {
@@ -246,6 +247,36 @@ const FALLBACK_ERROR_CODE_MAPPINGS: Record<string, FallbackCodeMapping> = {
     messages: {
       vi: 'Không thể xác minh bạn không phải bot. Vui lòng thử hoàn thành lại bước kiểm tra.',
       en: 'Security verification failed. Please complete the challenge and try again.',
+    },
+    isRetryable: true,
+    isConflict: false,
+    isAuthError: false,
+  },
+  INVALID_MFA_CODE: {
+    titles: { vi: 'Mã xác thực không đúng', en: 'Incorrect verification code' },
+    messages: {
+      vi: 'Mã không đúng hoặc đã được dùng. Vui lòng nhập mã mới nhất.',
+      en: 'The code is incorrect or already used. Please enter the latest code.',
+    },
+    isRetryable: false,
+    isConflict: false,
+    isAuthError: false,
+  },
+  MFA_CHALLENGE_INVALID: {
+    titles: { vi: 'Phiên xác thực đã hết hạn', en: 'Verification session expired' },
+    messages: {
+      vi: 'Phiên xác thực hai bước đã hết hạn. Vui lòng đăng nhập lại.',
+      en: 'The two-step verification session has expired. Please sign in again.',
+    },
+    isRetryable: false,
+    isConflict: false,
+    isAuthError: true,
+  },
+  MFA_UNAVAILABLE: {
+    titles: { vi: 'Chưa xác thực được', en: 'Verification unavailable' },
+    messages: {
+      vi: 'Xác thực hai bước tạm thời gián đoạn. Vui lòng thử lại sau.',
+      en: 'Two-step verification is temporarily unavailable. Please try again later.',
     },
     isRetryable: true,
     isConflict: false,
@@ -562,6 +593,18 @@ function resolveFromHttpStatus(
         code,
         status,
       };
+    case 400:
+    case 409:
+    case 422:
+      return {
+        title: tForLocale('errors.titles.actionBlocked', locale),
+        message: tForLocale(status === 409 ? 'errors.http.409' : 'errors.http.400', locale),
+        isRetryable: false,
+        isConflict: false,
+        isAuthError: false,
+        code,
+        status,
+      };
     case 401:
       return {
         title: tForLocale('errors.titles.unauthorized', locale),
@@ -742,7 +785,23 @@ export function resolveErrorDescriptor(
       };
     }
 
-    return resolveFromHttpStatus(error.status, code, retryAfterSeconds, locale);
+    const statusDescriptor = resolveFromHttpStatus(error.status, code, retryAfterSeconds, locale);
+    const businessCopy = getBusinessErrorCopy(code, resolveFallbackLocale(locale));
+    if (businessCopy && !(error.status === 429 && retryAfterSeconds !== undefined)) {
+      // Keep the HTTP semantics (conflict, auth) and only replace the wording.
+      // A 429 with a countdown keeps the status copy because it names the wait time.
+      return {
+        ...statusDescriptor,
+        title:
+          error.status === 400 || error.status === 409
+            ? tForLocale('errors.titles.actionBlocked', locale)
+            : statusDescriptor.title,
+        message: businessCopy.message,
+        retryAfterSeconds,
+        isRetryable: statusDescriptor.isRetryable || businessCopy.retryable,
+      };
+    }
+    return statusDescriptor;
   }
 
   if (isTimeoutError(error)) {

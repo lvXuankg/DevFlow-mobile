@@ -31,6 +31,7 @@ import {
   isAiRateLimitCode,
   requestProjectQuery,
   resolveRetryAfterSeconds,
+  saveProposalChecklist,
 } from '@/lib/ai-chat-api';
 import {
   cancelAiChatStream,
@@ -42,10 +43,12 @@ import {
 } from '@/lib/ai-chat-realtime';
 import { authApi } from '@/lib/api-client';
 import { boardApi } from '@/lib/board-api';
+import { getErrorMessage } from '@/lib/error-messages';
 import { ApiError } from '@/lib/problem-detail';
 import { queryKeys } from '@/lib/query-keys';
 import { useAiChatStore } from '@/stores/ai-chat-store';
 import { useBoardStore } from '@/stores/board-store';
+import { useLocaleStore } from '@/stores/locale-store';
 import { selectIsGlobalSyncBannerVisible, useSyncStore } from '@/stores/sync-store';
 import { useWorkspaceStore } from '@/stores/workspace-store';
 import { FONT_FAMILIES, RADIUS, SPACING, TYPOGRAPHY, useDevFlowTheme } from '@/theme';
@@ -77,6 +80,7 @@ export function AiChatScreen({
 }: AiChatScreenProps) {
   const { colors } = useDevFlowTheme();
   const copy = useDiscoveryAiCopy();
+  const locale = useLocaleStore((state) => state.locale);
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
   const isGlobalBannerVisible = useSyncStore(selectIsGlobalSyncBannerVisible);
@@ -488,7 +492,7 @@ export function AiChatScreen({
       errorMessage: null,
     });
     try {
-      const created = await createConfirmedProposalTask({
+      const { task: created, failedChecklist } = await createConfirmedProposalTask({
         columnId,
         title: proposal.title,
         description: proposal.description,
@@ -501,14 +505,37 @@ export function AiChatScreen({
         createdTaskId: created.id,
         createdTaskKey: created.taskKey,
         errorMessage: null,
+        failedChecklist,
       });
       await invalidateCachesAfterProposalCreate(queryClient, targetBoardId);
-    } catch {
+    } catch (error) {
       setProposalStatus(selectedWorkspaceId, messageId, proposal.id, {
         status: 'error',
-        errorMessage: copy.aiChat.proposal.createFailed,
+        errorMessage:
+          getErrorMessage(error, locale) ?? copy.aiChat.proposal.createFailed,
       });
     }
+  };
+
+  const handleRetryProposalChecklist = async (
+    messageId: string,
+    proposal: ProposalTaskState,
+  ) => {
+    if (!selectedWorkspaceId || !proposal.createdTaskId) {
+      return;
+    }
+    setProposalStatus(selectedWorkspaceId, messageId, proposal.id, {
+      checklistRetrying: true,
+    });
+    const failedChecklist = await saveProposalChecklist(
+      proposal.createdTaskId,
+      proposal.failedChecklist,
+    );
+    setProposalStatus(selectedWorkspaceId, messageId, proposal.id, {
+      checklistRetrying: false,
+      failedChecklist,
+    });
+    await invalidateCachesAfterProposalCreate(queryClient, targetBoardId);
   };
 
   const activeWorkspace =
@@ -628,6 +655,9 @@ export function AiChatScreen({
                 }
               }}
               onCreateTask={handleCreateProposalTask}
+              onRetryChecklist={(messageId, proposal) => {
+                void handleRetryProposalChecklist(messageId, proposal);
+              }}
               onOpenTask={onOpenTask}
               onOpenBreakdown={(seed) => {
                 setBreakdownSeed(seed ?? item.sourcePrompt ?? '');

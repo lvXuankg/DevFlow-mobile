@@ -9,10 +9,10 @@ import {
 
 import {
   AppText,
-  Avatar,
+  AvatarGroup,
   Badge,
   Icon,
-  type AvatarTone,
+  type AvatarGroupPerson,
   type BadgeTone,
   type IconName,
 } from '@/components/ui';
@@ -24,12 +24,6 @@ export interface TaskCardLabel {
   id?: string;
   label: string;
   tone?: BadgeTone;
-}
-
-export interface TaskCardAssignee {
-  name: string;
-  uri?: string | null;
-  tone?: AvatarTone;
 }
 
 export interface TaskCardChecklist {
@@ -63,7 +57,7 @@ export interface TaskCardProps {
   isBlocked?: boolean;
   blockedLabel?: string;
   labels?: readonly TaskCardLabel[];
-  assignee?: TaskCardAssignee;
+  assignees?: readonly AvatarGroupPerson[];
   checklist?: TaskCardChecklist | string;
   dueDateLabel?: string;
   isOverdue?: boolean;
@@ -121,7 +115,7 @@ export function TaskCard({
   isBlocked = false,
   blockedLabel = 'Bị chặn',
   labels,
-  assignee,
+  assignees = [],
   checklist,
   dueDateLabel,
   isOverdue = false,
@@ -153,7 +147,7 @@ export function TaskCard({
         : null;
 
   const hasLabels = Boolean(labels && labels.length > 0);
-  const hasFooter = Boolean(assignee || resolvedChecklist || dueDateLabel);
+  const hasFooter = Boolean(assignees.length > 0 || resolvedChecklist || dueDateLabel);
   const hasDevOps = Boolean(pullRequest || ciStatus);
   const isInteractive = Boolean((onPress || onLongPress) && !disabled);
 
@@ -165,7 +159,7 @@ export function TaskCard({
       resolvedPriorityLabel,
       resolvedStoryPoints,
       isBlocked ? blockedLabel : null,
-      assignee ? assignee.name : null,
+      assignees.map((person) => person.name).filter(Boolean).join(', ') || null,
       dueDateLabel,
     ]
       .filter((part): part is string => Boolean(part))
@@ -271,23 +265,20 @@ export function TaskCard({
         {hasFooter ? (
           <View style={styles.footerRow}>
             <View style={styles.assigneeGroup}>
-              {assignee ? (
-                <>
-                  <Avatar
-                    name={assignee.name}
-                    uri={assignee.uri}
-                    size="xs"
-                    tone={assignee.tone ?? 'indigo'}
-                  />
-                  <AppText
-                    variant="microCaption"
-                    tone="secondary"
-                    numberOfLines={1}
-                    ellipsizeMode="tail"
-                    style={styles.assigneeName}>
-                    {assignee.name}
-                  </AppText>
-                </>
+              <AvatarGroup
+                people={assignees}
+                size="xs"
+                testID={testID ? `${testID}-assignees` : undefined}
+              />
+              {assignees.length === 1 && assignees[0].name ? (
+                <AppText
+                  variant="microCaption"
+                  tone="secondary"
+                  numberOfLines={1}
+                  ellipsizeMode="tail"
+                  style={styles.assigneeName}>
+                  {assignees[0].name}
+                </AppText>
               ) : null}
             </View>
 

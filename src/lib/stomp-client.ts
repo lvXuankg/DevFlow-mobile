@@ -315,7 +315,6 @@ export class DevFlowStompClient {
     const body: SendChatMessagePayload = {
       conversationId: payload.conversationId,
       workspaceId: payload.workspaceId,
-      ...(payload.projectId !== undefined ? { projectId: payload.projectId } : {}),
       message: payload.message,
     };
 

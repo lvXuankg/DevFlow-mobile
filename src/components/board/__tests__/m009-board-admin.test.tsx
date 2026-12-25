@@ -622,6 +622,7 @@ describe('M-009 Board Admin', () => {
           description: null,
           priority: 'MEDIUM',
           assigneeId: null,
+          assigneeIds: [],
           dueDate: null,
           position: 0,
           statusCategory: 'TODO',

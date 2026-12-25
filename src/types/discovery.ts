@@ -11,8 +11,6 @@ export const DISCOVERY_LIMITS = {
   DUE_SOON_DAYS: 7,
 } as const;
 
-export const MY_TASKS_BLOCKED_ONLY_SERVER_SUPPORTED = false;
-
 export const TASK_KEY_EXACT_REGEX = /^[Tt]-(\d{3,4})$/;
 
 export type MyTaskSortKey = 'dueDate' | 'priority' | 'status';
@@ -21,7 +19,6 @@ export type MyTaskSortDirection = 'asc' | 'desc';
 
 export type MyTaskQuickFilter =
   | 'all'
-  | 'blocked'
   | 'overdue'
   | 'highPriority'
   | 'byWorkspace'
@@ -81,7 +78,6 @@ export interface MyTasksFilters {
   dueTo: string | null;
   sort: MyTaskSortKey;
   direction: MyTaskSortDirection;
-  blockedOnly: boolean;
 }
 
 export interface MyTasksQueryParams {

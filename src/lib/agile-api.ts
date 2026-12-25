@@ -1,4 +1,4 @@
-import { apiClient, apiRequest } from '@/lib/api-client';
+import { apiClient } from '@/lib/api-client';
 import {
   AGILE_LIMITS,
   type AssignSprintTasksRequest,
@@ -137,24 +137,6 @@ export function assignSprintTasks(
     `/api/v1/sprints/${encodeURIComponent(sprintId)}/tasks`,
     payload,
     signal,
-  );
-}
-
-export function removeSprintTasks(
-  sprintId: string,
-  taskIds: readonly string[],
-  signal?: AbortSignal,
-): Promise<SprintResponse> {
-  const payload: AssignSprintTasksRequest = {
-    taskIds: [...taskIds].slice(0, AGILE_LIMITS.MAX_SPRINT_ASSIGN_BATCH),
-  };
-  return apiRequest<SprintResponse>(
-    `/api/v1/sprints/${encodeURIComponent(sprintId)}/tasks`,
-    {
-      method: 'DELETE',
-      body: payload,
-      signal,
-    },
   );
 }
 
@@ -319,7 +301,6 @@ export const agileApi = {
   createSprint,
   updateSprint,
   assignSprintTasks,
-  removeSprintTasks,
   removeSprintTask,
   startSprint,
   completeSprint,

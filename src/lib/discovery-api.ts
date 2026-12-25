@@ -1,7 +1,6 @@
 import { apiClient } from '@/lib/api-client';
 import {
   DISCOVERY_LIMITS,
-  MY_TASKS_BLOCKED_ONLY_SERVER_SUPPORTED,
   TASK_KEY_EXACT_REGEX,
   type HighlightSegment,
   type MyTaskItem,
@@ -187,7 +186,6 @@ export function countActiveMyTaskFilters(filters: MyTasksFilters): number {
   if (filters.status) count += 1;
   if (filters.priority) count += 1;
   if (filters.dueFrom || filters.dueTo) count += 1;
-  if (filters.blockedOnly) count += 1;
   return count;
 }
 
@@ -323,7 +321,6 @@ export function searchWorkspaceTasksDiscovery(
 }
 
 export const discoveryApi = {
-  blockedOnlyServerSupported: MY_TASKS_BLOCKED_ONLY_SERVER_SUPPORTED,
   getMyTasks,
   searchWorkspaceTasksDiscovery,
   validateSearchQuery,

@@ -3,6 +3,7 @@ import { onlineManager, type QueryClient } from '@tanstack/react-query';
 import { AppState, type AppStateStatus } from 'react-native';
 
 import { apiRequestWithMeta } from '@/lib/api-client';
+import { isLegacyAssigneeBody, upgradeLegacyAssigneeBody } from '@/lib/assignees';
 import { isIdempotentOutboxKind, resolveOutboxRoute } from '@/lib/offline-outbox-policy';
 import { ApiError, isAbortError } from '@/lib/problem-detail';
 import { queryKeys } from '@/lib/query-keys';
@@ -191,10 +192,23 @@ function pickNextItem(items: readonly OutboxItem[]): OutboxItem | null {
   return null;
 }
 
+/** Entries queued by older app versions only know one assignee; merge with the server list first. */
+async function resolveReplayBody(item: OutboxItem): Promise<unknown> {
+  if (item.kind !== 'task.update' || !isLegacyAssigneeBody(item.body)) {
+    return item.body ?? undefined;
+  }
+  const taskId = resolveOutboxRoute(item.method, item.path, item.kind)?.primaryId;
+  if (!taskId) {
+    return item.body;
+  }
+  const latest = await getTaskWithEtag(taskId);
+  return upgradeLegacyAssigneeBody(item.body, latest.data);
+}
+
 async function sendItem(item: OutboxItem): Promise<void> {
   await apiRequestWithMeta<unknown>(item.path, {
     method: item.method,
-    body: item.body ?? undefined,
+    body: await resolveReplayBody(item),
     ifMatch: item.baseEtag ?? undefined,
     idempotencyKey: item.method === 'POST' ? item.idempotencyKey : undefined,
   });

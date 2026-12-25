@@ -26,12 +26,13 @@ import {
   toLocalDayStart,
   type CalendarMode,
 } from '@/components/board/board-schedule-math';
-import { TaskListRow, type TaskListRowAssignee } from '@/components/molecules/task-list-row';
-import { AppText, Badge, Button, Icon, type AvatarTone, type BadgeTone } from '@/components/ui';
+import { TaskListRow } from '@/components/molecules/task-list-row';
+import { AppText, Badge, Button, Icon, type BadgeTone } from '@/components/ui';
 import { formatShortDate, getCurrentLocale } from '@/i18n';
+import { buildAssigneeAvatars } from '@/lib/assignee-avatars';
 import { boardApi } from '@/lib/board-api';
 import { filterBoardTasks, isTaskOverdue } from '@/lib/board-filters';
-import { ApiError } from '@/lib/problem-detail';
+import { getErrorMessage } from '@/lib/error-messages';
 import { queryKeys } from '@/lib/query-keys';
 import { COMPONENT_RADIUS, RADIUS, SPACING, useDevFlowTheme } from '@/theme';
 import type {
@@ -52,16 +53,6 @@ export interface BoardCalendarViewProps {
   offline?: boolean;
   onOpenTask: (taskId: string) => void;
   testID?: string;
-}
-
-const AVATAR_TONES: readonly AvatarTone[] = ['indigo', 'sky', 'violet', 'emerald'];
-
-function getAvatarToneForId(id: string): AvatarTone {
-  let hash = 0;
-  for (let i = 0; i < id.length; i += 1) {
-    hash = (hash * 31 + id.charCodeAt(i)) | 0;
-  }
-  return AVATAR_TONES[Math.abs(hash) % AVATAR_TONES.length];
 }
 
 function getStatusBadgeTone(status: ColumnStatusCategory): BadgeTone {
@@ -240,11 +231,7 @@ export function BoardCalendarView({
   };
 
   const errorMessage =
-    scheduleQuery.error instanceof ApiError
-      ? scheduleQuery.error.message
-      : scheduleQuery.error instanceof Error
-        ? scheduleQuery.error.message
-        : t('errors.unknown');
+    getErrorMessage(scheduleQuery.error) ?? t('errors.unknown');
 
   return (
     <ScrollView
@@ -322,7 +309,7 @@ export function BoardCalendarView({
         <View style={styles.monthHeaderRow}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={locale === 'en' ? 'Previous period' : 'Kỳ trước'}
+            accessibilityLabel={t('board.calendar.previousPeriod')}
             onPress={() => handleShift(-1)}
             testID={`${testID}-prev`}
             style={[
@@ -346,7 +333,7 @@ export function BoardCalendarView({
 
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={locale === 'en' ? 'Next period' : 'Kỳ sau'}
+            accessibilityLabel={t('board.calendar.nextPeriod')}
             onPress={() => handleShift(1)}
             testID={`${testID}-next`}
             style={[
@@ -535,14 +522,7 @@ export function BoardCalendarView({
           <View style={styles.agendaList}>
             {selectedDayTasks.map((task) => {
               const column = columnById.get(task.columnId);
-              const member = task.assigneeId ? memberById.get(task.assigneeId) : undefined;
-              const assignee: TaskListRowAssignee | undefined = member
-                ? {
-                    name: member.fullName,
-                    uri: member.avatarUrl,
-                    tone: getAvatarToneForId(member.userId),
-                  }
-                : undefined;
+              const assignees = buildAssigneeAvatars(task, (userId) => memberById.get(userId));
               const overdue = isTaskOverdue({
                 dueDate: task.dueDate,
                 statusCategory: task.statusCategory,
@@ -565,7 +545,7 @@ export function BoardCalendarView({
                   priorityTone={getPriorityBadgeTone(task.priority)}
                   subtitle={subtitle}
                   isOverdue={overdue}
-                  assignee={assignee}
+                  assignees={assignees}
                   onPress={() => onOpenTask(task.id)}
                   testID={`${testID}-agenda-row-${task.id}`}
                 />

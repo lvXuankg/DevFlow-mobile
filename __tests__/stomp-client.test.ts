@@ -324,7 +324,7 @@ describe('stomp-client', () => {
     underlying.emitMessage(STOMP_DESTINATIONS.chat, chatPayload);
     expect(chatListener).toHaveBeenCalledWith(chatPayload);
 
-    // Send & cancel AI chat (omit projectId when undefined, preserve when explicitly provided)
+    // Send & cancel AI chat
     expect(
       client.sendChatMessage({
         conversationId: 'conv-1',
@@ -336,29 +336,26 @@ describe('stomp-client', () => {
       client.sendChatMessage({
         conversationId: 'conv-1',
         workspaceId: 'ws-1',
-        projectId: 'proj-9',
         message: 'Check backlog',
       }),
     ).toBe(true);
     expect(client.cancelChat('conv-1')).toBe(true);
     expect(underlying.published).toHaveLength(3);
     expect(underlying.published[0].destination).toBe('/app/chat');
-    const omittedProjectBody = JSON.parse(underlying.published[0].body ?? '{}') as Record<
+    const firstBody = JSON.parse(underlying.published[0].body ?? '{}') as Record<
       string,
       unknown
     >;
-    expect(omittedProjectBody).toEqual({
+    expect(firstBody).toEqual({
       conversationId: 'conv-1',
       workspaceId: 'ws-1',
       message: 'Summarize sprint',
     });
-    expect(Object.prototype.hasOwnProperty.call(omittedProjectBody, 'projectId')).toBe(false);
 
     expect(underlying.published[1].destination).toBe('/app/chat');
     expect(JSON.parse(underlying.published[1].body ?? '{}')).toEqual({
       conversationId: 'conv-1',
       workspaceId: 'ws-1',
-      projectId: 'proj-9',
       message: 'Check backlog',
     });
     expect(underlying.published[2].destination).toBe('/app/chat/cancel');

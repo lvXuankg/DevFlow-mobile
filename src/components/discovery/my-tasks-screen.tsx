@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -35,12 +35,10 @@ import { useLocaleStore } from '@/stores/locale-store';
 import { RADIUS, SPACING, useDevFlowTheme } from '@/theme';
 import type {
   ColumnStatusCategory,
-  TaskPageResponse,
   TaskPriority,
 } from '@/types/board';
 import {
   DISCOVERY_LIMITS,
-  MY_TASKS_BLOCKED_ONLY_SERVER_SUPPORTED,
   type MyTaskItem,
   type MyTaskQuickFilter,
   type MyTaskSortDirection,
@@ -69,7 +67,6 @@ const PRIORITY_BADGE_TONE: Record<TaskPriority, BadgeTone> = {
 
 const QUICK_FILTER_ORDER: readonly MyTaskQuickFilter[] = [
   'all',
-  'blocked',
   'overdue',
   'highPriority',
   'byWorkspace',
@@ -99,24 +96,6 @@ function extractDateTile(isoDate: string | null, locale: 'vi' | 'en', fallbackDa
   return { day, month, hasDate: true };
 }
 
-function collectBlockedTaskIdsFromBoardCache(queryClient: ReturnType<typeof useQueryClient>): Set<string> {
-  const blockedIds = new Set<string>();
-  const entries = queryClient.getQueriesData<TaskPageResponse>({
-    queryKey: ['boards'],
-  });
-  for (const [key, data] of entries) {
-    if (!Array.isArray(key) || key[2] !== 'column-tasks' || !data || !Array.isArray(data.items)) {
-      continue;
-    }
-    for (const task of data.items) {
-      if (task && task.blocked === true && typeof task.id === 'string') {
-        blockedIds.add(task.id);
-      }
-    }
-  }
-  return blockedIds;
-}
-
 export function MyTasksScreen({
   onOpenTask,
   onOpenSearch,
@@ -125,7 +104,6 @@ export function MyTasksScreen({
   const { colors, shadows } = useDevFlowTheme();
   const copy = useDiscoveryAiCopy();
   const locale = useLocaleStore((state) => state.locale);
-  const queryClient = useQueryClient();
 
   const quickFilter = useDiscoveryStore((state) => state.quickFilter);
   const filters = useDiscoveryStore((state) => state.filters);
@@ -207,21 +185,8 @@ export function MyTasksScreen({
     return merged;
   }, [myTasksQuery.data]);
 
-  const blockedTaskIds = useMemo(() => {
-    if (!filters.blockedOnly && quickFilter !== 'blocked') {
-      return null;
-    }
-    return collectBlockedTaskIdsFromBoardCache(queryClient);
-    // Recompute when query results update.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filters.blockedOnly, quickFilter, queryClient, myTasksQuery.dataUpdatedAt]);
-
   const visibleItems = useMemo(() => {
     let items = allItems;
-    if (filters.blockedOnly || quickFilter === 'blocked') {
-      const blockedSet = blockedTaskIds ?? new Set<string>();
-      items = items.filter((item) => blockedSet.has(item.taskId));
-    }
     if (quickFilter === 'overdue') {
       items = items.filter((item) => isTaskOverdue(item.dueDate, item.status));
     }
@@ -231,7 +196,7 @@ export function MyTasksScreen({
       );
     }
     return items;
-  }, [allItems, blockedTaskIds, filters.blockedOnly, filters.priority, quickFilter]);
+  }, [allItems, filters.priority, quickFilter]);
 
   const totalElements =
     myTasksQuery.data?.pages[myTasksQuery.data.pages.length - 1]?.totalElements ??
@@ -330,7 +295,6 @@ export function MyTasksScreen({
       copy.myTasks.noDueDateMonth,
     );
     const overdue = isTaskOverdue(item.dueDate, item.status);
-    const isBlocked = blockedTaskIds ? blockedTaskIds.has(item.taskId) : false;
     const isLast = index === visibleItems.length - 1;
     const breadcrumb = item.workspaceName
       ? `${item.workspaceName} / ${item.boardName}`
@@ -407,24 +371,14 @@ export function MyTasksScreen({
             {item.title}
           </AppText>
 
-          {(overdue || isBlocked) ? (
+          {overdue ? (
             <View style={styles.flagRow}>
-              {overdue ? (
-                <View style={styles.inlineFlag}>
-                  <Icon name="Clock" size={12} color={colors.dangerFg} />
-                  <AppText variant="microCaption" tone="danger">
-                    {copy.myTasks.overdueLabel}
-                  </AppText>
-                </View>
-              ) : null}
-              {isBlocked ? (
-                <View style={styles.inlineFlag}>
-                  <Icon name="Ban" size={12} color={colors.warningFg} />
-                  <AppText variant="microCaption" tone="warning">
-                    {copy.myTasks.blockedLabel}
-                  </AppText>
-                </View>
-              ) : null}
+              <View style={styles.inlineFlag}>
+                <Icon name="Clock" size={12} color={colors.dangerFg} />
+                <AppText variant="microCaption" tone="danger">
+                  {copy.myTasks.overdueLabel}
+                </AppText>
+              </View>
             </View>
           ) : null}
 
@@ -550,30 +504,6 @@ export function MyTasksScreen({
               );
             })}
           </ScrollView>
-        </View>
-      ) : null}
-
-      {/* Explicit backend gap notice for blockedOnly */}
-      {!MY_TASKS_BLOCKED_ONLY_SERVER_SUPPORTED &&
-      (filters.blockedOnly || quickFilter === 'blocked') ? (
-        <View
-          testID="my-tasks-blocked-gap-banner"
-          style={[
-            styles.noticeBanner,
-            {
-              backgroundColor: colors.warningBg,
-              borderColor: colors.warningFg,
-            },
-          ]}>
-          <Icon name="AlertTriangle" size={16} color={colors.warningFg} />
-          <View style={styles.noticeBody}>
-            <AppText variant="labelSmall" tone="warning">
-              {copy.myTasks.blockedGapBannerTitle}
-            </AppText>
-            <AppText variant="microCaption" tone="secondary">
-              {copy.myTasks.blockedGapBannerBody}
-            </AppText>
-          </View>
         </View>
       ) : null}
 
@@ -749,20 +679,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  noticeBanner: {
-    marginHorizontal: SPACING.lg,
-    marginTop: SPACING.xs,
-    borderRadius: RADIUS.md,
-    borderWidth: 1,
-    padding: SPACING.md,
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: SPACING.sm,
-  },
-  noticeBody: {
-    flex: 1,
-    gap: 2,
   },
   subNoticeRow: {
     paddingHorizontal: SPACING.lg,

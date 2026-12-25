@@ -9,7 +9,6 @@ export interface DiscoveryAiCopy {
     filterA11y: string;
     quickFilters: {
       all: string;
-      blocked: string;
       overdue: string;
       highPriority: string;
       byWorkspace: string;
@@ -30,11 +29,8 @@ export interface DiscoveryAiCopy {
       status: string;
     };
     overdueLabel: string;
-    blockedLabel: string;
     noDueDateDay: string;
     noDueDateMonth: string;
-    blockedGapBannerTitle: string;
-    blockedGapBannerBody: string;
     highPriorityNotice: string;
     workspacePickerLabel: string;
     allWorkspaces: string;
@@ -83,8 +79,6 @@ export interface DiscoveryAiCopy {
     directionSection: string;
     directionAsc: string;
     directionDesc: string;
-    blockedToggleLabel: string;
-    blockedToggleHint: string;
     reset: string;
     apply: string;
   };
@@ -174,6 +168,8 @@ export interface DiscoveryAiCopy {
       confirmNotice: string;
       createFailed: string;
       checklistCount: (count: number) => string;
+      checklistFailed: (count: number) => string;
+      checklistRetry: string;
     };
     breakdown: {
       title: string;
@@ -212,7 +208,6 @@ const VI_COPY: DiscoveryAiCopy = {
     filterA11y: 'Mở bộ lọc việc của tôi',
     quickFilters: {
       all: 'Tất cả',
-      blocked: 'Bị chặn',
       overdue: 'Quá hạn',
       highPriority: 'Ưu tiên cao/khẩn',
       byWorkspace: 'Theo không gian',
@@ -233,12 +228,8 @@ const VI_COPY: DiscoveryAiCopy = {
       status: 'Trạng thái',
     },
     overdueLabel: 'Quá hạn',
-    blockedLabel: 'Đang bị chặn',
     noDueDateDay: '—',
     noDueDateMonth: 'Không hạn',
-    blockedGapBannerTitle: 'Lọc cục bộ (backend chưa hỗ trợ blockedOnly)',
-    blockedGapBannerBody:
-      'API GET /api/v1/tasks/me hiện chưa trả về cờ bị chặn, nên bộ lọc đang đối chiếu với các thẻ đã tải trong bộ nhớ bảng.',
     highPriorityNotice: 'Hiển thị công việc mức Cao & Khẩn cấp.',
     workspacePickerLabel: 'Chọn không gian làm việc',
     allWorkspaces: 'Tất cả không gian',
@@ -290,8 +281,6 @@ const VI_COPY: DiscoveryAiCopy = {
     directionSection: 'Chiều sắp xếp',
     directionAsc: 'Tăng dần (ASC)',
     directionDesc: 'Giảm dần (DESC)',
-    blockedToggleLabel: 'Chỉ hiện thẻ bị chặn (blockedOnly)',
-    blockedToggleHint: 'Chế độ cục bộ tạm thời cho đến khi backend hỗ trợ tham số blockedOnly.',
     reset: 'Đặt lại',
     apply: 'Áp dụng',
   },
@@ -396,6 +385,8 @@ const VI_COPY: DiscoveryAiCopy = {
       confirmNotice: 'Chỉ tạo thẻ khi bạn bấm xác nhận.',
       createFailed: 'Không thể tạo thẻ. Vui lòng thử lại.',
       checklistCount: (count) => `${count} mục kiểm tra`,
+      checklistFailed: (count) => `Đã tạo thẻ, nhưng còn ${count} mục kiểm tra chưa lưu được.`,
+      checklistRetry: 'Lưu lại',
     },
     breakdown: {
       title: 'Chia nhỏ công việc',
@@ -435,7 +426,6 @@ const EN_COPY: DiscoveryAiCopy = {
     filterA11y: 'Open my tasks filter',
     quickFilters: {
       all: 'All',
-      blocked: 'Blocked',
       overdue: 'Overdue',
       highPriority: 'High / Urgent',
       byWorkspace: 'By workspace',
@@ -456,12 +446,8 @@ const EN_COPY: DiscoveryAiCopy = {
       status: 'Status',
     },
     overdueLabel: 'Overdue',
-    blockedLabel: 'Blocked',
     noDueDateDay: '—',
     noDueDateMonth: 'No due',
-    blockedGapBannerTitle: 'Client-side filter (blockedOnly not on backend yet)',
-    blockedGapBannerBody:
-      'GET /api/v1/tasks/me does not expose a blocked flag yet, so this chip matches tasks flagged blocked in loaded board caches.',
     highPriorityNotice: 'Showing High and Urgent priority tasks.',
     workspacePickerLabel: 'Select workspace',
     allWorkspaces: 'All workspaces',
@@ -513,8 +499,6 @@ const EN_COPY: DiscoveryAiCopy = {
     directionSection: 'Direction',
     directionAsc: 'Ascending (ASC)',
     directionDesc: 'Descending (DESC)',
-    blockedToggleLabel: 'Blocked only (blockedOnly)',
-    blockedToggleHint: 'Local fallback until backend adds the blockedOnly parameter.',
     reset: 'Reset',
     apply: 'Apply',
   },
@@ -619,6 +603,11 @@ const EN_COPY: DiscoveryAiCopy = {
       confirmNotice: 'Tasks are only created when you confirm.',
       createFailed: 'Could not create task. Please try again.',
       checklistCount: (count) => `${count} checklist items`,
+      checklistFailed: (count) =>
+        count === 1
+          ? 'Task created, but 1 checklist item was not saved.'
+          : `Task created, but ${count} checklist items were not saved.`,
+      checklistRetry: 'Save again',
     },
     breakdown: {
       title: 'AI Task Breakdown',

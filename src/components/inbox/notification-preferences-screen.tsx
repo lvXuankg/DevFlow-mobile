@@ -23,7 +23,6 @@ import {
   type PushPermissionStatus,
 } from '@/lib/push-notifications';
 import { queryKeys } from '@/lib/query-keys';
-import { useLocaleStore } from '@/stores/locale-store';
 import { useNotificationSnoozeStore } from '@/stores/notification-snooze-store';
 import { RADIUS, SPACING, useDevFlowTheme } from '@/theme';
 import type {
@@ -91,8 +90,6 @@ export function NotificationPreferencesContent({
   const { colors } = useDevFlowTheme();
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const locale = useLocaleStore((state) => state.locale);
-  const isEn = locale === 'en';
   const setGlobalSnoozeUntil = useNotificationSnoozeStore(
     (state) => state.setGlobalSnoozeUntil,
   );
@@ -380,13 +377,11 @@ export function NotificationPreferencesContent({
       : t('inbox.preferences.masterPushEnabled');
 
   const timezoneDisplay =
-    draft.zoneId === 'Asia/Ho_Chi_Minh' && !isEn
-      ? 'Giờ Việt Nam'
+    draft.zoneId === 'Asia/Ho_Chi_Minh'
+      ? t('inbox.preferences.vietnamTimezone')
       : t('inbox.preferences.timezoneLabel', { zoneId: draft.zoneId });
 
-  const openSystemSettingsLabel = isEn
-    ? 'Open System Settings'
-    : 'Mở Cài đặt hệ thống';
+  const openSystemSettingsLabel = t('inbox.preferences.openSystemSettings');
 
   const mutes = mutesQuery.data ?? [];
 

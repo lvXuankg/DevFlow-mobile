@@ -251,7 +251,7 @@ describe('DevFlow Dawn Data & Feedback Molecules', () => {
               taskKey="DF-101"
               title="Thiết kế màn hình đăng nhập Dawn"
               urgency="normal"
-              assignee={{ name: 'Nguyễn Minh Anh', tone: 'indigo' }}
+              assignees={[{ name: 'Nguyễn Minh Anh', tone: 'indigo' }]}
               checklist={{ completed: 3, total: 4 }}
               dueDateLabel="18/12"
               testID="card-normal"
@@ -273,7 +273,7 @@ describe('DevFlow Dawn Data & Feedback Molecules', () => {
               urgency="urgent"
               storyPoints={8}
               isBlocked
-              assignee={{ name: 'Lê Xuân', tone: 'emerald' }}
+              assignees={[{ name: 'Lê Xuân', tone: 'emerald' }]}
               checklist="2/5"
               dueDateLabel="15/12 · Trễ"
               isOverdue
@@ -351,7 +351,7 @@ describe('DevFlow Dawn Data & Feedback Molecules', () => {
             priorityLabel="Cao"
             priorityTone="warning"
             subtitle="Hạn 16/12"
-            assignee={{ name: 'Trần Bảo', tone: 'sky' }}
+            assignees={[{ name: 'Trần Bảo', tone: 'sky' }]}
             onPress={onPress}
             testID="task-row"
           />

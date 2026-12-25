@@ -580,7 +580,7 @@ export function DevKitPreview({ onBack }: DevKitPreviewProps) {
                   urgency="normal"
                   storyPoints={3}
                   labels={[{ label: 'Di động', tone: 'info' }]}
-                  assignee={{ name: 'Lê Xuân', tone: 'indigo' }}
+                  assignees={[{ name: 'Lê Xuân', tone: 'indigo' }]}
                   checklist={{ completed: 2, total: 3 }}
                   dueDateLabel="18/12"
                 />
@@ -593,7 +593,7 @@ export function DevKitPreview({ onBack }: DevKitPreviewProps) {
                     { label: 'Bảo mật', tone: 'brand' },
                     { label: 'Di động', tone: 'info' },
                   ]}
-                  assignee={{ name: 'Nguyễn Minh Anh', tone: 'sky' }}
+                  assignees={[{ name: 'Nguyễn Minh Anh', tone: 'sky' }]}
                   checklist={{ completed: 3, total: 4 }}
                   dueDateLabel="16/12"
                   pullRequest={{ label: 'PR #48 · Đã gộp', icon: 'GitMerge' }}
@@ -606,7 +606,7 @@ export function DevKitPreview({ onBack }: DevKitPreviewProps) {
                   storyPoints={8}
                   isBlocked
                   labels={[{ label: 'Cần sửa', tone: 'danger' }]}
-                  assignee={{ name: 'Trần Bảo', tone: 'emerald' }}
+                  assignees={[{ name: 'Trần Bảo', tone: 'emerald' }]}
                   dueDateLabel="15/12 · Trễ"
                   isOverdue
                   ciStatus={{ label: '2 lỗi kiểm thử', state: 'danger' }}
@@ -627,7 +627,7 @@ export function DevKitPreview({ onBack }: DevKitPreviewProps) {
                   priorityLabel="Cao"
                   priorityTone="warning"
                   subtitle="Hạn 16/12"
-                  assignee={{ name: 'Phạm Linh', tone: 'violet' }}
+                  assignees={[{ name: 'Phạm Linh', tone: 'violet' }]}
                   onPress={() => {}}
                 />
                 <TaskListRow

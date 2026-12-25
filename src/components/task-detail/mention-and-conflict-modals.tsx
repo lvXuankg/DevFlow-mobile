@@ -1,10 +1,10 @@
+import type { TFunction } from 'i18next';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { ModalDialogShell } from '@/components/molecules';
 import { AppText, Avatar, Badge, Button, Icon } from '@/components/ui';
-import { useLocaleStore } from '@/stores/locale-store';
 import {
   COMPONENT_RADIUS,
   RADIUS,
@@ -153,13 +153,13 @@ export function insertMentionToken(
   };
 }
 
-function getRoleBadgeLabel(role: string, locale: 'vi' | 'en'): string | null {
+function getRoleBadgeLabel(role: string, t: TFunction): string | null {
   const upper = role.toUpperCase();
   if (upper === 'OWNER') {
-    return locale === 'en' ? 'Owner' : 'Chủ sở hữu';
+    return t('taskDetail.comments.roleOwner');
   }
   if (upper === 'ADMIN') {
-    return locale === 'en' ? 'Admin' : 'Quản trị';
+    return t('taskDetail.comments.roleAdmin');
   }
   return null;
 }
@@ -177,7 +177,6 @@ export function MentionAutocompletePopup({
 }: MentionAutocompletePopupProps) {
   const { colors, shadows } = useDevFlowTheme();
   const { t } = useTranslation();
-  const locale = useLocaleStore((state) => state.locale);
 
   const filteredMembers = useMemo(
     () => filterMentionMembers(members, query),
@@ -235,9 +234,7 @@ export function MentionAutocompletePopup({
       {filteredMembers.length === 0 ? (
         <View testID={`${testID}-empty`} style={styles.emptyState}>
           <AppText variant="bodySmall" tone="muted">
-            {locale === 'en'
-              ? 'No matching workspace member.'
-              : 'Không tìm thấy thành viên phù hợp.'}
+            {t('taskDetail.comments.noMentionMatch')}
           </AppText>
         </View>
       ) : (
@@ -248,7 +245,7 @@ export function MentionAutocompletePopup({
           contentContainerStyle={styles.listContent}>
           {filteredMembers.map((member) => {
             const handle = deriveMemberHandle(member);
-            const roleLabel = getRoleBadgeLabel(member.role, locale);
+            const roleLabel = getRoleBadgeLabel(member.role, t);
             return (
               <Pressable
                 key={member.userId}
@@ -305,7 +302,6 @@ export function EtagConflictDialog({
 }: EtagConflictDialogProps) {
   const { colors } = useDevFlowTheme();
   const { t } = useTranslation();
-  const locale = useLocaleStore((state) => state.locale);
   const dialogKey = `${visible ? '1' : '0'}:${resourceKind}:${draftText ?? ''}`;
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const copied = visible && copiedKey === dialogKey;
@@ -343,7 +339,7 @@ export function EtagConflictDialog({
             },
           ]}>
           <AppText variant="microCaption" tone="muted">
-            {locale === 'en' ? 'Your draft' : 'Bản nháp của bạn'}
+            {t('taskDetail.conflict.yourDraft')}
           </AppText>
           <AppText variant="bodySmall" tone="secondary" numberOfLines={3} selectable>
             {draftText}
@@ -357,9 +353,7 @@ export function EtagConflictDialog({
           style={[styles.copiedNotice, { backgroundColor: colors.successBg }]}>
           <Icon name="Check" size={14} color={colors.successFg} />
           <AppText variant="microCaption" tone="success">
-            {locale === 'en'
-              ? 'Draft copied to clipboard.'
-              : 'Đã sao chép bản nháp.'}
+            {t('taskDetail.conflict.draftCopied')}
           </AppText>
         </View>
       ) : null}

@@ -24,7 +24,6 @@ import {
   validateSearchQuery,
 } from '@/lib/discovery-api';
 import { ApiError } from '@/lib/problem-detail';
-import { queryKeys } from '@/lib/query-keys';
 import { useAuthStore } from '@/stores/auth-store';
 import {
   resetDiscoveryStore,
@@ -34,7 +33,6 @@ import { useLocaleStore } from '@/stores/locale-store';
 import { useWorkspaceStore } from '@/stores/workspace-store';
 import { DevFlowThemeProvider } from '@/theme';
 import type { WorkspaceSummary } from '@/types/auth';
-import type { TaskPageResponse } from '@/types/board';
 import type {
   MyTaskItem,
   MyTaskPageResponse,
@@ -280,43 +278,8 @@ describe('M-015 SCR-24, MOD-36 & SCR-25 components', () => {
     jest.spyOn(authApi, 'getWorkspaces').mockResolvedValue(WORKSPACES);
   });
 
-  it('SCR-24 renders tasks, handles blockedOnly gap notice & board-cache filtering, and syncs MOD-36', async () => {
+  it('SCR-24 renders tasks, filters overdue tasks, and syncs MOD-36', async () => {
     const client = createTestClient();
-    client.setQueryData<TaskPageResponse>(
-      queryKeys.boards.columnTasks('board-1', 'col-1', 0, 20),
-      {
-        items: [
-          {
-            id: 'task-1',
-            taskKey: 'T-101',
-            columnId: 'col-1',
-            statusCategory: 'IN_PROGRESS',
-            title: 'Fix OAuth redirect handler',
-            priority: 'HIGH',
-            assigneeId: 'user-a',
-            dueDate: '2026-01-01T12:00:00Z',
-            position: 0,
-            labels: [],
-            issueType: 'TASK',
-            storyPoints: 3,
-            blockedByCount: 1,
-            blocked: true,
-            checklistCompleted: 0,
-            checklistTotal: 0,
-            attachmentCount: 0,
-            sprintId: null,
-            backlogRank: null,
-            startDate: null,
-            updatedAt: '2026-01-01T00:00:00Z',
-          },
-        ],
-        page: 0,
-        size: 20,
-        totalElements: 1,
-        totalPages: 1,
-      },
-    );
-
     const getSpy = jest.spyOn(apiClient, 'get').mockResolvedValue({
       items: SAMPLE_MY_TASKS,
       page: 0,
@@ -346,16 +309,16 @@ describe('M-015 SCR-24, MOD-36 & SCR-25 components', () => {
     expect(onOpenSearch).toHaveBeenCalledTimes(1);
     expect(onOpenAiChat).toHaveBeenCalledTimes(1);
 
-    // Activate blockedOnly chip -> explicit backend gap banner + filters to blocked task-1 only.
-    await fireEvent.press(getByTestId('my-tasks-chip-blocked'));
-    await waitFor(() => expect(getByTestId('my-tasks-blocked-gap-banner')).toBeTruthy());
+    // `GET /tasks/me` cannot filter by blocked state, so the chip is not offered.
+    expect(queryByTestId('my-tasks-chip-blocked')).toBeNull();
+    await fireEvent.press(getByTestId('my-tasks-chip-overdue'));
+    await waitFor(() => expect(queryByTestId('my-tasks-card-task-2')).toBeNull());
     expect(getByTestId('my-tasks-card-task-1')).toBeTruthy();
-    expect(queryByTestId('my-tasks-card-task-2')).toBeNull();
 
     // Open MOD-36, set priority + sort, apply -> store synced & dot appears.
     await fireEvent.press(getByTestId('my-tasks-action-filter'));
     await waitFor(() => expect(getByTestId('my-tasks-filter-sheet')).toBeTruthy());
-    await fireEvent.press(getByTestId('my-tasks-filter-sheet-blocked-toggle'));
+    expect(queryByTestId('my-tasks-filter-sheet-blocked-toggle')).toBeNull();
     await fireEvent.press(getByTestId('my-tasks-filter-sheet-priority-HIGH'));
     await fireEvent.press(getByTestId('my-tasks-filter-sheet-sort-priority'));
     await fireEvent.press(getByTestId('my-tasks-filter-sheet-direction-desc'));

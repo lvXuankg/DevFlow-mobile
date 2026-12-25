@@ -6,11 +6,7 @@ import { AppText, Badge, Button, Icon, InputField } from '@/components/ui';
 import { useWorkspaceAccountCopy } from '@/i18n/workspace-account-copy';
 import { getErrorMessage } from '@/lib/error-messages';
 import { ApiError } from '@/lib/problem-detail';
-import {
-  WORKSPACE_SETTINGS_T064_ENABLED,
-  isUnsupportedEndpointError,
-  workspaceOpsApi,
-} from '@/lib/workspace-ops-api';
+import { workspaceOpsApi } from '@/lib/workspace-ops-api';
 import { RADIUS, SPACING, useDevFlowTheme } from '@/theme';
 import type { WorkspaceSummary } from '@/types/auth';
 import { MAX_OWNED_WORKSPACES, isWorkspaceOwner } from '@/types/workspace-ops';
@@ -54,7 +50,6 @@ function WorkspaceCrudModalContent({
   const [deleting, setDeleting] = useState(false);
   const [errorText, setErrorText] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
-  const [t064Unavailable, setT064Unavailable] = useState(!WORKSPACE_SETTINGS_T064_ENABLED);
 
   const isOwner = mode === 'edit' ? isWorkspaceOwner(workspace?.role) : true;
   const atCreateLimit = mode === 'create' && ownedWorkspaceCount >= MAX_OWNED_WORKSPACES;
@@ -95,7 +90,7 @@ function WorkspaceCrudModalContent({
   };
 
   const handleRename = async () => {
-    if (!workspace || !isOwner || t064Unavailable) {
+    if (!workspace || !isOwner) {
       return;
     }
     const trimmed = name.trim();
@@ -113,19 +108,14 @@ function WorkspaceCrudModalContent({
       onUpdated?.(workspace.id, updated.name);
       onClose();
     } catch (error) {
-      if (isUnsupportedEndpointError(error)) {
-        setT064Unavailable(true);
-        setErrorText(copy.workspaceCrud.t064GapNote);
-      } else {
-        setErrorText(getErrorMessage(error));
-      }
+      setErrorText(getErrorMessage(error));
     } finally {
       setSubmitting(false);
     }
   };
 
   const handleDelete = async () => {
-    if (!workspace || !isOwner || t064Unavailable) {
+    if (!workspace || !isOwner) {
       return;
     }
     if (!exactDeleteMatch) {
@@ -142,10 +132,7 @@ function WorkspaceCrudModalContent({
       onDeleted?.(workspace.id);
       onClose();
     } catch (error) {
-      if (isUnsupportedEndpointError(error)) {
-        setT064Unavailable(true);
-        setErrorText(copy.workspaceCrud.t064GapNote);
-      } else if (error instanceof ApiError && error.code === 'WORKSPACE_NAME_MISMATCH') {
+      if (error instanceof ApiError && error.code === 'WORKSPACE_NAME_MISMATCH') {
         setErrorText(copy.workspaceCrud.deleteMismatchError);
       } else {
         setErrorText(getErrorMessage(error));
@@ -186,7 +173,7 @@ function WorkspaceCrudModalContent({
             size="lg"
             fullWidth
             loading={submitting}
-            disabled={!isOwner || t064Unavailable || deleting}
+            disabled={!isOwner || deleting}
             onPress={() => {
               void handleRename();
             }}
@@ -235,27 +222,13 @@ function WorkspaceCrudModalContent({
         </View>
       ) : null}
 
-      {mode === 'edit' && t064Unavailable ? (
-        <View
-          testID="workspace-crud-t064-banner"
-          style={[
-            styles.infoBox,
-            { backgroundColor: colors.warningBg, borderColor: colors.warningFg },
-          ]}>
-          <Icon name="AlertTriangle" size={16} color={colors.warningFg} />
-          <AppText variant="bodySmall" color={colors.warningFg} style={styles.flexOne}>
-            {copy.workspaceCrud.t064GapNote}
-          </AppText>
-        </View>
-      ) : null}
-
       <InputField
         label={copy.workspaceCrud.nameLabel}
         placeholder={copy.workspaceCrud.namePlaceholder}
         value={name}
         onChangeText={setName}
         maxLength={100}
-        disabled={mode === 'edit' && (!isOwner || t064Unavailable)}
+        disabled={mode === 'edit' && !isOwner}
         testID="workspace-crud-name-input"
       />
 
@@ -289,7 +262,7 @@ function WorkspaceCrudModalContent({
             placeholder={copy.workspaceCrud.deleteConfirmPlaceholder}
             value={confirmName}
             onChangeText={setConfirmName}
-            disabled={!isOwner || t064Unavailable}
+            disabled={!isOwner}
             autoCapitalize="none"
             autoCorrect={false}
             surfaceVariant="surface"
@@ -301,7 +274,7 @@ function WorkspaceCrudModalContent({
             size="md"
             fullWidth
             loading={deleting}
-            disabled={!isOwner || t064Unavailable || !exactDeleteMatch || submitting}
+            disabled={!isOwner || !exactDeleteMatch || submitting}
             onPress={() => {
               void handleDelete();
             }}

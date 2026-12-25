@@ -11,12 +11,12 @@ import {
   AiRiskDiagnosisSheet,
   type AiRiskDiagnosisTarget,
 } from '@/components/inbox/ai-risk-diagnosis-sheet';
-import {
-  CiFailureSummarySheet,
-  type CiFailureSummaryTarget,
-} from '@/components/inbox/ci-failure-summary-sheet';
 import { BottomSheetShell } from '@/components/molecules';
 import { EtagConflictDialog } from '@/components/task-detail/mention-and-conflict-modals';
+import {
+  SuggestedFixSheet,
+  type SuggestedFixTarget,
+} from '@/components/task-detail/suggested-fix-sheet';
 import { TaskCommentsTab } from '@/components/task-detail/task-comments-tab';
 import { TaskConfirmModal } from '@/components/task-detail/task-confirm-modal';
 import { TaskGitCiTab } from '@/components/task-detail/task-gitci-tab';
@@ -29,10 +29,10 @@ import { AppText, Badge, Button, Icon } from '@/components/ui';
 import { boardApi } from '@/lib/board-api';
 import { isValidDeepLinkResourceId } from '@/lib/deep-links';
 import { subscribeToBoardRealtime } from '@/lib/board-realtime';
+import { getErrorMessage } from '@/lib/error-messages';
 import { ApiError } from '@/lib/problem-detail';
 import { queryKeys } from '@/lib/query-keys';
 import { taskApi } from '@/lib/task-api';
-import { useLocaleStore } from '@/stores/locale-store';
 import { COMPONENT_RADIUS, FONT_FAMILIES, RADIUS, SPACING, useDevFlowTheme } from '@/theme';
 import type { ColumnStatusCategory } from '@/types/board';
 import type { Phase3TaskDetailTabKey } from '@/types/phase3-contracts';
@@ -189,7 +189,6 @@ function TaskDetailShellContent({
 }: TaskDetailShellContentProps) {
   const { colors, shadows } = useDevFlowTheme();
   const { t } = useTranslation();
-  const locale = useLocaleStore((state) => state.locale);
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
   const isValidId = true;
@@ -219,7 +218,7 @@ function TaskDetailShellContent({
     draftText: string;
   }>({ visible: false, draftText: '' });
   const [aiRiskTarget, setAiRiskTarget] = useState<AiRiskDiagnosisTarget | null>(null);
-  const [ciFailureTarget, setCiFailureTarget] = useState<CiFailureSummaryTarget | null>(null);
+  const [suggestedFixTarget, setSuggestedFixTarget] = useState<SuggestedFixTarget | null>(null);
   const [watcherBusy, setWatcherBusy] = useState(false);
   const [bypassPreventRemove, setBypassPreventRemove] = useState(false);
 
@@ -233,7 +232,12 @@ function TaskDetailShellContent({
   }, [overviewDirty]);
 
   const fetchTaskLatest = useCallback(
-    async (options?: { resetDraft?: boolean; signal?: AbortSignal }) => {
+    async (options?: {
+      resetDraft?: boolean;
+      /** Background refresh: never swap the base task under a draft the user started meanwhile. */
+      onlyIfClean?: boolean;
+      signal?: AbortSignal;
+    }) => {
       if (!isValidId) {
         return;
       }
@@ -243,6 +247,10 @@ function TaskDetailShellContent({
       setLoadError(null);
       try {
         const fetched = await taskApi.getTaskWithEtag(normalizedId, options?.signal);
+        if (options?.onlyIfClean && overviewDirtyRef.current) {
+          setRemoteUpdatePending(true);
+          return;
+        }
         setTaskState(fetched);
         queryClient.setQueryData(queryKeys.tasks.detail(normalizedId), fetched);
         setRemoteUpdatePending(false);
@@ -255,11 +263,7 @@ function TaskDetailShellContent({
           return;
         }
         setLoadError(
-          error instanceof Error && error.message
-            ? error.message
-            : locale === 'en'
-              ? 'Unable to load task details.'
-              : 'Không thể tải chi tiết công việc.',
+          getErrorMessage(error) ?? t('taskDetail.errors.loadFailed'),
         );
       } finally {
         if (!options?.signal?.aborted) {
@@ -267,7 +271,7 @@ function TaskDetailShellContent({
         }
       }
     },
-    [isValidId, locale, normalizedId, queryClient],
+    [isValidId, normalizedId, queryClient, t],
   );
 
   useEffect(() => {
@@ -292,11 +296,7 @@ function TaskDetailShellContent({
           return;
         }
         setLoadError(
-          error instanceof Error && error.message
-            ? error.message
-            : locale === 'en'
-              ? 'Unable to load task details.'
-              : 'Không thể tải chi tiết công việc.',
+          getErrorMessage(error) ?? t('taskDetail.errors.loadFailed'),
         );
         setLoadingTask(false);
       });
@@ -305,7 +305,7 @@ function TaskDetailShellContent({
       active = false;
       controller.abort();
     };
-  }, [locale, normalizedId, queryClient]);
+  }, [normalizedId, queryClient, t]);
 
   const task = taskState?.data ?? null;
   const boardId = task?.boardId ?? '';
@@ -373,7 +373,9 @@ function TaskDetailShellContent({
           setRemoteUpdatePending(true);
           return;
         }
-        void fetchTaskLatest({ resetDraft: false });
+        // Reset the pristine draft too, otherwise stale fields look like user edits and a save
+        // would silently revert the teammate's change.
+        void fetchTaskLatest({ resetDraft: true, onlyIfClean: true });
       },
       onBoardDeleted: () => {
         setBypassPreventRemove(true);
@@ -491,11 +493,7 @@ function TaskDetailShellContent({
     } catch (error) {
       queryClient.setQueryData(queryKeys.tasks.watchers(task.id), previous);
       setActionError(
-        error instanceof Error && error.message
-          ? error.message
-          : locale === 'en'
-            ? 'Unable to update watcher state.'
-            : 'Không thể cập nhật trạng thái theo dõi.',
+        getErrorMessage(error) ?? t('taskDetail.errors.watchFailed'),
       );
     } finally {
       setWatcherBusy(false);
@@ -520,11 +518,7 @@ function TaskDetailShellContent({
       setMoveSheetOpen(false);
     } catch (error) {
       setActionError(
-        error instanceof Error && error.message
-          ? error.message
-          : locale === 'en'
-            ? 'Unable to move card.'
-            : 'Không thể chuyển cột.',
+        getErrorMessage(error) ?? t('taskDetail.errors.moveFailed'),
       );
     } finally {
       setMovingColumnId(null);
@@ -571,11 +565,7 @@ function TaskDetailShellContent({
         return;
       }
       setActionError(
-        error instanceof Error && error.message
-          ? error.message
-          : locale === 'en'
-            ? 'Action failed.'
-            : 'Không thể thực hiện thao tác.',
+        getErrorMessage(error) ?? t('taskDetail.errors.actionFailed'),
       );
     } finally {
       setActionBusy(false);
@@ -601,11 +591,7 @@ function TaskDetailShellContent({
       onClose();
     } catch (error) {
       setActionError(
-        error instanceof Error && error.message
-          ? error.message
-          : locale === 'en'
-            ? 'Unable to delete card.'
-            : 'Không thể xóa thẻ.',
+        getErrorMessage(error) ?? t('taskDetail.errors.deleteFailed'),
       );
       setConfirmVariant(null);
     } finally {
@@ -801,9 +787,7 @@ function TaskDetailShellContent({
           ]}>
           <Icon name="Archive" size={16} color={colors.warningFg} />
           <AppText variant="bodySmall" tone="warning" style={styles.flexOne}>
-            {locale === 'en'
-              ? 'This card is archived (read-only).'
-              : 'Thẻ này đã được lưu trữ (chỉ xem).'}
+            {t('taskDetail.archivedBanner')}
           </AppText>
           <Button
             variant="secondary"
@@ -953,7 +937,7 @@ function TaskDetailShellContent({
               <TaskGitCiTab
                 taskId={task.id}
                 workspaceId={workspaceId}
-                onOpenAiFailureSummary={(target) => setCiFailureTarget(target)}
+                onOpenSuggestedFix={setSuggestedFixTarget}
                 testID={`${testID}-git-tab`}
               />
             ) : null}
@@ -1112,21 +1096,14 @@ function TaskDetailShellContent({
           setAiRiskTarget(null);
           setActiveTab('overview');
         }}
-        onSnoozeAlert={() => {
-          setAiRiskTarget(null);
-        }}
         testID={`${testID}-ai-risk-sheet`}
       />
 
-      <CiFailureSummarySheet
-        visible={ciFailureTarget !== null}
-        onClose={() => setCiFailureTarget(null)}
-        target={ciFailureTarget}
-        onViewPr={() => {
-          setCiFailureTarget(null);
-          setActiveTab('git');
-        }}
-        testID={`${testID}-ci-summary-sheet`}
+      <SuggestedFixSheet
+        visible={suggestedFixTarget !== null}
+        onClose={() => setSuggestedFixTarget(null)}
+        target={suggestedFixTarget}
+        testID={`${testID}-suggested-fix-sheet`}
       />
     </View>
   );

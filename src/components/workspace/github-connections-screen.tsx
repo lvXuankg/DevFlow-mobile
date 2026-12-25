@@ -20,11 +20,7 @@ import { boardApi } from '@/lib/board-api';
 import { getErrorMessage } from '@/lib/error-messages';
 import { ApiError } from '@/lib/problem-detail';
 import { queryClient } from '@/lib/query-client';
-import {
-  GITHUB_WEBHOOK_TEST_AND_DISCONNECT_ENABLED,
-  workspaceOpsApi,
-  workspaceOpsKeys,
-} from '@/lib/workspace-ops-api';
+import { workspaceOpsApi, workspaceOpsKeys } from '@/lib/workspace-ops-api';
 import { useWorkspaceStore } from '@/stores/workspace-store';
 import { RADIUS, SPACING, TYPOGRAPHY, useDevFlowTheme } from '@/theme';
 import {
@@ -330,27 +326,7 @@ export function GitHubConnectionsScreen() {
                     onPress={() => setModalMode({ kind: 'rotate', repository: repo })}
                     testID={`github-rotate-${repo.id}`}
                   />
-                  <Button
-                    label={copy.github.testWebhook}
-                    variant="ghost"
-                    size="sm"
-                    disabled={!GITHUB_WEBHOOK_TEST_AND_DISCONNECT_ENABLED}
-                    testID={`github-test-${repo.id}`}
-                  />
-                  <Button
-                    label={copy.github.disconnect}
-                    variant="ghost"
-                    size="sm"
-                    disabled={!GITHUB_WEBHOOK_TEST_AND_DISCONNECT_ENABLED}
-                    testID={`github-disconnect-${repo.id}`}
-                  />
                 </View>
-
-                {!GITHUB_WEBHOOK_TEST_AND_DISCONNECT_ENABLED ? (
-                  <AppText variant="microCaption" tone="muted">
-                    {copy.github.gapNotice}
-                  </AppText>
-                ) : null}
               </View>
             );
           })

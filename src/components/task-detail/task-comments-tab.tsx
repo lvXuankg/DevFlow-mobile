@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next';
 import {
   useInfiniteQuery,
   useMutation,
@@ -232,30 +233,26 @@ function resolveCommentMentions(
 
 function formatActivityDescription(
   item: BoardActivityItem,
-  locale: 'vi' | 'en',
+  t: TFunction,
 ): string {
   if (item.sourceColumnName && item.destinationColumnName) {
-    return locale === 'en'
-      ? `Moved from ${item.sourceColumnName} to ${item.destinationColumnName}`
-      : `Đã chuyển từ ${item.sourceColumnName} sang ${item.destinationColumnName}`;
+    return t('taskDetail.comments.activityMoved', { from: item.sourceColumnName, to: item.destinationColumnName });
   }
   if (item.commentOperation) {
     const op = item.commentOperation.toUpperCase();
     if (op === 'CREATED') {
-      return locale === 'en' ? 'Added a comment' : 'Đã thêm một bình luận';
+      return t('taskDetail.comments.activityCommentAdded');
     }
     if (op === 'UPDATED') {
-      return locale === 'en' ? 'Edited a comment' : 'Đã chỉnh sửa bình luận';
+      return t('taskDetail.comments.activityCommentEdited');
     }
     if (op === 'DELETED') {
-      return locale === 'en' ? 'Deleted a comment' : 'Đã xóa bình luận';
+      return t('taskDetail.comments.activityCommentDeleted');
     }
   }
   if (item.changedFields.length > 0) {
     const fields = item.changedFields.join(', ');
-    return locale === 'en'
-      ? `Updated: ${fields}`
-      : `Đã cập nhật: ${fields}`;
+    return t('taskDetail.comments.activityUpdatedFields', { fields });
   }
   if (item.resourceLabel && item.resourceLabel.trim().length > 0) {
     return item.resourceLabel;
@@ -964,9 +961,7 @@ export function TaskCommentsTab({
               testID={`${testID}-comments-empty`}>
               <Icon name="MessageSquare" size={24} color={colors.textMuted} />
               <AppText variant="bodySmall" tone="muted" align="center">
-                {locale === 'en'
-                  ? 'No comments yet. Start the discussion below.'
-                  : 'Chưa có bình luận nào. Hãy bắt đầu trao đổi bên dưới.'}
+                {t('taskDetail.comments.emptyComments')}
               </AppText>
             </View>
           ) : (
@@ -976,7 +971,7 @@ export function TaskCommentsTab({
                 const authorName =
                   author?.fullName ??
                   (comment.authorId === currentUserId
-                    ? currentUser?.fullName ?? (locale === 'en' ? 'You' : 'Bạn')
+                    ? currentUser?.fullName ?? (t('taskDetail.comments.you'))
                     : comment.authorId.slice(0, 8));
                 const canEdit =
                   !readOnly &&
@@ -1047,7 +1042,7 @@ export function TaskCommentsTab({
                             <Pressable
                               accessibilityRole="button"
                               accessibilityLabel={
-                                locale === 'en' ? 'Edit comment' : 'Sửa bình luận'
+                                t('taskDetail.comments.editComment')
                               }
                               hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
                               onPress={() => handleStartEdit(comment)}
@@ -1071,9 +1066,7 @@ export function TaskCommentsTab({
                             <Pressable
                               accessibilityRole="button"
                               accessibilityLabel={
-                                locale === 'en'
-                                  ? 'Delete comment'
-                                  : 'Xóa bình luận'
+                                t('taskDetail.comments.deleteComment')
                               }
                               hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
                               onPress={() => handleOpenDeleteConfirm(comment)}
@@ -1185,7 +1178,7 @@ export function TaskCommentsTab({
                   fullWidth
                   loading={commentsQuery.isFetchingNextPage}
                   label={
-                    locale === 'en' ? 'Load more comments' : 'Xem thêm bình luận'
+                    t('taskDetail.comments.loadMoreComments')
                   }
                   onPress={() => {
                     void commentsQuery.fetchNextPage();
@@ -1235,9 +1228,7 @@ export function TaskCommentsTab({
             testID={`${testID}-activity-empty`}>
             <Icon name="Clock" size={24} color={colors.textMuted} />
             <AppText variant="bodySmall" tone="muted" align="center">
-              {locale === 'en'
-                ? 'No recent activity for this task.'
-                : 'Chưa có hoạt động gần đây trên thẻ này.'}
+              {t('taskDetail.comments.emptyActivity')}
             </AppText>
           </View>
         ) : (
@@ -1251,9 +1242,7 @@ export function TaskCommentsTab({
                 actor?.fullName ??
                 (item.cause?.toUpperCase().includes('GIT')
                   ? 'GitHub'
-                  : locale === 'en'
-                    ? 'System'
-                    : 'Hệ thống');
+                  : t('taskDetail.comments.systemActor'));
               return (
                 <View
                   key={item.id}
@@ -1285,7 +1274,7 @@ export function TaskCommentsTab({
                       <AppText variant="labelSmall" tone="primary">
                         {`${actorName} · `}
                       </AppText>
-                      {formatActivityDescription(item, locale)}
+                      {formatActivityDescription(item, t)}
                     </AppText>
                     <AppText variant="microCaption" tone="muted">
                       {formatRelativeTime(item.createdAt, locale)}
@@ -1302,7 +1291,7 @@ export function TaskCommentsTab({
                 fullWidth
                 loading={activityQuery.isFetchingNextPage}
                 label={
-                  locale === 'en' ? 'Load more activity' : 'Xem thêm hoạt động'
+                  t('taskDetail.comments.loadMoreActivity')
                 }
                 onPress={() => {
                   void activityQuery.fetchNextPage();

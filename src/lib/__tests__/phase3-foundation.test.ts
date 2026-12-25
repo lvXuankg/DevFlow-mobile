@@ -93,6 +93,7 @@ function makeTask(overrides: Partial<TaskListItem> = {}): TaskListItem {
     title: overrides.title ?? 'Implement OAuth PKCE',
     priority: overrides.priority ?? 'MEDIUM',
     assigneeId: overrides.assigneeId ?? null,
+    assigneeIds: overrides.assigneeIds ?? (overrides.assigneeId ? [overrides.assigneeId] : []),
     dueDate: overrides.dueDate ?? null,
     position: overrides.position ?? 0,
     statusCategory: overrides.statusCategory ?? 'TODO',

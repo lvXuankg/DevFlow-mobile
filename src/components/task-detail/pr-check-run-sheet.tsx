@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
@@ -8,15 +9,14 @@ import {
   openScopedGitHubCheckUrl,
   scopedGitHubCheckLink,
 } from '@/lib/gitci-url-guard';
-import { useLocaleStore } from '@/stores/locale-store';
 import {
   FONT_FAMILIES,
   RADIUS,
   SPACING,
   useDevFlowTheme,
 } from '@/theme';
+import type { SuggestedFixTarget } from '@/components/task-detail/suggested-fix-sheet';
 import type { PullRequestCheck, PullRequestSummary } from '@/types/gitci';
-import type { CiFailureSummaryTarget } from '@/types/phase3-contracts';
 
 export interface PrCheckRunSheetProps {
   visible: boolean;
@@ -30,7 +30,9 @@ export interface PrCheckRunSheetProps {
   branchName?: string | null;
   attemptCount?: number | null;
   taskId: string;
-  onOpenAiFailureSummary?: (target: CiFailureSummaryTarget) => void;
+  /** Failed CI run of the PR head commit, when known. Check ids are not workflow run ids. */
+  pipelineId?: string | null;
+  onOpenSuggestedFix?: (target: SuggestedFixTarget) => void;
   testID?: string;
 }
 
@@ -71,7 +73,7 @@ function resolveScopedCheckLink(
 function resolveCheckBadge(
   status: string,
   conclusion: string | null,
-  locale: 'vi' | 'en',
+  t: TFunction,
 ): { tone: BadgeTone; label: string; isFailure: boolean } {
   const normalized = (conclusion ?? status).toUpperCase();
 
@@ -79,7 +81,7 @@ function resolveCheckBadge(
     case 'SUCCESS':
       return {
         tone: 'success',
-        label: locale === 'en' ? 'Passed' : 'Đạt',
+        label: t('gitci.checkPassed'),
         isFailure: false,
       };
     case 'FAILURE':
@@ -89,7 +91,7 @@ function resolveCheckBadge(
     case 'STARTUP_FAILURE':
       return {
         tone: 'danger',
-        label: locale === 'en' ? 'Failed' : 'Thất bại',
+        label: t('gitci.checkFailed'),
         isFailure: true,
       };
     case 'RUNNING':
@@ -99,7 +101,7 @@ function resolveCheckBadge(
     case 'WAITING':
       return {
         tone: 'info',
-        label: locale === 'en' ? 'Running' : 'Đang chạy',
+        label: t('gitci.checkRunning'),
         isFailure: false,
       };
     case 'CANCELLED':
@@ -133,12 +135,12 @@ export function PrCheckRunSheet({
   branchName,
   attemptCount,
   taskId,
-  onOpenAiFailureSummary,
+  pipelineId,
+  onOpenSuggestedFix,
   testID = 'pr-check-run-sheet',
 }: PrCheckRunSheetProps) {
   const { colors } = useDevFlowTheme();
   const { t } = useTranslation();
-  const locale = useLocaleStore((state) => state.locale);
 
   const [openingGithub, setOpeningGithub] = useState(false);
   const [openError, setOpenError] = useState(false);
@@ -151,28 +153,27 @@ export function PrCheckRunSheet({
   }, [check, pr]);
 
   const badgeInfo = check
-    ? resolveCheckBadge(check.status, check.conclusion, locale)
+    ? resolveCheckBadge(check.status, check.conclusion, t)
     : null;
+
+  const canSuggestFix = Boolean(badgeInfo?.isFailure && onOpenSuggestedFix);
 
   const resolvedAttempt =
     typeof attemptCount === 'number' && Number.isFinite(attemptCount) && attemptCount > 0
       ? Math.trunc(attemptCount)
-      : 1;
+      : null;
 
   const durationSeconds =
     typeof check?.durationMillis === 'number' && Number.isFinite(check.durationMillis)
       ? Math.max(0, Math.round(check.durationMillis / 1_000))
       : null;
 
-  const attemptDurationText =
-    durationSeconds !== null
-      ? t('gitci.attemptDuration', {
-          attempt: resolvedAttempt,
-          seconds: durationSeconds,
-        })
-      : locale === 'en'
-        ? `Attempt ${resolvedAttempt}`
-        : `Lần ${resolvedAttempt}`;
+  const attemptDurationText = [
+    resolvedAttempt !== null ? t('gitci.attempt', { attempt: resolvedAttempt }) : null,
+    durationSeconds !== null ? t('gitci.duration', { seconds: durationSeconds }) : null,
+  ]
+    .filter((part): part is string => part !== null)
+    .join(' · ');
 
   const shortSha = headSha ? headSha.slice(0, 7) : null;
   const refParts = [shortSha, branchName].filter(
@@ -201,34 +202,17 @@ export function PrCheckRunSheet({
     }
   };
 
-  const handleOpenAiSummary = () => {
-    if (!check || !pr || !onOpenAiFailureSummary) {
+  const handleSuggestFix = () => {
+    if (!check || !pr || !onOpenSuggestedFix) {
       return;
     }
-    const target: CiFailureSummaryTarget = {
-      id: check.id,
-      taskId,
-      repositoryName: pr.repositoryName,
-      runNumber: check.id,
-      commitSha: headSha ?? null,
-      clusterLabel: check.name,
-      attemptCount: resolvedAttempt,
-      summaryText: `${check.name} · ${check.conclusion ?? check.status}`,
-      rawDetails: [
-        `PR #${pr.prNumber}: ${pr.title}`,
-        `Repository: ${pr.repositoryName}`,
-        refLabel ? `Ref: ${refLabel}` : null,
-        `Check: ${check.name} (#${check.id})`,
-        `Status: ${check.status}`,
-        check.conclusion ? `Conclusion: ${check.conclusion}` : null,
-        durationSeconds !== null ? `Duration: ${durationSeconds}s` : null,
-      ]
-        .filter((line): line is string => Boolean(line))
-        .join('\n'),
-      actionsUrl: safeLink?.url ?? null,
-    };
     onClose();
-    onOpenAiFailureSummary(target);
+    onOpenSuggestedFix({
+      taskId,
+      pipelineId: pipelineId ?? null,
+      repositoryName: pr.repositoryName,
+      commitSha: headSha ?? null,
+    });
   };
 
   return (
@@ -250,13 +234,15 @@ export function PrCheckRunSheet({
               label={badgeInfo.label}
               testID={`${testID}-status-badge`}
             />
-            <AppText
-              variant="bodySmall"
-              tone="muted"
-              style={styles.tabularText}
-              testID={`${testID}-attempt-duration`}>
-              {attemptDurationText}
-            </AppText>
+            {attemptDurationText ? (
+              <AppText
+                variant="bodySmall"
+                tone="muted"
+                style={styles.tabularText}
+                testID={`${testID}-attempt-duration`}>
+                {attemptDurationText}
+              </AppText>
+            ) : null}
           </View>
 
           {refLabel.length > 0 ? (
@@ -317,20 +303,20 @@ export function PrCheckRunSheet({
           ) : null}
 
           <View style={styles.actionsRow}>
-            {onOpenAiFailureSummary ? (
+            {canSuggestFix ? (
               <Button
-                variant={badgeInfo.isFailure ? 'primary' : 'secondary'}
+                variant="primary"
                 size="lg"
                 leftIcon="Sparkles"
-                label={t('gitci.viewAiSummary')}
-                onPress={handleOpenAiSummary}
+                label={t('gitci.suggestFix')}
+                onPress={handleSuggestFix}
                 style={styles.actionButton}
-                testID={`${testID}-ai-summary`}
+                testID={`${testID}-suggest-fix`}
               />
             ) : null}
 
             <Button
-              variant={onOpenAiFailureSummary ? 'secondary' : 'primary'}
+              variant={canSuggestFix ? 'secondary' : 'primary'}
               size="lg"
               leftIcon="GitHub"
               rightIcon="ExternalLink"
