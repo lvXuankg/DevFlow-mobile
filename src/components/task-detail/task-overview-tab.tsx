@@ -26,6 +26,12 @@ import { formatShortDate } from '@/i18n';
 import { isTaskOverdue } from '@/lib/board-filters';
 import { ApiError } from '@/lib/problem-detail';
 import { queryKeys } from '@/lib/query-keys';
+import {
+  getOutboxFullMessage,
+  isOutboxFullError,
+  notifyOutboxQueued,
+  offlineUpdateTask,
+} from '@/lib/offline-mutations';
 import { taskApi } from '@/lib/task-api';
 import { useAuthStore } from '@/stores/auth-store';
 import { useLocaleStore } from '@/stores/locale-store';
@@ -498,18 +504,44 @@ export function TaskOverviewTab({
     try {
       // Save core task via PUT + If-Match FIRST so HTTP 412 stops cleanly before touching custom fields.
       if (coreDirty) {
-        const updated = await taskApi.updateTask(
+        const request = {
+          title: trimmedTitle,
+          priority: draftPriority,
+          description: draftDescription.length > 0 ? draftDescription : null,
+          assigneeId: draftAssigneeId,
+          // Explicitly forward dueDate so backend PUT never clears it unintentionally.
+          dueDate: task.dueDate,
+        };
+        const outcome = await offlineUpdateTask(
           task.id,
-          {
-            title: trimmedTitle,
-            priority: draftPriority,
-            description: draftDescription.length > 0 ? draftDescription : null,
-            assigneeId: draftAssigneeId,
-            // Explicitly forward dueDate so backend PUT never clears it unintentionally.
-            dueDate: task.dueDate,
-          },
+          request,
           currentEtagRef.current,
+          task.title,
         );
+        if (outcome.status === 'queued') {
+          // M-019: keep the draft as an optimistic local copy; the outbox replays it with
+          // the original If-Match ETag, so a teammate's edit surfaces as a MOD-44 conflict.
+          notifyOutboxQueued(outcome.item);
+          onTaskSynced({
+            data: {
+              ...task,
+              title: request.title,
+              priority: request.priority,
+              description: request.description,
+              assigneeId: request.assigneeId,
+            },
+            etag: currentEtagRef.current,
+          });
+          if (customFieldPayload.length > 0) {
+            setSaveError(
+              locale === 'en'
+                ? 'Custom fields need a connection and were not saved.'
+                : 'Trường thông tin thêm cần có mạng và chưa được lưu.',
+            );
+          }
+          return;
+        }
+        const updated = outcome.data;
         currentEtagRef.current = updated.etag;
         lastSyncedVersionRef.current = updated.data.version;
         setDraftTitle(updated.data.title);
@@ -545,6 +577,10 @@ export function TaskOverviewTab({
               : `Thao tác quá nhanh. Thử lại sau ${waitSec} giây.`
             : error.message,
         );
+        return;
+      }
+      if (isOutboxFullError(error)) {
+        setSaveError(getOutboxFullMessage());
         return;
       }
       setSaveError(

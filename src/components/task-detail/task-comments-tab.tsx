@@ -40,6 +40,13 @@ import { formatRelativeTime } from '@/i18n';
 import { getErrorMessage } from '@/lib/error-messages';
 import { ApiError } from '@/lib/problem-detail';
 import { queryKeys } from '@/lib/query-keys';
+import {
+  isOutboxFullError,
+  getOutboxFullMessage,
+  notifyOutboxQueued,
+  offlineCreateTaskComment,
+  offlineUpdateTaskComment,
+} from '@/lib/offline-mutations';
 import { isValidCommentReactionEmoji, taskApi } from '@/lib/task-api';
 import { useAuthStore } from '@/stores/auth-store';
 import { useLocaleStore } from '@/stores/locale-store';
@@ -432,12 +439,17 @@ export function TaskCommentsTab({
   }, [currentUserId, memberById, queryClient, workspaceId]);
 
   const createCommentMutation = useMutation({
+    networkMode: 'always',
     mutationFn: async (payload: {
       content: string;
       mentions: TaskCommentMention[];
-    }) => taskApi.createTaskComment(taskId, payload),
-    onSuccess: (result) => {
-      commentEtagsRef.current.set(result.data.id, result.etag);
+    }) => offlineCreateTaskComment(taskId, payload),
+    onSuccess: (outcome) => {
+      if (outcome.status === 'queued') {
+        notifyOutboxQueued(outcome.item);
+      } else {
+        commentEtagsRef.current.set(outcome.data.data.id, outcome.data.etag);
+      }
       selectedMentionHandlesRef.current.clear();
       setComposerText('');
       setComposerSelection({ start: 0, end: 0 });
@@ -449,29 +461,51 @@ export function TaskCommentsTab({
       });
     },
     onError: (error) => {
-      setBannerError(getErrorMessage(error, locale));
+      setBannerError(
+        isOutboxFullError(error) ? getOutboxFullMessage() : getErrorMessage(error, locale),
+      );
     },
   });
 
   const updateCommentMutation = useMutation({
+    networkMode: 'always',
     mutationFn: async (payload: {
       commentId: string;
       content: string;
       ifMatch: string;
     }) =>
-      taskApi.updateTaskComment(
-        taskId,
-        payload.commentId,
-        { content: payload.content },
-        payload.ifMatch,
-      ),
-    onSuccess: (result) => {
-      commentEtagsRef.current.set(result.data.id, result.etag);
+      offlineUpdateTaskComment(taskId, payload.commentId, payload.content, payload.ifMatch),
+    onSuccess: (outcome, variables) => {
       setEditingCommentId(null);
       setEditingOriginalText('');
       setEditingText('');
       setEditingEtag(null);
       setBannerError(null);
+
+      if (outcome.status === 'queued') {
+        notifyOutboxQueued(outcome.item);
+        queryClient.setQueryData<InfiniteData<TaskCommentPageResponse>>(
+          queryKeys.tasks.comments(taskId),
+          (prev) =>
+            prev
+              ? {
+                  ...prev,
+                  pages: prev.pages.map((page) => ({
+                    ...page,
+                    items: page.items.map((item) =>
+                      item.id === variables.commentId
+                        ? { ...item, content: variables.content }
+                        : item,
+                    ),
+                  })),
+                }
+              : prev,
+        );
+        return;
+      }
+
+      const result = outcome.data;
+      commentEtagsRef.current.set(result.data.id, result.etag);
 
       queryClient.setQueryData<InfiniteData<TaskCommentPageResponse>>(
         queryKeys.tasks.comments(taskId),
@@ -503,7 +537,9 @@ export function TaskCommentsTab({
         });
         return;
       }
-      setBannerError(getErrorMessage(error, locale));
+      setBannerError(
+        isOutboxFullError(error) ? getOutboxFullMessage() : getErrorMessage(error, locale),
+      );
     },
   });
 

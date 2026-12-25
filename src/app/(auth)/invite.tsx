@@ -23,7 +23,7 @@ import { queryClient } from '@/lib/query-client';
 import { queryKeys } from '@/lib/query-keys';
 import { useAuthStore } from '@/stores/auth-store';
 import { usePendingAuthFlowStore } from '@/stores/pending-auth-flow-store';
-import { useSyncStore } from '@/stores/sync-store';
+import { selectIsGlobalSyncBannerVisible, useSyncStore } from '@/stores/sync-store';
 import { useWorkspaceStore } from '@/stores/workspace-store';
 import { FONT_FAMILIES, RADIUS, SPACING, useDevFlowTheme } from '@/theme';
 
@@ -71,9 +71,7 @@ export default function InviteRoute() {
   const { t } = useTranslation();
   const { colors } = useDevFlowTheme();
   const insets = useSafeAreaInsets();
-  const isGlobalSyncBannerVisible = useSyncStore(
-    (state) => state.syncState !== 'online',
-  );
+  const isGlobalSyncBannerVisible = useSyncStore(selectIsGlobalSyncBannerVisible);
   const effectiveTopInset = isGlobalSyncBannerVisible ? 0 : insets.top;
 
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);

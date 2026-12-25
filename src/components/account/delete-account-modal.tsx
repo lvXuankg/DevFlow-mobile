@@ -6,6 +6,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { BottomSheetShell } from '@/components/molecules';
 import { AppText, Button, Icon, InputField } from '@/components/ui';
 import { useWorkspaceAccountCopy } from '@/i18n/workspace-account-copy';
+import { isAllowedGitHubAuthorizeUrl } from '@/lib/url-allowlist';
 import { accountApi } from '@/lib/account-api';
 import { getErrorMessage } from '@/lib/error-messages';
 import { ApiError } from '@/lib/problem-detail';
@@ -68,6 +69,10 @@ function DeleteAccountModalContent({
     setInfoText(null);
     try {
       const started = await accountApi.startGitHubReauth();
+      if (!isAllowedGitHubAuthorizeUrl(started.authorizationUrl)) {
+        setErrorText(copy.profile.githubUrlRejected);
+        return;
+      }
       await WebBrowser.openBrowserAsync(started.authorizationUrl);
       setInfoText(copy.profile.githubBrowserOpened);
     } catch (error) {

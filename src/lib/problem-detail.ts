@@ -34,6 +34,11 @@ export class ApiError extends Error {
   get retryAfterSeconds(): number | undefined {
     return this.problem?.retryAfterSeconds;
   }
+
+  /** Backend trace id from RFC 7807 `correlationId` (safe to show; never a stack trace). */
+  get correlationId(): string | undefined {
+    return this.problem?.correlationId;
+  }
 }
 
 export function isApiError(error: unknown): error is ApiError {

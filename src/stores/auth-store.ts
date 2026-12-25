@@ -5,11 +5,13 @@ import { create } from 'zustand';
 import { translate } from '@/i18n';
 import { authApi, setUnauthorizedHandler } from '@/lib/api-client';
 import { authFlowApi } from '@/lib/auth-api';
+import { clearPersistedQueryCache } from '@/lib/offline-cache';
 import { maskEmail } from '@/lib/password-validation';
 import { ApiError } from '@/lib/problem-detail';
 import { queryClient } from '@/lib/query-client';
 import { stompClient } from '@/lib/stomp-client';
 import { tokenStorage } from '@/lib/token-storage';
+import { clearOfflineOutbox } from '@/stores/offline-outbox-store';
 import { usePendingAuthFlowStore } from '@/stores/pending-auth-flow-store';
 import { useSyncStore } from '@/stores/sync-store';
 import { useWorkspaceStore } from '@/stores/workspace-store';
@@ -205,6 +207,9 @@ async function persistLastProfile(profile: StoredLastProfile): Promise<void> {
 function resetPerUserState(resetWorkspace = true): void {
   usePendingAuthFlowStore.getState().clearAll();
   queryClient.clear();
+  // M-019: never leak the persisted read cache or queued offline writes across accounts.
+  void clearPersistedQueryCache();
+  void clearOfflineOutbox();
   if (resetWorkspace) {
     useWorkspaceStore.getState().reset();
   }

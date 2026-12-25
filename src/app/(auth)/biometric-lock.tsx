@@ -13,7 +13,7 @@ import {
   useAuthStore,
   type BiometricUnlockFailureReason,
 } from '@/stores/auth-store';
-import { useSyncStore } from '@/stores/sync-store';
+import { selectIsGlobalSyncBannerVisible, useSyncStore } from '@/stores/sync-store';
 import { DAWN_ARTWORK_PALETTE, RADIUS, SPACING, useDevFlowTheme } from '@/theme';
 
 type BiometricLabelKey =
@@ -65,9 +65,7 @@ export default function BiometricLockScreen() {
   const { t } = useTranslation();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const isGlobalSyncBannerVisible = useSyncStore(
-    (state) => state.syncState !== 'online',
-  );
+  const isGlobalSyncBannerVisible = useSyncStore(selectIsGlobalSyncBannerVisible);
   const effectiveTopInset = isGlobalSyncBannerVisible ? 0 : insets.top;
 
   const lastDisplayName = useAuthStore((state) => state.lastDisplayName);

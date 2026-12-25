@@ -26,7 +26,7 @@ import {
 } from '@/lib/password-validation';
 import { ApiError } from '@/lib/problem-detail';
 import { usePendingAuthFlowStore } from '@/stores/pending-auth-flow-store';
-import { useSyncStore } from '@/stores/sync-store';
+import { selectIsGlobalSyncBannerVisible, useSyncStore } from '@/stores/sync-store';
 import { RADIUS, SPACING, useDevFlowTheme } from '@/theme';
 
 const EMAIL_FORMAT_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -42,9 +42,7 @@ export default function RegisterScreen() {
   const { t } = useTranslation();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const isGlobalSyncBannerVisible = useSyncStore(
-    (state) => state.syncState !== 'online',
-  );
+  const isGlobalSyncBannerVisible = useSyncStore(selectIsGlobalSyncBannerVisible);
   const effectiveTopInset = isGlobalSyncBannerVisible ? 0 : insets.top;
 
   const isTurnstileRequired = Boolean(env.TURNSTILE_SITE_KEY);

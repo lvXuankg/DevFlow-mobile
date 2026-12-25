@@ -27,7 +27,7 @@ import { getErrorMessage } from '@/lib/error-messages';
 import { ApiError } from '@/lib/problem-detail';
 import { queryKeys } from '@/lib/query-keys';
 import { useAuthStore } from '@/stores/auth-store';
-import { useSyncStore } from '@/stores/sync-store';
+import { selectIsGlobalSyncBannerVisible, useSyncStore } from '@/stores/sync-store';
 import { DAWN_ARTWORK_PALETTE, RADIUS, SPACING, useDevFlowTheme } from '@/theme';
 
 import { LocaleSelector, ThemeSelector } from './theme-locale-controls';
@@ -48,9 +48,7 @@ export function LoginShellScreen({
   const { colors, shadows } = useDevFlowTheme();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
-  const isGlobalSyncBannerVisible = useSyncStore(
-    (state) => state.syncState !== 'online',
-  );
+  const isGlobalSyncBannerVisible = useSyncStore(selectIsGlobalSyncBannerVisible);
   const effectiveTopInset = isGlobalSyncBannerVisible ? 0 : insets.top;
   const signIn = useAuthStore((state) => state.signIn);
 
@@ -334,9 +332,7 @@ export function BiometricLockShellScreen({
   const { colors, shadows } = useDevFlowTheme();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
-  const isGlobalSyncBannerVisible = useSyncStore(
-    (state) => state.syncState !== 'online',
-  );
+  const isGlobalSyncBannerVisible = useSyncStore(selectIsGlobalSyncBannerVisible);
   const effectiveTopInset = isGlobalSyncBannerVisible ? 0 : insets.top;
 
   return (

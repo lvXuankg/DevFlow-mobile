@@ -27,7 +27,7 @@ import {
 import { ApiError } from '@/lib/problem-detail';
 import { openMailApp } from '@/lib/url-allowlist';
 import { usePendingAuthFlowStore } from '@/stores/pending-auth-flow-store';
-import { useSyncStore } from '@/stores/sync-store';
+import { selectIsGlobalSyncBannerVisible, useSyncStore } from '@/stores/sync-store';
 import { RADIUS, SPACING, useDevFlowTheme } from '@/theme';
 
 type VerifyPhase = 'inbox' | 'activate' | 'checking' | 'verified' | 'expired';
@@ -42,9 +42,7 @@ export default function VerifyEmailScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ tokenKey?: string; email?: string }>();
-  const isGlobalSyncBannerVisible = useSyncStore(
-    (state) => state.syncState !== 'online',
-  );
+  const isGlobalSyncBannerVisible = useSyncStore(selectIsGlobalSyncBannerVisible);
   const effectiveTopInset = isGlobalSyncBannerVisible ? 0 : insets.top;
 
   const tokenKey = typeof params.tokenKey === 'string' ? params.tokenKey : undefined;

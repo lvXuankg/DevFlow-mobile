@@ -29,7 +29,7 @@ import {
 import { ApiError } from '@/lib/problem-detail';
 import { queryKeys } from '@/lib/query-keys';
 import { useDiscoveryStore } from '@/stores/discovery-store';
-import { useSyncStore } from '@/stores/sync-store';
+import { selectIsGlobalSyncBannerVisible, useSyncStore } from '@/stores/sync-store';
 import { useWorkspaceStore } from '@/stores/workspace-store';
 import { FONT_FAMILIES, RADIUS, SPACING, TYPOGRAPHY, useDevFlowTheme } from '@/theme';
 import type { ColumnStatusCategory, TaskPriority } from '@/types/board';
@@ -66,7 +66,7 @@ export function GlobalSearchScreen({
   const { colors, shadows } = useDevFlowTheme();
   const copy = useDiscoveryAiCopy();
   const insets = useSafeAreaInsets();
-  const isGlobalBannerVisible = useSyncStore((state) => state.syncState !== 'online');
+  const isGlobalBannerVisible = useSyncStore(selectIsGlobalSyncBannerVisible);
 
   const activeWorkspaceId = useWorkspaceStore((state) => state.activeWorkspaceId);
   const currentUserId = useDiscoveryStore((state) => state.currentUserId);

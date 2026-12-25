@@ -225,7 +225,12 @@ describe('M-015 discovery validation & API contract', () => {
     expect(stored).toHaveLength(10);
     expect(stored[0]).toBe('query-12');
     expect(stored[9]).toBe('query-3');
-    expect(setItemSpy).not.toHaveBeenCalled();
+    // Recent searches must never reach AsyncStorage (other stores, e.g. the M-019 outbox,
+    // may legitimately persist their own allowlisted state).
+    const leakedWrites = setItemSpy.mock.calls.filter(
+      ([key, value]) => key.includes('search') || String(value).includes('query-'),
+    );
+    expect(leakedWrites).toHaveLength(0);
 
     // Account switch automatically wipes recent searches.
     useAuthStore.setState({

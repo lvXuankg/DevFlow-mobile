@@ -8,10 +8,12 @@ import {
   saveProtectSecretsFlag,
   shouldLockAfterBackground,
 } from '@/lib/biometric-lock';
+import { clearPersistedQueryCache } from '@/lib/offline-cache';
 import { queryClient } from '@/lib/query-client';
 import { stompClient } from '@/lib/stomp-client';
 import { tokenStorage } from '@/lib/token-storage';
 import { useAuthStore } from '@/stores/auth-store';
+import { clearOfflineOutbox } from '@/stores/offline-outbox-store';
 import { usePendingAuthFlowStore } from '@/stores/pending-auth-flow-store';
 import { useSyncStore } from '@/stores/sync-store';
 import { useWorkspaceStore } from '@/stores/workspace-store';
@@ -142,6 +144,8 @@ export async function wipeAllLocalAccountData(
     tokenStorage.clearTokens(),
     clearSecurityConfig(),
     stompClient.disconnectAndClear(),
+    clearPersistedQueryCache(),
+    clearOfflineOutbox(),
   ]);
 
   queryClient.clear();

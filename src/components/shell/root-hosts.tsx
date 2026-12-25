@@ -6,8 +6,8 @@ import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { SyncBanner, UndoToast } from '@/components/molecules';
-import { getIntlLocale, type AppLocale } from '@/i18n';
+import { UndoToast } from '@/components/molecules';
+import { OfflineSyncBanner, resolveOfflineBannerMode } from '@/components/offline/sync-banner';
 import { applyRealtimeNotificationToCache } from '@/lib/notifications-realtime';
 import {
   resolvePushNotificationRoute,
@@ -15,32 +15,9 @@ import {
 } from '@/lib/push-notifications';
 import { stompClient } from '@/lib/stomp-client';
 import { registerBeforeSignOutHook, useAuthStore } from '@/stores/auth-store';
-import { useLocaleStore } from '@/stores/locale-store';
 import { useNotificationSnoozeStore } from '@/stores/notification-snooze-store';
 import { useSyncStore } from '@/stores/sync-store';
 import { SPACING, useDevFlowTheme } from '@/theme';
-
-function formatSyncTime(isoTimestamp: string | null, locale: AppLocale): string | undefined {
-  if (!isoTimestamp) {
-    return undefined;
-  }
-  const parsed = new Date(isoTimestamp);
-  if (Number.isNaN(parsed.getTime())) {
-    return isoTimestamp;
-  }
-
-  try {
-    return new Intl.DateTimeFormat(getIntlLocale(locale), {
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: false,
-    }).format(parsed);
-  } catch {
-    const hours = String(parsed.getHours()).padStart(2, '0');
-    const minutes = String(parsed.getMinutes()).padStart(2, '0');
-    return `${hours}:${minutes}`;
-  }
-}
 
 function useRootRuntimeHosts(): void {
   const queryClient = useQueryClient();
@@ -174,31 +151,16 @@ export function GlobalSyncBannerHost() {
   useRootRuntimeHosts();
 
   const { colors } = useDevFlowTheme();
-  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
-  const locale = useLocaleStore((state) => state.locale);
   const syncState = useSyncStore((state) => state.syncState);
-  const pendingCount = useSyncStore((state) => state.pendingCount);
-  const lastSyncedAt = useSyncStore((state) => state.lastSyncedAt);
+  const attentionCount = useSyncStore((state) => state.attentionCount);
 
-  if (syncState === 'online') {
+  const mode = resolveOfflineBannerMode(syncState, attentionCount);
+  if (mode === 'hidden') {
     return null;
   }
 
-  const formattedTime = formatSyncTime(lastSyncedAt, locale);
-
-  const bannerMessage = (() => {
-    if (syncState === 'offline') {
-      const base = formattedTime
-        ? t('sync.offlineWithTime', { time: formattedTime })
-        : t('sync.offline');
-      return pendingCount > 0 ? `${base} (${pendingCount})` : base;
-    }
-    return t('sync.reconnecting');
-  })();
-
-  const topBackdropColor =
-    syncState === 'offline' ? colors.warningBg : colors.dangerBg;
+  const topBackdropColor = mode === 'offline' ? colors.warningBg : colors.dangerBg;
 
   return (
     <View
@@ -210,18 +172,7 @@ export function GlobalSyncBannerHost() {
           backgroundColor: topBackdropColor,
         },
       ]}>
-      <SyncBanner
-        state={syncState}
-        pendingCount={pendingCount}
-        lastSyncedAt={formattedTime}
-        message={bannerMessage}
-        retryLabel={t('sync.retry')}
-        hideWhenOnline
-        onRetry={() => {
-          void stompClient.reconnectNow();
-        }}
-        testID="global-sync-banner"
-      />
+      <OfflineSyncBanner testID="global-sync-banner" />
     </View>
   );
 }

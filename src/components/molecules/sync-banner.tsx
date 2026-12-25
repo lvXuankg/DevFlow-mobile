@@ -24,6 +24,10 @@ export interface SyncBannerProps {
   lastSyncedAt?: string;
   retryLabel?: string;
   onRetry?: () => void;
+  /** Tapping the banner body (e.g. offline → `SCR-34`, error → `MOD-44`). */
+  onPress?: () => void;
+  /** Screen-reader hint for `onPress`. */
+  pressHint?: string;
   testID?: string;
   className?: string;
   style?: StyleProp<ViewStyle>;
@@ -93,6 +97,8 @@ export function SyncBanner({
   lastSyncedAt,
   retryLabel = 'Thử lại',
   onRetry,
+  onPress,
+  pressHint,
   testID,
   className,
   style,
@@ -135,7 +141,13 @@ export function SyncBanner({
         { backgroundColor },
         style,
       ]}>
-      <View style={styles.leftRow}>
+      <Pressable
+        accessibilityRole={onPress ? 'button' : undefined}
+        accessibilityHint={onPress ? pressHint : undefined}
+        disabled={!onPress}
+        onPress={onPress}
+        testID={testID ? `${testID}-body` : undefined}
+        style={styles.leftRow}>
         <Icon
           name={meta.icon}
           size={14}
@@ -150,7 +162,8 @@ export function SyncBanner({
           style={styles.message}>
           {resolvedMessage}
         </AppText>
-      </View>
+        {onPress ? <Icon name="ChevronRight" size={14} color={foregroundColor} /> : null}
+      </Pressable>
 
       {showRetryAction ? (
         <Pressable

@@ -20,7 +20,7 @@ import { getErrorMessage } from '@/lib/error-messages';
 import { validatePassword } from '@/lib/password-validation';
 import { ApiError } from '@/lib/problem-detail';
 import { useAuthStore } from '@/stores/auth-store';
-import { useSyncStore } from '@/stores/sync-store';
+import { selectIsGlobalSyncBannerVisible, useSyncStore } from '@/stores/sync-store';
 import { FONT_FAMILIES, RADIUS, SPACING, useDevFlowTheme } from '@/theme';
 
 type TokenStatus = 'valid' | 'invalid' | 'expired';
@@ -30,9 +30,7 @@ export default function ResetPasswordRoute() {
   const { t } = useTranslation();
   const { colors } = useDevFlowTheme();
   const insets = useSafeAreaInsets();
-  const isGlobalSyncBannerVisible = useSyncStore(
-    (state) => state.syncState !== 'online',
-  );
+  const isGlobalSyncBannerVisible = useSyncStore(selectIsGlobalSyncBannerVisible);
   const effectiveTopInset = isGlobalSyncBannerVisible ? 0 : insets.top;
 
   const { tokenKey } = useLocalSearchParams<{ tokenKey?: string }>();

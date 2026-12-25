@@ -22,6 +22,13 @@ import { formatRelativeTime } from '@/i18n';
 import { getErrorMessage } from '@/lib/error-messages';
 import { notificationApi } from '@/lib/notification-api';
 import {
+  getOutboxFullMessage,
+  isOutboxFullError,
+  notifyOutboxQueued,
+  offlineMarkAllNotificationsRead,
+  offlineMarkNotificationRead,
+} from '@/lib/offline-mutations';
+import {
   patchAllReadInCache,
   patchNotificationReadInCache,
   removeNotificationFromCache,
@@ -442,10 +449,15 @@ export function NotificationCenterScreen({
       setActionError(null);
       const snapshot = patchNotificationReadInCache(queryClient, item.id);
       try {
-        await notificationApi.markNotificationRead(item.id);
+        // M-019: queued offline reads keep the optimistic cache patch and replay later.
+        await offlineMarkNotificationRead(item.id);
       } catch (error) {
         restoreNotificationInCache(queryClient, snapshot);
-        setActionError(getErrorMessage(error) ?? t('errors.unknown'));
+        setActionError(
+          isOutboxFullError(error)
+            ? getOutboxFullMessage()
+            : (getErrorMessage(error) ?? t('errors.unknown')),
+        );
       }
     },
     [queryClient, t],
@@ -456,11 +468,19 @@ export function NotificationCenterScreen({
     setActionNotice(null);
     const snapshot = patchAllReadInCache(queryClient);
     try {
-      await notificationApi.markAllNotificationsRead();
-      setActionNotice(t('inbox.center.markAllDone'));
+      const outcome = await offlineMarkAllNotificationsRead();
+      if (outcome.status === 'queued') {
+        notifyOutboxQueued(outcome.item);
+      } else {
+        setActionNotice(t('inbox.center.markAllDone'));
+      }
     } catch (error) {
       restoreNotificationInCache(queryClient, snapshot);
-      setActionError(getErrorMessage(error) ?? t('errors.unknown'));
+      setActionError(
+        isOutboxFullError(error)
+          ? getOutboxFullMessage()
+          : (getErrorMessage(error) ?? t('errors.unknown')),
+      );
     }
   }, [queryClient, t]);
 

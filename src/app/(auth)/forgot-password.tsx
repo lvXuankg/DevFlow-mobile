@@ -19,7 +19,7 @@ import { TURNSTILE_SITE_KEY } from '@/lib/env';
 import { getErrorMessage } from '@/lib/error-messages';
 import { normalizeEmail } from '@/lib/password-validation';
 import { ApiError } from '@/lib/problem-detail';
-import { useSyncStore } from '@/stores/sync-store';
+import { selectIsGlobalSyncBannerVisible, useSyncStore } from '@/stores/sync-store';
 import { FONT_FAMILIES, RADIUS, SPACING, useDevFlowTheme } from '@/theme';
 
 const EMAIL_FORMAT_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -30,9 +30,7 @@ export default function ForgotPasswordRoute() {
   const { t } = useTranslation();
   const { colors } = useDevFlowTheme();
   const insets = useSafeAreaInsets();
-  const isGlobalSyncBannerVisible = useSyncStore(
-    (state) => state.syncState !== 'online',
-  );
+  const isGlobalSyncBannerVisible = useSyncStore(selectIsGlobalSyncBannerVisible);
   const effectiveTopInset = isGlobalSyncBannerVisible ? 0 : insets.top;
 
   const [email, setEmail] = useState('');

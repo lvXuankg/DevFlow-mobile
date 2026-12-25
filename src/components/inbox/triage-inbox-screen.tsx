@@ -30,7 +30,7 @@ import { notificationApi } from '@/lib/notification-api';
 import { queryKeys } from '@/lib/query-keys';
 import { useLocaleStore } from '@/stores/locale-store';
 import { useNotificationSnoozeStore } from '@/stores/notification-snooze-store';
-import { useSyncStore } from '@/stores/sync-store';
+import { selectIsGlobalSyncBannerVisible, useSyncStore } from '@/stores/sync-store';
 import { useWorkspaceStore } from '@/stores/workspace-store';
 import {
   DAWN_SPOTLIGHT_COLORS,
@@ -187,9 +187,7 @@ export function TriageInboxScreen({
   const locale = useLocaleStore((state) => state.locale);
   const isEn = locale === 'en';
   const activeWorkspaceId = useWorkspaceStore((state) => state.activeWorkspaceId);
-  const isGlobalSyncBannerVisible = useSyncStore(
-    (state) => state.syncState !== 'online',
-  );
+  const isGlobalSyncBannerVisible = useSyncStore(selectIsGlobalSyncBannerVisible);
   const snoozedById = useNotificationSnoozeStore((state) => state.snoozedById);
   const setGlobalSnoozeUntil = useNotificationSnoozeStore(
     (state) => state.setGlobalSnoozeUntil,

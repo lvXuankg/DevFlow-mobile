@@ -31,6 +31,13 @@ import { AppText, Badge, Button, Icon, InputField, type BadgeTone } from '@/comp
 import { formatBytes } from '@/i18n/formatters';
 import { isAbortError, isApiError } from '@/lib/problem-detail';
 import { queryKeys } from '@/lib/query-keys';
+import {
+  getOutboxFullMessage,
+  isOutboxFullError,
+  notifyOutboxQueued,
+  offlineCreateChecklistItem,
+  offlineUpdateChecklistItem,
+} from '@/lib/offline-mutations';
 import { taskApi } from '@/lib/task-api';
 import { useLocaleStore } from '@/stores/locale-store';
 import { useDevFlowTheme } from '@/theme/theme-provider';
@@ -82,6 +89,9 @@ const STATUS_META: Record<ColumnStatusCategory, { label: string; tone: BadgeTone
 const QUOTA_WARNING_THRESHOLD = 0.85;
 
 function mapChecklistErrorMessage(error: unknown): string {
+  if (isOutboxFullError(error)) {
+    return getOutboxFullMessage();
+  }
   if (isApiError(error)) {
     if (error.code === 'CHECKLIST_LIMIT_REACHED') {
       return `Mỗi thẻ chỉ hỗ trợ tối đa ${TASK_LIMITS.MAX_CHECKLIST_ITEMS} mục.`;
@@ -260,7 +270,8 @@ export function TaskProgressFilesTab({
 
   // Checklist mutations (optimistic toggle with rollback on error)
   const createChecklistMutation = useMutation({
-    mutationFn: (title: string) => taskApi.createChecklistItem(taskId, { title }),
+    networkMode: 'always',
+    mutationFn: (title: string) => offlineCreateChecklistItem(taskId, title),
     onMutate: async (title) => {
       setChecklistError(null);
       await queryClient.cancelQueries({ queryKey: queryKeys.tasks.checklist(taskId) });
@@ -282,9 +293,15 @@ export function TaskProgressFilesTab({
       ]);
       return { previous };
     },
-    onSuccess: (created) => {
+    onSuccess: (outcome) => {
       setNewChecklistTitle('');
       setShowAddChecklist(false);
+      if (outcome.status === 'queued') {
+        // Keep the optimistic row; the outbox creates it once the device is back online.
+        notifyOutboxQueued(outcome.item);
+        return;
+      }
+      const created = outcome.data;
       queryClient.setQueryData<TaskChecklistItemResponse[]>(
         queryKeys.tasks.checklist(taskId),
         (old) => {
@@ -307,6 +324,7 @@ export function TaskProgressFilesTab({
   });
 
   const updateChecklistMutation = useMutation({
+    networkMode: 'always',
     mutationFn: ({
       itemId,
       completed,
@@ -315,7 +333,7 @@ export function TaskProgressFilesTab({
       itemId: string;
       completed?: boolean;
       title?: string;
-    }) => taskApi.updateChecklistItem(taskId, itemId, { completed, title }),
+    }) => offlineUpdateChecklistItem(taskId, itemId, { completed, title }),
     onMutate: async ({ itemId, completed, title }) => {
       setChecklistError(null);
       await queryClient.cancelQueries({ queryKey: queryKeys.tasks.checklist(taskId) });
@@ -338,7 +356,13 @@ export function TaskProgressFilesTab({
       );
       return { previous };
     },
-    onSuccess: (updated) => {
+    onSuccess: (outcome, variables) => {
+      if (outcome.status === 'queued') {
+        setEditingItemId((current) => (current === variables.itemId ? null : current));
+        notifyOutboxQueued(outcome.item);
+        return;
+      }
+      const updated = outcome.data;
       setEditingItemId((current) => (current === updated.id ? null : current));
       queryClient.setQueryData<TaskChecklistItemResponse[]>(
         queryKeys.tasks.checklist(taskId),

@@ -19,9 +19,10 @@ import { generatePkceChallenge, verifyOAuthState } from '@/lib/pkce';
 import { ApiError } from '@/lib/problem-detail';
 import { queryClient } from '@/lib/query-client';
 import { queryKeys } from '@/lib/query-keys';
+import { isAllowedGitHubAuthorizeUrl } from '@/lib/url-allowlist';
 import { useAuthStore } from '@/stores/auth-store';
 import { usePendingAuthFlowStore } from '@/stores/pending-auth-flow-store';
-import { useSyncStore } from '@/stores/sync-store';
+import { selectIsGlobalSyncBannerVisible, useSyncStore } from '@/stores/sync-store';
 import { FONT_FAMILIES, RADIUS, SPACING, useDevFlowTheme } from '@/theme';
 
 const OAUTH_REDIRECT_URI = 'devflow://oauth/github/callback' as const;
@@ -85,9 +86,7 @@ export default function OAuthGithubRoute() {
   const { t } = useTranslation();
   const { colors } = useDevFlowTheme();
   const insets = useSafeAreaInsets();
-  const isGlobalSyncBannerVisible = useSyncStore(
-    (state) => state.syncState !== 'online',
-  );
+  const isGlobalSyncBannerVisible = useSyncStore(selectIsGlobalSyncBannerVisible);
   const effectiveTopInset = isGlobalSyncBannerVisible ? 0 : insets.top;
 
   const params = useLocalSearchParams<{
@@ -299,6 +298,15 @@ export default function OAuthGithubRoute() {
 
       if (!mountedRef.current) {
         usePendingAuthFlowStore.getState().consumePendingOAuth();
+        return;
+      }
+
+      if (!isAllowedGitHubAuthorizeUrl(authorizationUrl)) {
+        usePendingAuthFlowStore.getState().consumePendingOAuth();
+        setViewState({
+          kind: 'cancelled',
+          message: t('auth.oauthGithub.stateMismatchBody'),
+        });
         return;
       }
 

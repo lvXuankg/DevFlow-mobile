@@ -18,10 +18,13 @@ export type ShowUndoToastInput = Omit<UndoToastPayload, 'id'> & {
 export interface SyncStoreState {
   syncState: SyncState;
   pendingCount: number;
+  /** Outbox entries needing a user decision (412 conflict / uncertain / failed) — M-019. */
+  attentionCount: number;
   lastSyncedAt: string | null;
   undoToast: UndoToastPayload | null;
   setSyncState: (syncState: SyncState) => void;
   setPendingCount: (count: number) => void;
+  setAttentionCount: (count: number) => void;
   incrementPendingCount: () => void;
   decrementPendingCount: () => void;
   setLastSyncedAt: (timestamp: string | null) => void;
@@ -40,6 +43,7 @@ function createUndoToastId(): string {
 const INITIAL_SYNC_STATE = {
   syncState: 'online' as SyncState,
   pendingCount: 0,
+  attentionCount: 0,
   lastSyncedAt: null as string | null,
   undoToast: null as UndoToastPayload | null,
 };
@@ -52,6 +56,11 @@ export const useSyncStore = create<SyncStoreState>((set) => ({
   setPendingCount: (count) =>
     set({
       pendingCount: Number.isFinite(count) ? Math.max(0, Math.floor(count)) : 0,
+    }),
+
+  setAttentionCount: (count) =>
+    set({
+      attentionCount: Number.isFinite(count) ? Math.max(0, Math.floor(count)) : 0,
     }),
 
   incrementPendingCount: () =>
@@ -90,3 +99,13 @@ export const useSyncStore = create<SyncStoreState>((set) => ({
 
   reset: () => set({ ...INITIAL_SYNC_STATE }),
 }));
+
+/**
+ * `true` while `GlobalSyncBannerHost` renders (offline / reconnecting / outbox needs review),
+ * so screens can skip the top safe-area inset the banner already consumes.
+ */
+export function selectIsGlobalSyncBannerVisible(
+  state: Pick<SyncStoreState, 'syncState' | 'attentionCount'>,
+): boolean {
+  return state.syncState !== 'online' || state.attentionCount > 0;
+}

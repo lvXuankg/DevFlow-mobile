@@ -28,7 +28,8 @@ export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       staleTime: 60_000,
-      gcTime: 5 * 60_000,
+      // M-019: must be >= persisted cache maxAge (24h) so restored queries are not GC'd.
+      gcTime: 24 * 60 * 60_000,
       retry: (failureCount, error) => {
         if (isAbortError(error)) {
           return false;

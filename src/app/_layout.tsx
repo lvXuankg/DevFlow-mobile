@@ -1,7 +1,7 @@
 import '@/global.css';
 import '@/i18n';
 
-import { QueryClientProvider } from '@tanstack/react-query';
+import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { useFonts } from 'expo-font';
 import * as Linking from 'expo-linking';
 import { Stack, useRootNavigationState, useRouter, useSegments } from 'expo-router';
@@ -13,6 +13,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { BiometricAppLockObserver } from '@/components/account';
 import { AppStatusBar } from '@/components/molecules';
+import { GlobalOutboxSheetHost } from '@/components/offline';
 import {
   GlobalSyncBannerHost,
   GlobalUndoToastHost,
@@ -20,6 +21,8 @@ import {
   resolveAuthGuardRedirect,
 } from '@/components/shell';
 import { parseDeepLink, type ParsedDeepLink } from '@/lib/deep-links';
+import { clearPersistedQueryCache, offlinePersistOptions } from '@/lib/offline-cache';
+import { startOfflineSyncEngine } from '@/lib/offline-sync-engine';
 import { queryClient } from '@/lib/query-client';
 import { stompClient } from '@/lib/stomp-client';
 import { resetAiChatStore } from '@/stores/ai-chat-store';
@@ -31,6 +34,18 @@ import { useThemeStore } from '@/stores/theme-store';
 import { DEVFLOW_FONTS, DevFlowThemeProvider, useDevFlowTheme } from '@/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
+
+/**
+ * Guards the restore/sign-out race: if the persisted cache finishes restoring after auth
+ * resolved to signed-out, drop it so no previous user's data stays in memory.
+ */
+function handlePersistedCacheRestored(): void {
+  const { isHydrated, isAuthenticated } = useAuthStore.getState();
+  if (isHydrated && !isAuthenticated) {
+    queryClient.clear();
+    void clearPersistedQueryCache();
+  }
+}
 
 function resetPhase4EphemeralStores(): void {
   resetDiscoveryStore();
@@ -58,8 +73,10 @@ function RootNavigationShell({ isAppReady }: { isAppReady: boolean }) {
 
   useEffect(() => {
     const stopLifecycle = stompClient.startLifecycleListeners(queryClient);
+    const stopOfflineSync = startOfflineSyncEngine(queryClient);
     return () => {
       stopLifecycle();
+      stopOfflineSync();
     };
   }, []);
 
@@ -153,10 +170,13 @@ function RootNavigationShell({ isAppReady }: { isAppReady: boolean }) {
             name="ai-chat"
             options={{ presentation: 'modal' }}
           />
+          <Stack.Screen name="offline" />
+          <Stack.Screen name="dev/error-gallery" />
           <Stack.Screen name="dev-kit" />
         </Stack>
       </View>
       <BiometricAppLockObserver />
+      <GlobalOutboxSheetHost />
       <GlobalUndoToastHost />
     </View>
   );
@@ -201,11 +221,14 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={styles.root}>
       <SafeAreaProvider>
-        <QueryClientProvider client={queryClient}>
+        <PersistQueryClientProvider
+          client={queryClient}
+          persistOptions={offlinePersistOptions}
+          onSuccess={handlePersistedCacheRestored}>
           <DevFlowThemeProvider>
             <RootNavigationShell isAppReady={isAppReady} />
           </DevFlowThemeProvider>
-        </QueryClientProvider>
+        </PersistQueryClientProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );

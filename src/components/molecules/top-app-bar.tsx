@@ -12,7 +12,7 @@ import { Badge } from '@/components/ui/badge';
 import { BrandMark } from '@/components/ui/brand-mark';
 import { Icon, type IconName } from '@/components/ui/icon';
 import { AppText } from '@/components/ui/text';
-import { useSyncStore } from '@/stores/sync-store';
+import { selectIsGlobalSyncBannerVisible, useSyncStore } from '@/stores/sync-store';
 import { useDevFlowTheme } from '@/theme/theme-provider';
 import { RADIUS, SPACING, type DevFlowColors } from '@/theme/tokens';
 
@@ -64,7 +64,7 @@ export interface TopAppBarProps {
   /**
    * Apply top safe-area inset padding via `useSafeAreaInsets().top`.
    * When omitted, automatically applies `insets.top` while online and skips it
-   * when `GlobalSyncBannerHost` (`syncState !== 'online'`) already consumes the top inset.
+   * when `GlobalSyncBannerHost` (`selectIsGlobalSyncBannerVisible`) already consumes the top inset.
    */
   includeTopInset?: boolean;
   backgroundColor?: string;
@@ -109,9 +109,7 @@ export function TopAppBar({
 }: TopAppBarProps) {
   const { colors } = useDevFlowTheme();
   const insets = useSafeAreaInsets();
-  const isGlobalSyncBannerVisible = useSyncStore(
-    (state) => state.syncState !== 'online',
-  );
+  const isGlobalSyncBannerVisible = useSyncStore(selectIsGlobalSyncBannerVisible);
   const shouldApplyTopInset =
     includeTopInset !== undefined ? includeTopInset : !isGlobalSyncBannerVisible;
   const resolvedBackground = backgroundColor ?? colors.bgCanvas;

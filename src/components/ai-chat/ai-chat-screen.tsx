@@ -46,7 +46,7 @@ import { ApiError } from '@/lib/problem-detail';
 import { queryKeys } from '@/lib/query-keys';
 import { useAiChatStore } from '@/stores/ai-chat-store';
 import { useBoardStore } from '@/stores/board-store';
-import { useSyncStore } from '@/stores/sync-store';
+import { selectIsGlobalSyncBannerVisible, useSyncStore } from '@/stores/sync-store';
 import { useWorkspaceStore } from '@/stores/workspace-store';
 import { FONT_FAMILIES, RADIUS, SPACING, TYPOGRAPHY, useDevFlowTheme } from '@/theme';
 import {
@@ -79,7 +79,7 @@ export function AiChatScreen({
   const copy = useDiscoveryAiCopy();
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
-  const isGlobalBannerVisible = useSyncStore((state) => state.syncState !== 'online');
+  const isGlobalBannerVisible = useSyncStore(selectIsGlobalSyncBannerVisible);
 
   const storeWorkspaceId = useWorkspaceStore((state) => state.activeWorkspaceId);
   const storeBoardId = useBoardStore((state) => state.activeBoardId);

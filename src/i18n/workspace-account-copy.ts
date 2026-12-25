@@ -203,6 +203,7 @@ export interface WorkspaceAccountCopy {
     unlinkConfirmBody: string;
     unlinkSuccess: string;
     githubBrowserOpened: string;
+    githubUrlRejected: string;
     themeTitle: string;
     themeSystem: string;
     themeLight: string;
@@ -523,6 +524,7 @@ const VI_COPY: WorkspaceAccountCopy = {
     unlinkConfirmBody: 'Bạn sẽ không thể dùng GitHub để đăng nhập cho tới khi liên kết lại.',
     unlinkSuccess: 'Đã gỡ liên kết GitHub.',
     githubBrowserOpened: 'Đã mở trình duyệt xác thực GitHub. Quay lại ứng dụng sau khi hoàn tất.',
+    githubUrlRejected: 'Liên kết xác thực GitHub không hợp lệ nên đã bị chặn. Vui lòng thử lại.',
     themeTitle: 'Giao diện',
     themeSystem: 'Theo hệ thống',
     themeLight: 'Sáng · Daylight',
@@ -852,6 +854,7 @@ const EN_COPY: WorkspaceAccountCopy = {
     unlinkConfirmBody: 'You will not be able to sign in with GitHub until linked again.',
     unlinkSuccess: 'GitHub unlinked.',
     githubBrowserOpened: 'Browser opened for GitHub verification. Return here once finished.',
+    githubUrlRejected: 'The GitHub verification link was invalid and has been blocked. Please try again.',
     themeTitle: 'Theme',
     themeSystem: 'System',
     themeLight: 'Daylight Light',

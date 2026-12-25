@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ModalDialogShell, TopAppBar } from '@/components/molecules';
 import { AppText, Avatar, Badge, Button, Icon } from '@/components/ui';
 import { useWorkspaceAccountCopy } from '@/i18n/workspace-account-copy';
+import { isAllowedGitHubAuthorizeUrl } from '@/lib/url-allowlist';
 import { accountApi, accountQueryKeys } from '@/lib/account-api';
 import { getErrorMessage } from '@/lib/error-messages';
 import { ApiError } from '@/lib/problem-detail';
@@ -119,6 +120,10 @@ export function ProfileScreen() {
     setFeedback(null);
     try {
       const started = await accountApi.startGitHubLink();
+      if (!isAllowedGitHubAuthorizeUrl(started.authorizationUrl)) {
+        setFeedback({ tone: 'danger', text: copy.profile.githubUrlRejected });
+        return;
+      }
       await WebBrowser.openBrowserAsync(started.authorizationUrl);
       setFeedback({ tone: 'info', text: copy.profile.githubBrowserOpened });
     } catch (error) {

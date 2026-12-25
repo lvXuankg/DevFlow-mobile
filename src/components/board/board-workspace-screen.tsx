@@ -68,7 +68,7 @@ import { taskApi } from '@/lib/task-api';
 import { useAuthStore } from '@/stores/auth-store';
 import { useBoardStore } from '@/stores/board-store';
 import { useLocaleStore } from '@/stores/locale-store';
-import { useSyncStore } from '@/stores/sync-store';
+import { selectIsGlobalSyncBannerVisible, useSyncStore } from '@/stores/sync-store';
 import { useWorkspaceStore } from '@/stores/workspace-store';
 import {
   COMPONENT_RADIUS,
@@ -1120,7 +1120,7 @@ export function BoardWorkspaceScreen({
   const visiblePresenceIds = presenceUserIds.slice(0, 3);
   const extraPresenceCount = Math.max(0, presenceUserIds.length - visiblePresenceIds.length);
   const boardTitle = boardDetail?.name ?? boards.find((b) => b.id === effectiveBoardId)?.name ?? t('board.title');
-  const isGlobalSyncBannerVisible = syncState !== 'online';
+  const isGlobalSyncBannerVisible = useSyncStore(selectIsGlobalSyncBannerVisible);
 
   const renderNoticeBanner = () => {
     if (!notice) {
