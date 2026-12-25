@@ -513,6 +513,11 @@ describe('M-017 Workspace Ops & GitHub Webhooks/Outbox', () => {
       );
     });
 
+    // The bulk button stays disabled until the filtered list has loaded
+    await waitFor(() => {
+      expect(getByTestId('outbox-item-evt-1')).toBeTruthy();
+    });
+
     // Bulk requeue passes selected eventType filter
     await fireEvent.press(getByTestId('outbox-retry-all-button'));
     await waitFor(() => {
