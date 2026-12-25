@@ -1,0 +1,2916 @@
+{
+  "endpoints": [
+    {
+      "method": "POST",
+      "path": "/api/v1/ai/board-drafts",
+      "body": {
+        "required": true,
+        "type": "BoardDraftRequest",
+        "fields": {
+          "workspaceId": {
+            "required": true,
+            "type": "UUID"
+          },
+          "description": {
+            "required": true,
+            "type": "String"
+          }
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ai/health"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ai/project-query",
+      "body": {
+        "required": true,
+        "type": "ProjectQueryRequest",
+        "fields": {
+          "projectId": {
+            "required": true,
+            "type": "UUID"
+          },
+          "question": {
+            "required": true,
+            "type": "String"
+          }
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ai/task-breakdown",
+      "body": {
+        "required": true,
+        "type": "TaskBreakdownRequest",
+        "fields": {
+          "workspaceId": {
+            "required": true,
+            "type": "UUID"
+          },
+          "description": {
+            "required": true,
+            "type": "String"
+          }
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ai/tasks/{taskId}/checklist",
+      "body": {
+        "required": false,
+        "type": "AiChecklistRequest",
+        "fields": {
+          "pipelineId": {
+            "type": "String"
+          }
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ai/tasks/{taskId}/suggested-fix",
+      "body": {
+        "required": false,
+        "type": "SuggestedFixRequest",
+        "fields": {
+          "pipelineId": {
+            "type": "String"
+          }
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ai/tasks/{taskId}/summary",
+      "body": {
+        "required": false,
+        "type": "TaskSummaryRequest",
+        "fields": {
+          "workspaceId": {
+            "type": "UUID"
+          }
+        }
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/attachments/{id}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attachments/{id}/download",
+      "query": {
+        "disposition": {
+          "required": false
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/audit-logs",
+      "query": {
+        "workspaceId": {
+          "required": false
+        },
+        "source": {
+          "required": false
+        },
+        "actor": {
+          "required": false
+        },
+        "action": {
+          "required": false
+        },
+        "from": {
+          "required": false
+        },
+        "to": {
+          "required": false
+        },
+        "cutoff": {
+          "required": false
+        },
+        "page": {
+          "required": false
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/audit-logs/export",
+      "query": {
+        "workspaceId": {
+          "required": false
+        },
+        "format": {
+          "required": false
+        },
+        "source": {
+          "required": false
+        },
+        "actor": {
+          "required": false
+        },
+        "action": {
+          "required": false
+        },
+        "from": {
+          "required": false
+        },
+        "to": {
+          "required": false
+        },
+        "cutoff": {
+          "required": false
+        },
+        "page": {
+          "required": false
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/change-password",
+      "body": {
+        "required": true,
+        "type": "ChangePasswordRequest",
+        "fields": {
+          "currentPassword": {
+            "required": true,
+            "type": "String"
+          },
+          "newPassword": {
+            "required": true,
+            "type": "String"
+          }
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/forgot-password",
+      "body": {
+        "required": true,
+        "type": "ForgotPasswordRequest",
+        "fields": {
+          "email": {
+            "required": true,
+            "type": "String"
+          },
+          "turnstileToken": {
+            "type": "String"
+          }
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/auth/health"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/auth/identities/github"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/invitations/accept",
+      "body": {
+        "required": true,
+        "type": "AcceptInvitationRequest",
+        "fields": {
+          "token": {
+            "required": true,
+            "type": "String"
+          }
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/auth/invitations/preview",
+      "query": {
+        "token": {
+          "required": true
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/login",
+      "body": {
+        "required": true,
+        "type": "LoginRequest",
+        "fields": {
+          "email": {
+            "required": true,
+            "type": "String"
+          },
+          "password": {
+            "required": true,
+            "type": "String"
+          },
+          "turnstileToken": {
+            "type": "String"
+          }
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/logout",
+      "body": {
+        "required": false,
+        "type": "LogoutRequest",
+        "fields": {
+          "refreshToken": {
+            "type": "String"
+          }
+        }
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/auth/me",
+      "body": {
+        "required": true,
+        "type": "DeleteAccountRequest",
+        "fields": {
+          "password": {
+            "type": "String"
+          },
+          "reauthToken": {
+            "type": "String"
+          }
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/auth/me"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/auth/me",
+      "body": {
+        "required": true,
+        "type": "UpdateProfileRequest",
+        "fields": {
+          "fullName": {
+            "type": "String"
+          },
+          "avatarUrl": {
+            "type": "String"
+          }
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/auth/me/mfa"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/me/mfa/enrollment",
+      "body": {
+        "required": true,
+        "type": "StartRequest",
+        "fields": {
+          "password": {
+            "type": "String"
+          }
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/me/mfa/enrollment/confirm",
+      "body": {
+        "required": true,
+        "type": "ConfirmRequest",
+        "fields": {
+          "enrollmentId": {
+            "required": true,
+            "type": "String"
+          },
+          "code": {
+            "required": true,
+            "type": "String"
+          }
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/me/mfa/enrollment/github/authorize"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/me/mfa/recovery-codes/replace",
+      "body": {
+        "required": true,
+        "type": "CodeRequest",
+        "fields": {
+          "code": {
+            "required": true,
+            "type": "String"
+          }
+        }
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/auth/me/sessions"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/auth/me/sessions",
+      "query": {
+        "limit": {
+          "required": false
+        },
+        "cursor": {
+          "required": false
+        }
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/auth/me/sessions/{sessionId}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/auth/me/sign-in-methods"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/mfa/challenge/verify",
+      "body": {
+        "required": true,
+        "type": "MfaVerifyRequest",
+        "fields": {
+          "challenge": {
+            "required": true,
+            "type": "String"
+          },
+          "factor": {
+            "required": true,
+            "type": "Factor",
+            "enum": [
+              "TOTP",
+              "RECOVERY_CODE"
+            ]
+          },
+          "code": {
+            "required": true,
+            "type": "String"
+          }
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/oauth/exchange",
+      "body": {
+        "required": true,
+        "type": "OAuthExchangeRequest",
+        "fields": {
+          "code": {
+            "required": true,
+            "type": "String"
+          }
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/oauth/github/authorize"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/auth/oauth/github/callback",
+      "query": {
+        "code": {
+          "required": false
+        },
+        "state": {
+          "required": false
+        },
+        "error": {
+          "required": false
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/oauth/github/link"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/oauth/github/reauth"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/oauth/mobile/authorize",
+      "body": {
+        "required": true,
+        "type": "MobileOAuthAuthorizeRequest",
+        "fields": {
+          "codeChallenge": {
+            "required": true,
+            "type": "String"
+          },
+          "codeChallengeMethod": {
+            "required": true,
+            "type": "String"
+          },
+          "redirectUri": {
+            "required": true,
+            "type": "String"
+          },
+          "state": {
+            "required": true,
+            "type": "String"
+          },
+          "intent": {
+            "type": "MobileOAuthIntent",
+            "enum": [
+              "LOGIN",
+              "LINK",
+              "REAUTH"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/oauth/mobile/complete",
+      "body": {
+        "required": true,
+        "type": "MobileOAuthExchangeRequest",
+        "fields": {
+          "code": {
+            "required": true,
+            "type": "String"
+          },
+          "codeVerifier": {
+            "required": true,
+            "type": "String"
+          }
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/oauth/mobile/exchange",
+      "body": {
+        "required": true,
+        "type": "MobileOAuthExchangeRequest",
+        "fields": {
+          "code": {
+            "required": true,
+            "type": "String"
+          },
+          "codeVerifier": {
+            "required": true,
+            "type": "String"
+          }
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/auth/providers"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/refresh",
+      "body": {
+        "required": true,
+        "type": "RefreshTokenRequest",
+        "fields": {
+          "refreshToken": {
+            "required": true,
+            "type": "String"
+          }
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/register",
+      "body": {
+        "required": true,
+        "type": "RegisterRequest",
+        "fields": {
+          "email": {
+            "required": true,
+            "type": "String"
+          },
+          "password": {
+            "required": true,
+            "type": "String"
+          },
+          "fullName": {
+            "type": "String"
+          },
+          "turnstileToken": {
+            "type": "String"
+          }
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/resend-verification",
+      "body": {
+        "required": true,
+        "type": "ResendVerificationRequest",
+        "fields": {
+          "email": {
+            "required": true,
+            "type": "String"
+          }
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/reset-password",
+      "body": {
+        "required": true,
+        "type": "ResetPasswordRequest",
+        "fields": {
+          "token": {
+            "required": true,
+            "type": "String"
+          },
+          "newPassword": {
+            "required": true,
+            "type": "String"
+          }
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/auth/tokens"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/tokens",
+      "body": {
+        "required": true,
+        "type": "CreatePersonalAccessTokenRequest",
+        "fields": {
+          "name": {
+            "required": true,
+            "type": "String"
+          },
+          "expiresInDays": {
+            "type": "Integer"
+          }
+        }
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/auth/tokens/{tokenId}"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/verify-email",
+      "body": {
+        "required": true,
+        "type": "VerifyEmailRequest",
+        "fields": {
+          "token": {
+            "required": true,
+            "type": "String"
+          },
+          "newPassword": {
+            "required": true,
+            "type": "String"
+          }
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/auth/workspaces"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/workspaces",
+      "body": {
+        "required": true,
+        "type": "CreateWorkspaceRequest",
+        "fields": {
+          "name": {
+            "required": true,
+            "type": "String"
+          }
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/auth/workspaces/{workspaceId}/invitations"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/workspaces/{workspaceId}/invitations",
+      "body": {
+        "required": true,
+        "type": "CreateInvitationRequest",
+        "fields": {
+          "email": {
+            "required": true,
+            "type": "String"
+          },
+          "role": {
+            "type": "String"
+          }
+        }
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/auth/workspaces/{workspaceId}/invitations/{invitationId}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/auth/workspaces/{workspaceId}/members",
+      "query": {
+        "q": {
+          "required": false
+        },
+        "page": {
+          "required": false
+        },
+        "size": {
+          "required": false
+        }
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/auth/workspaces/{workspaceId}/members/{memberId}"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/auth/workspaces/{workspaceId}/members/{memberId}/role",
+      "body": {
+        "required": true,
+        "type": "UpdateWorkspaceMemberRoleRequest",
+        "fields": {
+          "role": {
+            "required": true,
+            "type": "String"
+          }
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/workspaces/{workspaceId}/transfer-ownership",
+      "body": {
+        "required": true,
+        "type": "TransferWorkspaceOwnershipRequest",
+        "fields": {
+          "newOwnerId": {
+            "required": true,
+            "type": "UUID"
+          }
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/boards",
+      "body": {
+        "required": true,
+        "type": "CreateBoardRequest",
+        "fields": {
+          "workspaceId": {
+            "required": true,
+            "type": "UUID"
+          },
+          "name": {
+            "required": true,
+            "type": "String"
+          },
+          "description": {
+            "type": "String"
+          }
+        }
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/boards/{boardId}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/boards/{boardId}"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/boards/{boardId}",
+      "body": {
+        "required": true,
+        "type": "PatchBoardRequest",
+        "fields": {
+          "name": {
+            "type": "String"
+          },
+          "description": {
+            "type": "String"
+          },
+          "archived": {
+            "type": "Boolean"
+          }
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/boards/{boardId}/activity",
+      "query": {
+        "page": {
+          "required": false
+        },
+        "size": {
+          "required": false
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/boards/{boardId}/automation-rules"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/boards/{boardId}/automation-rules",
+      "body": {
+        "required": true,
+        "type": "CreateAutomationRuleRequest",
+        "fields": {
+          "name": {
+            "required": true,
+            "type": "String"
+          },
+          "enabled": {
+            "type": "Boolean"
+          },
+          "triggerType": {
+            "required": true,
+            "type": "AutomationTriggerType",
+            "enum": [
+              "TASK_CREATED",
+              "TASK_MOVED_TO_COLUMN",
+              "TASK_MOVED_TO_CATEGORY",
+              "TASK_PRIORITY_CHANGED",
+              "TASK_ASSIGNED",
+              "CHECKLIST_COMPLETED"
+            ]
+          },
+          "triggerConfig": {
+            "type": "AutomationTriggerConfig",
+            "fields": {
+              "columnId": {
+                "type": "UUID"
+              },
+              "statusCategory": {
+                "type": "ColumnStatusCategory",
+                "enum": [
+                  "TODO",
+                  "IN_PROGRESS",
+                  "IN_REVIEW",
+                  "DONE"
+                ]
+              },
+              "priority": {
+                "type": "TaskPriority",
+                "enum": [
+                  "LOW",
+                  "MEDIUM",
+                  "HIGH",
+                  "URGENT"
+                ]
+              },
+              "assigneeId": {
+                "type": "UUID"
+              }
+            }
+          },
+          "actionType": {
+            "required": true,
+            "type": "AutomationActionType",
+            "enum": [
+              "MOVE_TO_COLUMN",
+              "SET_PRIORITY",
+              "ASSIGN_USER",
+              "ADD_LABEL",
+              "ADD_COMMENT"
+            ]
+          },
+          "actionConfig": {
+            "type": "AutomationActionConfig",
+            "fields": {
+              "columnId": {
+                "type": "UUID"
+              },
+              "priority": {
+                "type": "TaskPriority",
+                "enum": [
+                  "LOW",
+                  "MEDIUM",
+                  "HIGH",
+                  "URGENT"
+                ]
+              },
+              "assigneeId": {
+                "type": "UUID"
+              },
+              "labelId": {
+                "type": "UUID"
+              },
+              "content": {
+                "type": "String"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/boards/{boardId}/automation-rules/{ruleId}"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/boards/{boardId}/automation-rules/{ruleId}",
+      "body": {
+        "required": true,
+        "type": "PatchAutomationRuleRequest",
+        "fields": {
+          "name": {
+            "type": "String"
+          },
+          "enabled": {
+            "type": "Boolean"
+          },
+          "triggerType": {
+            "type": "AutomationTriggerType",
+            "enum": [
+              "TASK_CREATED",
+              "TASK_MOVED_TO_COLUMN",
+              "TASK_MOVED_TO_CATEGORY",
+              "TASK_PRIORITY_CHANGED",
+              "TASK_ASSIGNED",
+              "CHECKLIST_COMPLETED"
+            ]
+          },
+          "triggerConfig": {
+            "type": "AutomationTriggerConfig",
+            "fields": {
+              "columnId": {
+                "type": "UUID"
+              },
+              "statusCategory": {
+                "type": "ColumnStatusCategory",
+                "enum": [
+                  "TODO",
+                  "IN_PROGRESS",
+                  "IN_REVIEW",
+                  "DONE"
+                ]
+              },
+              "priority": {
+                "type": "TaskPriority",
+                "enum": [
+                  "LOW",
+                  "MEDIUM",
+                  "HIGH",
+                  "URGENT"
+                ]
+              },
+              "assigneeId": {
+                "type": "UUID"
+              }
+            }
+          },
+          "actionType": {
+            "type": "AutomationActionType",
+            "enum": [
+              "MOVE_TO_COLUMN",
+              "SET_PRIORITY",
+              "ASSIGN_USER",
+              "ADD_LABEL",
+              "ADD_COMMENT"
+            ]
+          },
+          "actionConfig": {
+            "type": "AutomationActionConfig",
+            "fields": {
+              "columnId": {
+                "type": "UUID"
+              },
+              "priority": {
+                "type": "TaskPriority",
+                "enum": [
+                  "LOW",
+                  "MEDIUM",
+                  "HIGH",
+                  "URGENT"
+                ]
+              },
+              "assigneeId": {
+                "type": "UUID"
+              },
+              "labelId": {
+                "type": "UUID"
+              },
+              "content": {
+                "type": "String"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/boards/{boardId}/automation-rules/executions"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/boards/{boardId}/backlog"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/boards/{boardId}/backlog/rank",
+      "body": {
+        "required": true,
+        "type": "ReorderBacklogTaskRequest",
+        "fields": {
+          "taskId": {
+            "required": true,
+            "type": "UUID"
+          },
+          "previousTaskId": {
+            "type": "UUID"
+          },
+          "nextTaskId": {
+            "type": "UUID"
+          }
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/boards/{boardId}/bulk-actions",
+      "body": {
+        "required": true,
+        "type": "BoardBulkActionRequest",
+        "fields": {
+          "action": {
+            "required": true,
+            "type": "BoardBulkActionType",
+            "enum": [
+              "MOVE",
+              "ASSIGN",
+              "PRIORITY",
+              "ARCHIVE"
+            ]
+          },
+          "taskIds": {
+            "required": true,
+            "items": {
+              "type": "UUID"
+            }
+          },
+          "destinationColumnId": {
+            "type": "UUID"
+          },
+          "assigneeId": {
+            "type": "UUID"
+          },
+          "priority": {
+            "type": "TaskPriority",
+            "enum": [
+              "LOW",
+              "MEDIUM",
+              "HIGH",
+              "URGENT"
+            ]
+          },
+          "archived": {
+            "type": "Boolean"
+          },
+          "assigneeIds": {
+            "items": {
+              "type": "UUID"
+            }
+          }
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/boards/{boardId}/columns"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/boards/{boardId}/columns",
+      "body": {
+        "required": true,
+        "type": "CreateColumnRequest",
+        "fields": {
+          "name": {
+            "required": true,
+            "type": "String"
+          },
+          "statusCategory": {
+            "required": true,
+            "type": "ColumnStatusCategory",
+            "enum": [
+              "TODO",
+              "IN_PROGRESS",
+              "IN_REVIEW",
+              "DONE"
+            ]
+          },
+          "wipLimit": {
+            "type": "Integer"
+          }
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/boards/{boardId}/custom-fields"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/boards/{boardId}/custom-fields",
+      "body": {
+        "required": true,
+        "type": "CreateBoardCustomFieldRequest",
+        "fields": {
+          "name": {
+            "required": true,
+            "type": "String"
+          },
+          "fieldType": {
+            "required": true,
+            "type": "CustomFieldType",
+            "enum": [
+              "TEXT",
+              "NUMBER",
+              "SELECT",
+              "DATE"
+            ]
+          },
+          "options": {
+            "items": {
+              "type": "String"
+            }
+          },
+          "required": {
+            "type": "Boolean"
+          }
+        }
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/boards/{boardId}/custom-fields/{fieldId}"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/boards/{boardId}/custom-fields/{fieldId}",
+      "body": {
+        "required": true,
+        "type": "PatchBoardCustomFieldRequest",
+        "fields": {
+          "name": {
+            "type": "String"
+          },
+          "fieldType": {
+            "type": "CustomFieldType",
+            "enum": [
+              "TEXT",
+              "NUMBER",
+              "SELECT",
+              "DATE"
+            ]
+          },
+          "options": {
+            "items": {
+              "type": "String"
+            }
+          },
+          "required": {
+            "type": "Boolean"
+          },
+          "position": {
+            "type": "Integer"
+          }
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/boards/{boardId}/export/csv",
+      "query": {
+        "days": {
+          "required": false
+        },
+        "includeArchived": {
+          "required": false
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/boards/{boardId}/export/pdf",
+      "query": {
+        "days": {
+          "required": false
+        },
+        "includeArchived": {
+          "required": false
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/boards/{boardId}/filter-presets"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/boards/{boardId}/filter-presets",
+      "body": {
+        "required": true,
+        "type": "CreateBoardFilterPresetRequest",
+        "fields": {
+          "name": {
+            "required": true,
+            "type": "String"
+          },
+          "scope": {
+            "required": true,
+            "type": "FilterPresetScope",
+            "enum": [
+              "USER",
+              "BOARD"
+            ]
+          },
+          "criteria": {
+            "required": true,
+            "type": "BoardFilterCriteria",
+            "fields": {
+              "text": {
+                "type": "String"
+              },
+              "assigneeId": {
+                "type": "String"
+              },
+              "priority": {
+                "type": "TaskPriority",
+                "enum": [
+                  "LOW",
+                  "MEDIUM",
+                  "HIGH",
+                  "URGENT"
+                ]
+              },
+              "labelIds": {
+                "items": {
+                  "type": "UUID"
+                }
+              },
+              "due": {
+                "type": "FilterDueOption",
+                "enum": [
+                  "OVERDUE",
+                  "TODAY",
+                  "THIS_WEEK"
+                ]
+              },
+              "issueType": {
+                "type": "TaskIssueType",
+                "enum": [
+                  "TASK",
+                  "BUG",
+                  "FEATURE",
+                  "CHORE"
+                ]
+              },
+              "blockedOnly": {
+                "type": "Boolean"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/boards/{boardId}/filter-presets/{presetId}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/boards/{boardId}/filters"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/boards/{boardId}/labels"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/boards/{boardId}/labels",
+      "body": {
+        "required": true,
+        "type": "CreateLabelRequest",
+        "fields": {
+          "name": {
+            "required": true,
+            "type": "String"
+          },
+          "color": {
+            "required": true,
+            "type": "String"
+          }
+        }
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/boards/{boardId}/labels/{labelId}"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/boards/{boardId}/labels/{labelId}",
+      "body": {
+        "required": true,
+        "type": "PatchLabelRequest",
+        "fields": {
+          "name": {
+            "type": "String"
+          },
+          "color": {
+            "type": "String"
+          }
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/boards/{boardId}/presence"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/boards/{boardId}/progress",
+      "query": {
+        "days": {
+          "required": false
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/boards/{boardId}/recurring-tasks"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/boards/{boardId}/recurring-tasks",
+      "body": {
+        "required": true,
+        "type": "CreateRecurringTaskRequest",
+        "fields": {
+          "columnId": {
+            "required": true,
+            "type": "UUID"
+          },
+          "templateId": {
+            "type": "UUID"
+          },
+          "title": {
+            "required": true,
+            "type": "String"
+          },
+          "description": {
+            "type": "String"
+          },
+          "priority": {
+            "type": "TaskPriority",
+            "enum": [
+              "LOW",
+              "MEDIUM",
+              "HIGH",
+              "URGENT"
+            ]
+          },
+          "issueType": {
+            "type": "TaskIssueType",
+            "enum": [
+              "TASK",
+              "BUG",
+              "FEATURE",
+              "CHORE"
+            ]
+          },
+          "storyPoints": {
+            "type": "Integer"
+          },
+          "assigneeId": {
+            "type": "UUID"
+          },
+          "cadence": {
+            "required": true,
+            "type": "RecurringCadence",
+            "enum": [
+              "DAILY",
+              "WEEKLY",
+              "MONTHLY"
+            ]
+          },
+          "intervalValue": {
+            "type": "Integer"
+          },
+          "dayOfWeek": {
+            "type": "Integer"
+          },
+          "dayOfMonth": {
+            "type": "Integer"
+          },
+          "nextRunAt": {
+            "type": "Instant"
+          },
+          "enabled": {
+            "type": "Boolean"
+          }
+        }
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/boards/{boardId}/recurring-tasks/{recurringTaskId}"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/boards/{boardId}/recurring-tasks/{recurringTaskId}",
+      "body": {
+        "required": true,
+        "type": "PatchRecurringTaskRequest",
+        "fields": {
+          "columnId": {
+            "type": "UUID"
+          },
+          "templateId": {
+            "type": "UUID"
+          },
+          "title": {
+            "type": "String"
+          },
+          "description": {
+            "type": "String"
+          },
+          "priority": {
+            "type": "TaskPriority",
+            "enum": [
+              "LOW",
+              "MEDIUM",
+              "HIGH",
+              "URGENT"
+            ]
+          },
+          "issueType": {
+            "type": "TaskIssueType",
+            "enum": [
+              "TASK",
+              "BUG",
+              "FEATURE",
+              "CHORE"
+            ]
+          },
+          "storyPoints": {
+            "type": "Integer"
+          },
+          "assigneeId": {
+            "type": "UUID"
+          },
+          "cadence": {
+            "type": "RecurringCadence",
+            "enum": [
+              "DAILY",
+              "WEEKLY",
+              "MONTHLY"
+            ]
+          },
+          "intervalValue": {
+            "type": "Integer"
+          },
+          "dayOfWeek": {
+            "type": "Integer"
+          },
+          "dayOfMonth": {
+            "type": "Integer"
+          },
+          "nextRunAt": {
+            "type": "Instant"
+          },
+          "enabled": {
+            "type": "Boolean"
+          }
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/boards/{boardId}/reports/burndown",
+      "query": {
+        "sprintId": {
+          "required": false
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/boards/{boardId}/reports/cfd",
+      "query": {
+        "days": {
+          "required": false
+        },
+        "sprintId": {
+          "required": false
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/boards/{boardId}/reports/cycle-time",
+      "query": {
+        "days": {
+          "required": false
+        },
+        "sprintId": {
+          "required": false
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/boards/{boardId}/reports/lead-time",
+      "query": {
+        "days": {
+          "required": false
+        },
+        "sprintId": {
+          "required": false
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/boards/{boardId}/reports/workload",
+      "query": {
+        "sprintId": {
+          "required": false
+        },
+        "maxTasks": {
+          "required": false
+        },
+        "maxPoints": {
+          "required": false
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/boards/{boardId}/schedule",
+      "query": {
+        "from": {
+          "required": false
+        },
+        "to": {
+          "required": false
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/boards/{boardId}/sprints"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/boards/{boardId}/sprints",
+      "body": {
+        "required": true,
+        "type": "CreateSprintRequest",
+        "fields": {
+          "name": {
+            "required": true,
+            "type": "String"
+          },
+          "goal": {
+            "type": "String"
+          },
+          "startDate": {
+            "type": "LocalDate"
+          },
+          "endDate": {
+            "type": "LocalDate"
+          }
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/boards/{boardId}/task-templates"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/boards/{boardId}/task-templates",
+      "body": {
+        "required": true,
+        "type": "CreateTaskTemplateRequest",
+        "fields": {
+          "name": {
+            "required": true,
+            "type": "String"
+          },
+          "descriptionTemplate": {
+            "type": "String"
+          },
+          "defaultIssueType": {
+            "type": "TaskIssueType",
+            "enum": [
+              "TASK",
+              "BUG",
+              "FEATURE",
+              "CHORE"
+            ]
+          },
+          "defaultPriority": {
+            "type": "TaskPriority",
+            "enum": [
+              "LOW",
+              "MEDIUM",
+              "HIGH",
+              "URGENT"
+            ]
+          },
+          "defaultStoryPoints": {
+            "type": "Integer"
+          },
+          "checklistItems": {
+            "items": {
+              "type": "String"
+            }
+          }
+        }
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/boards/{boardId}/task-templates/{templateId}"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/boards/{boardId}/task-templates/{templateId}",
+      "body": {
+        "required": true,
+        "type": "PatchTaskTemplateRequest",
+        "fields": {
+          "name": {
+            "type": "String"
+          },
+          "descriptionTemplate": {
+            "type": "String"
+          },
+          "defaultIssueType": {
+            "type": "TaskIssueType",
+            "enum": [
+              "TASK",
+              "BUG",
+              "FEATURE",
+              "CHORE"
+            ]
+          },
+          "defaultPriority": {
+            "type": "TaskPriority",
+            "enum": [
+              "LOW",
+              "MEDIUM",
+              "HIGH",
+              "URGENT"
+            ]
+          },
+          "defaultStoryPoints": {
+            "type": "Integer"
+          },
+          "checklistItems": {
+            "items": {
+              "type": "String"
+            }
+          }
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/boards/{boardId}/tasks/archived",
+      "query": {
+        "page": {
+          "required": false
+        },
+        "size": {
+          "required": false
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/boards/health"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/columns/{columnId}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/columns/{columnId}"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/columns/{columnId}",
+      "body": {
+        "required": true,
+        "type": "PatchColumnRequest",
+        "fields": {
+          "name": {
+            "type": "String"
+          },
+          "statusCategory": {
+            "type": "ColumnStatusCategory",
+            "enum": [
+              "TODO",
+              "IN_PROGRESS",
+              "IN_REVIEW",
+              "DONE"
+            ]
+          },
+          "wipLimit": {
+            "type": "Integer"
+          }
+        }
+      }
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/columns/{columnId}/reorder",
+      "body": {
+        "required": true,
+        "type": "ReorderColumnRequest",
+        "fields": {
+          "position": {
+            "required": true,
+            "type": "Integer"
+          }
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/columns/{columnId}/tasks",
+      "query": {
+        "page": {
+          "required": false
+        },
+        "size": {
+          "required": false
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/columns/{columnId}/tasks",
+      "body": {
+        "required": true,
+        "type": "CreateTaskRequest",
+        "fields": {
+          "title": {
+            "type": "String"
+          },
+          "description": {
+            "type": "String"
+          },
+          "priority": {
+            "type": "TaskPriority",
+            "enum": [
+              "LOW",
+              "MEDIUM",
+              "HIGH",
+              "URGENT"
+            ]
+          },
+          "assigneeId": {
+            "type": "UUID"
+          },
+          "assigneeIds": {
+            "items": {
+              "type": "UUID"
+            }
+          },
+          "startDate": {
+            "type": "Instant"
+          },
+          "dueDate": {
+            "type": "Instant"
+          },
+          "issueType": {
+            "type": "TaskIssueType",
+            "enum": [
+              "TASK",
+              "BUG",
+              "FEATURE",
+              "CHORE"
+            ]
+          },
+          "storyPoints": {
+            "type": "Integer"
+          }
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/columns/{columnId}/tasks/from-template",
+      "body": {
+        "required": true,
+        "type": "CreateTaskFromTemplateRequest",
+        "fields": {
+          "templateId": {
+            "type": "UUID"
+          },
+          "title": {
+            "type": "String"
+          },
+          "description": {
+            "type": "String"
+          },
+          "priority": {
+            "type": "TaskPriority",
+            "enum": [
+              "LOW",
+              "MEDIUM",
+              "HIGH",
+              "URGENT"
+            ]
+          },
+          "assigneeId": {
+            "type": "UUID"
+          },
+          "dueDate": {
+            "type": "Instant"
+          },
+          "issueType": {
+            "type": "TaskIssueType",
+            "enum": [
+              "TASK",
+              "BUG",
+              "FEATURE",
+              "CHORE"
+            ]
+          },
+          "storyPoints": {
+            "type": "Integer"
+          }
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/gitci/failures/cluster",
+      "body": {
+        "required": true,
+        "type": "CiFailureClusterRequest",
+        "fields": {
+          "workspaceId": {
+            "required": true,
+            "type": "UUID"
+          },
+          "repositoryId": {
+            "required": true,
+            "type": "UUID"
+          },
+          "failureId": {
+            "required": true,
+            "type": "UUID"
+          }
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/gitci/failures/clusters",
+      "query": {
+        "workspaceId": {
+          "required": true
+        },
+        "repositoryId": {
+          "required": true
+        },
+        "page": {
+          "required": false
+        },
+        "size": {
+          "required": false
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/gitci/health"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/gitci/webhook/github"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/gitci/webhooks/ci"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/gitci/webhooks/git"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/gitci/workspaces/{workspaceId}/outbox/failed",
+      "query": {
+        "page": {
+          "required": false
+        },
+        "size": {
+          "required": false
+        },
+        "repositoryId": {
+          "required": false
+        },
+        "eventType": {
+          "required": false
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/gitci/workspaces/{workspaceId}/outbox/failed/{eventId}/requeue"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/gitci/workspaces/{workspaceId}/outbox/failed/requeue",
+      "body": {
+        "required": false,
+        "type": "RequeueFailedOutboxRequest",
+        "fields": {
+          "repositoryId": {
+            "type": "UUID"
+          },
+          "eventType": {
+            "type": "String"
+          },
+          "limit": {
+            "type": "Integer"
+          }
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/gitci/workspaces/{workspaceId}/repositories"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/gitci/workspaces/{workspaceId}/repositories",
+      "body": {
+        "required": true,
+        "type": "RegisterGitHubRepositoryRequest",
+        "fields": {
+          "repository": {
+            "required": true,
+            "type": "String"
+          },
+          "boardId": {
+            "required": true,
+            "type": "UUID"
+          }
+        }
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/gitci/workspaces/{workspaceId}/repositories/{repositoryId}"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/gitci/workspaces/{workspaceId}/repositories/{repositoryId}/rotate-secret"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/gitci/workspaces/{workspaceId}/repositories/{repositoryId}/test"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/gitci/workspaces/{workspaceId}/task-summaries",
+      "query": {
+        "taskIds": {
+          "required": false
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/gitci/workspaces/{workspaceId}/tasks/{taskId}/activity",
+      "query": {
+        "commitsLimit": {
+          "required": false
+        },
+        "prsLimit": {
+          "required": false
+        },
+        "ciRunsLimit": {
+          "required": false
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/gitci/workspaces/{workspaceId}/tasks/{taskId}/pull-request",
+      "query": {
+        "page": {
+          "required": false
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/gitci/workspaces/{workspaceId}/tasks/{taskId}/pull-requests/{prId}/checks"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/notifications",
+      "query": {
+        "page": {
+          "required": false
+        },
+        "size": {
+          "required": false
+        }
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/notifications/{id}"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/notifications/{id}/read"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/notifications/devices"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/notifications/devices",
+      "body": {
+        "required": true,
+        "type": "RegisterDeviceRequest",
+        "fields": {
+          "token": {
+            "required": true,
+            "type": "String"
+          },
+          "platform": {
+            "required": true,
+            "type": "String"
+          },
+          "deviceName": {
+            "type": "String"
+          }
+        }
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/notifications/devices/{deviceId}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/notifications/digest/preview"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/notifications/health"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/notifications/mute",
+      "query": {
+        "workspaceId": {
+          "required": true
+        },
+        "scope": {
+          "required": true
+        },
+        "targetId": {
+          "required": true
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/notifications/mute",
+      "body": {
+        "required": true,
+        "type": "MuteRequest",
+        "fields": {
+          "workspaceId": {
+            "required": true,
+            "type": "UUID"
+          },
+          "scope": {
+            "required": true,
+            "type": "String"
+          },
+          "targetId": {
+            "required": true,
+            "type": "UUID"
+          },
+          "muted": {
+            "required": true,
+            "type": "Boolean"
+          }
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/notifications/mutes",
+      "query": {
+        "workspaceId": {
+          "required": false
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/notifications/preferences"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/notifications/preferences",
+      "body": {
+        "required": true,
+        "type": "PreferencesRequest",
+        "fields": {
+          "version": {
+            "required": true,
+            "type": "Long"
+          },
+          "zoneId": {
+            "required": true,
+            "type": "String"
+          },
+          "digestTime": {
+            "required": true,
+            "type": "String"
+          },
+          "channels": {
+            "required": true,
+            "type": "Map"
+          },
+          "pushEnabled": {
+            "type": "Boolean"
+          },
+          "quietHoursEnabled": {
+            "type": "Boolean"
+          },
+          "quietHoursStart": {
+            "type": "String"
+          },
+          "quietHoursEnd": {
+            "type": "String"
+          },
+          "criticalBypassEnabled": {
+            "type": "Boolean"
+          },
+          "snoozeUntil": {
+            "type": "Instant"
+          },
+          "clearSnooze": {
+            "type": "Boolean"
+          }
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/notifications/read-all"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/notifications/unread-count"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/sprints/{sprintId}",
+      "body": {
+        "required": true,
+        "type": "PatchSprintRequest",
+        "fields": {
+          "name": {
+            "type": "String"
+          },
+          "goal": {
+            "type": "String"
+          },
+          "startDate": {
+            "type": "LocalDate"
+          },
+          "endDate": {
+            "type": "LocalDate"
+          }
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/sprints/{sprintId}/complete",
+      "body": {
+        "required": true,
+        "type": "CompleteSprintRequest",
+        "fields": {
+          "unfinishedAction": {
+            "required": true,
+            "type": "SprintUnfinishedAction",
+            "enum": [
+              "MOVE_TO_BACKLOG",
+              "MOVE_TO_NEXT_SPRINT"
+            ]
+          },
+          "targetSprintId": {
+            "type": "UUID"
+          }
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/sprints/{sprintId}/start",
+      "body": {
+        "required": false,
+        "type": "StartSprintRequest",
+        "fields": {
+          "startDate": {
+            "type": "LocalDate"
+          },
+          "endDate": {
+            "type": "LocalDate"
+          },
+          "goal": {
+            "type": "String"
+          }
+        }
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/sprints/{sprintId}/tasks",
+      "body": {
+        "required": true,
+        "type": "AssignSprintTasksRequest",
+        "fields": {
+          "taskIds": {
+            "required": true,
+            "items": {
+              "type": "UUID"
+            }
+          }
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/sprints/{sprintId}/tasks",
+      "body": {
+        "required": true,
+        "type": "AssignSprintTasksRequest",
+        "fields": {
+          "taskIds": {
+            "required": true,
+            "items": {
+              "type": "UUID"
+            }
+          }
+        }
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/sprints/{sprintId}/tasks/{taskId}"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/tasks/{taskId}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/tasks/{taskId}"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/tasks/{taskId}",
+      "headers": {
+        "If-Match": {
+          "required": false
+        }
+      },
+      "body": {
+        "required": true,
+        "type": "PatchTaskEstimationRequest",
+        "fields": {
+          "issueType": {
+            "type": "TaskIssueType",
+            "enum": [
+              "TASK",
+              "BUG",
+              "FEATURE",
+              "CHORE"
+            ]
+          },
+          "storyPoints": {
+            "type": "JsonNode"
+          }
+        }
+      }
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/tasks/{taskId}",
+      "headers": {
+        "If-Match": {
+          "required": false
+        }
+      },
+      "body": {
+        "required": true,
+        "type": "UpdateTaskRequest",
+        "fields": {
+          "title": {
+            "type": "String"
+          },
+          "description": {
+            "type": "String"
+          },
+          "priority": {
+            "type": "TaskPriority",
+            "enum": [
+              "LOW",
+              "MEDIUM",
+              "HIGH",
+              "URGENT"
+            ]
+          },
+          "assigneeId": {
+            "type": "UUID"
+          },
+          "assigneeIds": {
+            "items": {
+              "type": "UUID"
+            }
+          },
+          "startDate": {
+            "type": "Instant"
+          },
+          "dueDate": {
+            "type": "Instant"
+          },
+          "issueType": {
+            "type": "TaskIssueType",
+            "enum": [
+              "TASK",
+              "BUG",
+              "FEATURE",
+              "CHORE"
+            ]
+          },
+          "storyPoints": {
+            "type": "Integer"
+          }
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/tasks/{taskId}/activity",
+      "query": {
+        "page": {
+          "required": false
+        },
+        "size": {
+          "required": false
+        }
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/tasks/{taskId}/archive",
+      "headers": {
+        "If-Match": {
+          "required": false
+        }
+      }
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/tasks/{taskId}/archive",
+      "headers": {
+        "If-Match": {
+          "required": false
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/tasks/{taskId}/attachments"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/tasks/{taskId}/attachments",
+      "body": {
+        "required": true,
+        "type": "ConfirmTaskAttachmentRequest",
+        "fields": {
+          "attachmentId": {
+            "required": true,
+            "type": "UUID"
+          }
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/tasks/{taskId}/attachments/presign",
+      "body": {
+        "required": true,
+        "type": "PresignTaskAttachmentRequest",
+        "fields": {
+          "filename": {
+            "required": true,
+            "type": "String"
+          },
+          "contentType": {
+            "required": true,
+            "type": "String"
+          },
+          "byteSize": {
+            "required": true,
+            "type": "Long"
+          }
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/tasks/{taskId}/checklist-items"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/tasks/{taskId}/checklist-items",
+      "body": {
+        "required": true,
+        "type": "CreateChecklistItemRequest",
+        "fields": {
+          "title": {
+            "required": true,
+            "type": "String"
+          }
+        }
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/tasks/{taskId}/checklist-items/{itemId}"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/tasks/{taskId}/checklist-items/{itemId}",
+      "body": {
+        "required": true,
+        "type": "PatchChecklistItemRequest",
+        "fields": {
+          "title": {
+            "type": "String"
+          },
+          "completed": {
+            "type": "Boolean"
+          },
+          "position": {
+            "type": "Integer"
+          }
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/tasks/{taskId}/comments",
+      "query": {
+        "page": {
+          "required": false
+        },
+        "size": {
+          "required": false
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/tasks/{taskId}/comments",
+      "body": {
+        "required": true,
+        "type": "CreateTaskCommentRequest",
+        "fields": {
+          "content": {
+            "required": true,
+            "type": "String"
+          },
+          "mentions": {
+            "items": {
+              "type": "MentionSelection",
+              "fields": {
+                "userId": {
+                  "type": "UUID"
+                },
+                "start": {
+                  "type": "int"
+                },
+                "end": {
+                  "type": "int"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/tasks/{taskId}/comments/{commentId}",
+      "headers": {
+        "If-Match": {
+          "required": false
+        }
+      }
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/tasks/{taskId}/comments/{commentId}",
+      "headers": {
+        "If-Match": {
+          "required": false
+        }
+      },
+      "body": {
+        "required": true,
+        "type": "UpdateTaskCommentRequest",
+        "fields": {
+          "content": {
+            "required": true,
+            "type": "String"
+          }
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/tasks/{taskId}/comments/{commentId}/reactions",
+      "body": {
+        "required": true,
+        "type": "AddCommentReactionRequest",
+        "fields": {
+          "emoji": {
+            "required": true,
+            "type": "CommentReactionEmoji",
+            "enum": [
+              "THUMBS_UP",
+              "HEART",
+              "LAUGH",
+              "HOORAY",
+              "ROCKET",
+              "EYES"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/tasks/{taskId}/comments/{commentId}/reactions/{emoji}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/tasks/{taskId}/custom-fields"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/tasks/{taskId}/custom-fields",
+      "body": {
+        "required": true,
+        "type": "UpdateTaskCustomFieldValuesRequest",
+        "fields": {
+          "values": {
+            "required": true,
+            "items": {
+              "type": "TaskCustomFieldValueInput",
+              "fields": {
+                "fieldId": {
+                  "required": true,
+                  "type": "UUID"
+                },
+                "value": {
+                  "type": "Object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/tasks/{taskId}/labels/{labelId}"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/tasks/{taskId}/labels/{labelId}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/tasks/{taskId}/links"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/tasks/{taskId}/links",
+      "body": {
+        "required": true,
+        "type": "CreateTaskLinkRequest",
+        "fields": {
+          "direction": {
+            "required": true,
+            "type": "TaskLinkDirection",
+            "enum": [
+              "BLOCKS",
+              "BLOCKED_BY"
+            ]
+          },
+          "targetTaskId": {
+            "required": true,
+            "type": "UUID"
+          }
+        }
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/tasks/{taskId}/links/{linkId}"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/tasks/{taskId}/move",
+      "body": {
+        "required": true,
+        "type": "MoveTaskRequest",
+        "fields": {
+          "columnId": {
+            "required": true,
+            "type": "UUID"
+          },
+          "position": {
+            "required": true,
+            "type": "Integer"
+          }
+        }
+      }
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/tasks/{taskId}/schedule",
+      "headers": {
+        "If-Match": {
+          "required": false
+        }
+      },
+      "body": {
+        "required": true,
+        "type": "PatchTaskScheduleRequest",
+        "fields": {
+          "startDate": {
+            "type": "Instant"
+          },
+          "dueDate": {
+            "type": "Instant"
+          }
+        }
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/tasks/{taskId}/watchers"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/tasks/{taskId}/watchers"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/tasks/{taskId}/watchers"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/tasks/me",
+      "query": {
+        "workspaceId": {
+          "required": false
+        },
+        "priority": {
+          "required": false
+        },
+        "status": {
+          "required": false
+        },
+        "dueFrom": {
+          "required": false
+        },
+        "dueTo": {
+          "required": false
+        },
+        "blocked": {
+          "required": false
+        },
+        "sort": {
+          "required": false
+        },
+        "direction": {
+          "required": false
+        },
+        "page": {
+          "required": false
+        },
+        "size": {
+          "required": false
+        }
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/workspaces/{workspaceId}",
+      "body": {
+        "required": false,
+        "type": "DeleteWorkspaceRequest",
+        "fields": {
+          "confirmationName": {
+            "required": true,
+            "type": "String"
+          }
+        }
+      }
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/workspaces/{workspaceId}",
+      "body": {
+        "required": false,
+        "type": "String",
+        "fields": {
+          "name": {
+            "type": "Object"
+          },
+          "defaultBoardId": {
+            "type": "Object"
+          }
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspaces/{workspaceId}/boards",
+      "query": {
+        "page": {
+          "required": false
+        },
+        "size": {
+          "required": false
+        },
+        "includeArchived": {
+          "required": false
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/workspaces/{workspaceId}/boards/from-draft",
+      "headers": {
+        "Idempotency-Key": {
+          "required": false
+        }
+      },
+      "body": {
+        "required": true,
+        "type": "CreateBoardFromDraftRequest",
+        "fields": {
+          "name": {
+            "required": true,
+            "type": "String"
+          },
+          "columns": {
+            "required": true,
+            "items": {
+              "type": "DraftColumnInput",
+              "fields": {
+                "name": {
+                  "required": true,
+                  "type": "String"
+                },
+                "statusCategory": {
+                  "required": true,
+                  "type": "ColumnStatusCategory",
+                  "enum": [
+                    "TODO",
+                    "IN_PROGRESS",
+                    "IN_REVIEW",
+                    "DONE"
+                  ]
+                }
+              }
+            }
+          },
+          "tasks": {
+            "required": true,
+            "items": {
+              "type": "DraftTaskInput",
+              "fields": {
+                "columnIndex": {
+                  "required": true,
+                  "type": "Integer"
+                },
+                "title": {
+                  "required": true,
+                  "type": "String"
+                },
+                "description": {
+                  "type": "String"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspaces/{workspaceId}/settings"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspaces/{workspaceId}/tasks/search",
+      "query": {
+        "q": {
+          "required": false
+        },
+        "page": {
+          "required": false
+        },
+        "size": {
+          "required": false
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspaces/{workspaceId}/webhooks"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/workspaces/{workspaceId}/webhooks",
+      "body": {
+        "required": true,
+        "type": "UpsertRequest",
+        "fields": {
+          "label": {
+            "type": "String"
+          },
+          "platform": {
+            "type": "String"
+          },
+          "url": {
+            "type": "String"
+          },
+          "events": {
+            "items": {
+              "type": "String"
+            }
+          },
+          "enabled": {
+            "type": "Boolean"
+          }
+        }
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/workspaces/{workspaceId}/webhooks/{webhookId}"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/workspaces/{workspaceId}/webhooks/{webhookId}",
+      "body": {
+        "required": true,
+        "type": "UpsertRequest",
+        "fields": {
+          "label": {
+            "type": "String"
+          },
+          "platform": {
+            "type": "String"
+          },
+          "url": {
+            "type": "String"
+          },
+          "events": {
+            "items": {
+              "type": "String"
+            }
+          },
+          "enabled": {
+            "type": "Boolean"
+          }
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/workspaces/{workspaceId}/webhooks/{webhookId}/test"
+    }
+  ]
+}
