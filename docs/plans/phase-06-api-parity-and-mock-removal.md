@@ -173,7 +173,7 @@ Các chỗ còn lại dùng `locale === 'en'` chỉ để định dạng ngày h
 | **BE-3** | `GET /tasks/me?blocked=true` và trường `blocked` trong `MyTaskItem` | F-15 |
 | **BE-4** | Đưa `develop` vào `main` để có API mobile trên bản phát hành | Toàn bộ mobile |
 
-- [ ] Sau BE-1: thay ô dán token bằng luồng GitHub thật ở màn hồ sơ và xóa tài khoản.
+- [x] Sau BE-1: thay ô dán token bằng luồng GitHub thật ở màn hồ sơ và xóa tài khoản.
 
 #### 4B. Tính năng backend đã có, mobile chưa có
 
@@ -190,12 +190,12 @@ Không làm trên mobile: `/gitci/webhooks/git` và `/ci` (backend trả 501), `
 
 ### Đợt 5 — Kiểm chứng với backend thật (`M-022`)
 
-- [ ] **5.1** Viết contract test từ OpenAPI của backend `develop`, gồm cả các body PATCH chưa đối chiếu sâu.
-- [ ] **5.2** Chạy backend từ `develop` với **database riêng**. Volume `devflow_pgdata` hiện lỗi checksum migration V43 (theo `SMOKE_REPORT.md`), không xóa nếu chưa hỏi chủ dữ liệu.
-- [ ] **5.3** Smoke test hai tài khoản: đăng nhập, MFA, tạo/sửa/kéo task 3 người, xung đột 412, bình luận + mention realtime, tệp S3, offline → replay, đổi mật khẩu, AI chat.
-- [ ] **5.4** Duyệt giao diện Dark/Light, tiếng Việt/Anh, cỡ chữ lớn.
-- [ ] **5.5** Push: `NOTIFICATION_PUSH_ENABLED=true` + development build (Expo Go Android không nhận push từ xa).
-- [ ] **5.6** Cập nhật `docs/qa/SMOKE_REPORT.md` bằng kết quả thật.
+- [x] **5.1** Viết contract test từ OpenAPI của backend `develop`, gồm cả các body PATCH chưa đối chiếu sâu. Backend không xuất OpenAPI nên contract được đọc từ mã controller.
+- [x] **5.2** Chạy backend từ `develop` với **database riêng**. Volume `devflow_pgdata` hiện lỗi checksum migration V43 (theo `SMOKE_REPORT.md`), không xóa nếu chưa hỏi chủ dữ liệu.
+- [ ] **5.3** Smoke test hai tài khoản: đăng nhập, MFA, tạo/sửa/kéo task 3 người, xung đột 412, bình luận + mention realtime, tệp S3, offline → replay, đổi mật khẩu, AI chat. *Đã đạt với hai tài khoản; chưa thử task có 3 người phụ trách trên backend thật.*
+- [ ] **5.4** Duyệt giao diện Dark/Light, tiếng Việt/Anh, cỡ chữ lớn. *Đã duyệt trên bản web 375×812; chưa kiểm cỡ chữ lớn và máy thật.*
+- [ ] **5.5** Push: `NOTIFICATION_PUSH_ENABLED=true` + development build (Expo Go Android không nhận push từ xa). *Đã kiểm lời gọi push với máy chủ giả lập; chưa nhận trên máy thật.*
+- [x] **5.6** Cập nhật `docs/qa/SMOKE_REPORT.md` bằng kết quả thật.
 
 ---
 
@@ -213,7 +213,7 @@ Không làm trên mobile: `/gitci/webhooks/git` và `/ci` (backend trả 501), `
 - [ ] Không còn lỗi P0, P1 trong mục 2 (F-09, F-10 phụ thuộc BE-1).
 - [ ] Mỗi nút trong app gọi API thật, hoặc không hiển thị.
 - [ ] CI xanh: typecheck, lint, test, export Android và web.
-- [ ] Smoke test với backend thật đạt, có ghi lại kết quả.
+- [x] Smoke test với backend thật đạt, có ghi lại kết quả.
 
 ---
 
