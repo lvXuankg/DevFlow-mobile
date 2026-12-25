@@ -1,4 +1,5 @@
 import { useLocaleStore } from '@/stores/locale-store';
+import type { GitHubRepositoryCheckResult } from '@/types/workspace-ops';
 
 export interface WorkspaceAccountCopy {
   common: {
@@ -136,6 +137,12 @@ export interface WorkspaceAccountCopy {
     webhookUrlLabel: string;
     graceActive: (until: string) => string;
     rotateSecret: string;
+    checkCta: string;
+    checkResults: Record<GitHubRepositoryCheckResult, string>;
+    disconnectCta: string;
+    disconnectTitle: string;
+    disconnectBody: (repo: string) => string;
+    disconnected: (repo: string) => string;
     statusVerified: string;
     statusDegraded: string;
     statusPending: string;
@@ -198,8 +205,8 @@ export interface WorkspaceAccountCopy {
     unlinkConfirmTitle: string;
     unlinkConfirmBody: string;
     unlinkSuccess: string;
-    githubBrowserOpened: string;
-    githubUrlRejected: string;
+    githubFlowCancelled: string;
+    linkSuccess: string;
     themeTitle: string;
     themeSystem: string;
     themeLight: string;
@@ -277,6 +284,7 @@ export interface WorkspaceAccountCopy {
     protectSecretsSub: string;
     sessionsTitle: string;
     thisDeviceBadge: string;
+    unknownDeviceLabel: string;
     revokeSessionCta: string;
     signOutOthersCta: string;
     signOutOthersConfirmTitle: string;
@@ -298,8 +306,7 @@ export interface WorkspaceAccountCopy {
     passwordReauthPlaceholder: string;
     githubReauthNote: string;
     githubReauthCta: string;
-    githubReauthTokenLabel: string;
-    githubReauthTokenPlaceholder: string;
+    githubReauthDone: string;
     confirmCheckbox: string;
     deleteForeverCta: string;
     reauthFailedError: string;
@@ -445,6 +452,21 @@ const VI_COPY: WorkspaceAccountCopy = {
     webhookUrlLabel: 'Webhook URL',
     graceActive: (until) => `Ân hạn khóa cũ tới ${until}`,
     rotateSecret: 'Xoay khóa bí mật',
+    checkCta: 'Kiểm tra kết nối',
+    checkResults: {
+      RECEIVER_DISABLED: 'Máy chủ đang tắt nhận webhook GitHub. Hãy liên hệ quản trị viên hệ thống.',
+      CALLBACK_URL_MISSING: 'Máy chủ chưa có địa chỉ công khai để GitHub gửi webhook tới.',
+      SECRET_UNREADABLE: 'Không đọc được khóa webhook đã lưu. Hãy xoay khóa rồi cập nhật lại trên GitHub.',
+      WAITING_FOR_PING: 'Cấu hình đã đúng nhưng GitHub chưa gửi gì tới. Hãy kiểm tra webhook trên GitHub.',
+      LAST_DELIVERY_FAILED: 'Lần gửi gần nhất của GitHub bị lỗi. Hãy kiểm tra khóa và gửi lại trên GitHub.',
+      READY: 'Kết nối hoạt động bình thường.',
+    },
+    disconnectCta: 'Ngắt kết nối',
+    disconnectTitle: 'Ngắt kết nối repository?',
+    disconnectBody: (repo) =>
+      `DevFlow sẽ ngừng nhận sự kiện từ ${repo}. Các commit và PR đã liên kết vẫn được giữ lại.`,
+    disconnected: (repo) =>
+      `Đã ngắt kết nối ${repo}. Hãy xóa webhook trong Settings → Webhooks của repository trên GitHub.`,
     statusVerified: 'Đã xác minh',
     statusDegraded: 'Giảm chất lượng',
     statusPending: 'Chờ ping',
@@ -515,8 +537,8 @@ const VI_COPY: WorkspaceAccountCopy = {
     unlinkConfirmTitle: 'Gỡ liên kết GitHub',
     unlinkConfirmBody: 'Bạn sẽ không thể dùng GitHub để đăng nhập cho tới khi liên kết lại.',
     unlinkSuccess: 'Đã gỡ liên kết GitHub.',
-    githubBrowserOpened: 'Đã mở trình duyệt xác thực GitHub. Quay lại ứng dụng sau khi hoàn tất.',
-    githubUrlRejected: 'Liên kết xác thực GitHub không hợp lệ nên đã bị chặn. Vui lòng thử lại.',
+    githubFlowCancelled: 'Bạn đã đóng trang GitHub trước khi hoàn tất.',
+    linkSuccess: 'Đã liên kết GitHub.',
     themeTitle: 'Giao diện',
     themeSystem: 'Theo hệ thống',
     themeLight: 'Sáng · Daylight',
@@ -599,6 +621,7 @@ const VI_COPY: WorkspaceAccountCopy = {
     protectSecretsSub: 'Bảo vệ luồng tạo PAT (MOD-41) và Webhook Secret (MOD-40)',
     sessionsTitle: 'Thiết bị đang đăng nhập',
     thisDeviceBadge: 'Thiết bị này',
+    unknownDeviceLabel: 'Thiết bị không rõ tên',
     revokeSessionCta: 'Thu hồi',
     signOutOthersCta: 'Đăng xuất khỏi tất cả thiết bị khác',
     signOutOthersConfirmTitle: 'Đăng xuất thiết bị khác',
@@ -621,13 +644,12 @@ const VI_COPY: WorkspaceAccountCopy = {
     passwordReauthLabel: 'Xác nhận mật khẩu hiện tại',
     passwordReauthPlaceholder: 'Nhập mật khẩu của bạn',
     githubReauthNote:
-      'Tài khoản này chỉ đăng nhập bằng GitHub. Thực hiện xác thực lại qua GitHub để lấy mã reauth dùng 1 lần.',
+      'Tài khoản này chỉ đăng nhập bằng GitHub. Hãy xác thực lại qua GitHub trước khi xóa.',
     githubReauthCta: 'Xác thực lại qua GitHub',
-    githubReauthTokenLabel: 'Mã re-authentication từ GitHub',
-    githubReauthTokenPlaceholder: 'Dán mã reauthToken (nếu quay về từ trình duyệt)',
+    githubReauthDone: 'Đã xác thực với GitHub. Xác nhận này chỉ dùng được một lần, trong vài phút.',
     confirmCheckbox: 'Tôi hiểu toàn bộ dữ liệu tài khoản sẽ bị xóa vĩnh viễn và không thể khôi phục.',
     deleteForeverCta: 'Xóa vĩnh viễn tài khoản',
-    reauthFailedError: 'Xác thực lại thất bại. Kiểm tra mật khẩu hoặc mã reauth GitHub.',
+    reauthFailedError: 'Xác thực lại thất bại. Kiểm tra mật khẩu hoặc xác thực lại qua GitHub.',
     ownershipConflictError: 'Cần chuyển quyền sở hữu các workspace còn thành viên trước khi xóa.',
   },
 };
@@ -770,6 +792,21 @@ const EN_COPY: WorkspaceAccountCopy = {
     webhookUrlLabel: 'Webhook URL',
     graceActive: (until) => `Old secret valid until ${until}`,
     rotateSecret: 'Rotate Secret',
+    checkCta: 'Check connection',
+    checkResults: {
+      RECEIVER_DISABLED: 'The server is not accepting GitHub webhooks. Contact your system administrator.',
+      CALLBACK_URL_MISSING: 'The server has no public address for GitHub to deliver webhooks to.',
+      SECRET_UNREADABLE: 'The saved webhook secret cannot be read. Rotate it, then update it on GitHub.',
+      WAITING_FOR_PING: 'The setup is correct, but GitHub has not sent anything yet. Check the webhook on GitHub.',
+      LAST_DELIVERY_FAILED: 'The latest GitHub delivery failed. Check the secret, then redeliver it on GitHub.',
+      READY: 'The connection is working.',
+    },
+    disconnectCta: 'Disconnect',
+    disconnectTitle: 'Disconnect repository?',
+    disconnectBody: (repo) =>
+      `DevFlow will stop receiving events from ${repo}. Commits and pull requests that are already linked stay.`,
+    disconnected: (repo) =>
+      `${repo} is disconnected. Delete its webhook on GitHub under Settings → Webhooks.`,
     statusVerified: 'Verified',
     statusDegraded: 'Degraded',
     statusPending: 'Pending ping',
@@ -836,12 +873,12 @@ const EN_COPY: WorkspaceAccountCopy = {
     githubNotLinked: 'No GitHub account linked',
     linkGithubCta: 'Link',
     unlinkGithubCta: 'Unlink',
-    lockoutGuardWarning: 'Giữ ít nhất một cách đăng nhập. (Keep at least one sign-in method.)',
+    lockoutGuardWarning: 'Keep at least one sign-in method.',
     unlinkConfirmTitle: 'Unlink GitHub',
     unlinkConfirmBody: 'You will not be able to sign in with GitHub until linked again.',
     unlinkSuccess: 'GitHub unlinked.',
-    githubBrowserOpened: 'Browser opened for GitHub verification. Return here once finished.',
-    githubUrlRejected: 'The GitHub verification link was invalid and has been blocked. Please try again.',
+    githubFlowCancelled: 'You closed the GitHub page before finishing.',
+    linkSuccess: 'GitHub linked.',
     themeTitle: 'Theme',
     themeSystem: 'System',
     themeLight: 'Daylight Light',
@@ -924,6 +961,7 @@ const EN_COPY: WorkspaceAccountCopy = {
     protectSecretsSub: 'Gates PAT (MOD-41) and Webhook Secret (MOD-40) flows',
     sessionsTitle: 'Active Devices',
     thisDeviceBadge: 'This device',
+    unknownDeviceLabel: 'Unknown device',
     revokeSessionCta: 'Revoke',
     signOutOthersCta: 'Sign out all other devices',
     signOutOthersConfirmTitle: 'Sign out other devices',
@@ -946,13 +984,12 @@ const EN_COPY: WorkspaceAccountCopy = {
     passwordReauthLabel: 'Current password',
     passwordReauthPlaceholder: 'Enter your password',
     githubReauthNote:
-      'This is a GitHub-only account. Re-authenticate via GitHub to obtain a single-use grant.',
+      'This is a GitHub-only account. Verify with GitHub again before deleting it.',
     githubReauthCta: 'Re-authenticate with GitHub',
-    githubReauthTokenLabel: 'GitHub re-authentication token',
-    githubReauthTokenPlaceholder: 'Paste reauthToken from callback',
+    githubReauthDone: 'Verified with GitHub. This confirmation works once, for a few minutes.',
     confirmCheckbox: 'I understand my account data will be permanently erased.',
     deleteForeverCta: 'Delete account forever',
-    reauthFailedError: 'Re-authentication failed. Check your password or GitHub grant.',
+    reauthFailedError: 'Re-authentication failed. Check your password or verify with GitHub again.',
     ownershipConflictError: 'Transfer ownership of workspaces with other members first.',
   },
 };

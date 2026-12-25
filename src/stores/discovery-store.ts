@@ -12,6 +12,7 @@ export function createDefaultMyTasksFilters(): MyTasksFilters {
     workspaceId: null,
     status: null,
     priority: null,
+    blockedOnly: false,
     dueFrom: null,
     dueTo: null,
     sort: 'dueDate',

@@ -122,6 +122,27 @@ export interface GitHubRepositoryConnectionListResponse {
   repositories: GitHubRepositoryConnectionResponse[];
 }
 
+/** First problem the server found, in the order an owner has to fix them. */
+export type GitHubRepositoryCheckResult =
+  | 'RECEIVER_DISABLED'
+  | 'CALLBACK_URL_MISSING'
+  | 'SECRET_UNREADABLE'
+  | 'WAITING_FOR_PING'
+  | 'LAST_DELIVERY_FAILED'
+  | 'READY';
+
+/** Mirrors backend `GitHubRepositoryConnectionCheckResponse`. The check never calls GitHub. */
+export interface GitHubRepositoryConnectionCheckResponse {
+  repositoryId: string;
+  result: GitHubRepositoryCheckResult;
+  healthy: boolean;
+  lastDeliveryAt: string | null;
+  lastDeliveryEvent: string | null;
+  lastDeliveryFailed: boolean | null;
+  recentFailureCount: number;
+  checkedAt: string;
+}
+
 export interface RegisterGitHubRepositoryRequest {
   repository: string;
   boardId: string;

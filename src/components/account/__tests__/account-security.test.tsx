@@ -1,9 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, waitFor } from '@testing-library/react-native';
+import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import * as Clipboard from 'expo-clipboard';
 import * as LocalAuthentication from 'expo-local-authentication';
 import * as SecureStore from 'expo-secure-store';
+import * as WebBrowser from 'expo-web-browser';
 import type { ReactNode } from 'react';
 
 import {
@@ -18,6 +19,7 @@ import {
   computeBackgroundElapsedMs,
   shouldLockAfterBackground,
 } from '@/lib/biometric-lock';
+import { runGitHubAccountFlow } from '@/lib/github-account-flow';
 import { ApiError } from '@/lib/problem-detail';
 import { workspaceOpsApi } from '@/lib/workspace-ops-api';
 import { useAuthStore } from '@/stores/auth-store';
@@ -48,7 +50,7 @@ jest.mock('expo-clipboard', () => ({
 }));
 
 jest.mock('expo-web-browser', () => ({
-  openBrowserAsync: jest.fn(async () => ({ type: 'cancel' })),
+  openAuthSessionAsync: jest.fn(async () => ({ type: 'cancel' })),
 }));
 
 jest.mock('@/lib/stomp-client', () => ({
@@ -66,8 +68,8 @@ jest.mock('@/lib/account-api', () => {
     accountApi: {
       getCurrentUser: jest.fn(),
       getSignInMethods: jest.fn(),
-      startGitHubLink: jest.fn(),
-      startGitHubReauth: jest.fn(),
+      authorizeGitHubAccountFlow: jest.fn(),
+      completeGitHubAccountFlow: jest.fn(),
       unlinkGitHubIdentity: jest.fn(),
       listPersonalAccessTokens: jest.fn(),
       createPersonalAccessToken: jest.fn(),
@@ -79,6 +81,10 @@ jest.mock('@/lib/account-api', () => {
       revokeAllOtherSessions: jest.fn(),
       patchProfile: jest.fn(),
       changePassword: jest.fn(),
+      getMfaStatus: jest.fn(),
+      startMfaEnrollment: jest.fn(),
+      confirmMfaEnrollment: jest.fn(),
+      replaceMfaRecoveryCodes: jest.fn(),
     },
   };
 });
@@ -92,6 +98,21 @@ jest.mock('@/lib/workspace-ops-api', () => {
     },
   };
 });
+
+/** Lets the fake browser return to the app with the state the app itself generated. */
+function mockGitHubCallback(query: string) {
+  let sentState = '';
+  (accountApi.authorizeGitHubAccountFlow as jest.Mock).mockImplementation(
+    async (request: { state: string }) => {
+      sentState = request.state;
+      return { authorizationUrl: 'https://github.com/login/oauth/authorize?client_id=x' };
+    },
+  );
+  (WebBrowser.openAuthSessionAsync as jest.Mock).mockImplementation(async () => ({
+    type: 'success',
+    url: `devflow://oauth/github/callback?${query}&state=${encodeURIComponent(sentState)}`,
+  }));
+}
 
 function createWrapper() {
   const client = new QueryClient({
@@ -302,6 +323,13 @@ describe('M-018 Account, PAT/MCP, Biometric Security & GDPR', () => {
             deviceLabel: 'Pixel 9',
             current: true,
           },
+          {
+            sessionId: 's-2',
+            startedAt: '2026-12-19T10:00:00Z',
+            lastIssuedAt: '2026-12-19T10:00:00Z',
+            deviceLabel: null,
+            current: false,
+          },
         ],
         nextCursor: null,
       });
@@ -317,6 +345,9 @@ describe('M-018 Account, PAT/MCP, Biometric Security & GDPR', () => {
     await waitFor(() => {
       expect(getByTestId('security-session-s-1')).toBeTruthy();
     });
+    // A nameless session elsewhere must not be mistaken for the device in hand.
+    expect(within(getByTestId('security-session-s-2')).queryByText(/Thiết bị hiện tại|Current device/)).toBeNull();
+    expect(within(getByTestId('security-session-s-2')).getByText(/Thiết bị không rõ tên|Unknown device/)).toBeTruthy();
   });
 
   it('MOD-42 sends only changed profile fields and updates the signed-in user', async () => {
@@ -508,5 +539,85 @@ describe('M-018 Account, PAT/MCP, Biometric Security & GDPR', () => {
     expect(useAuthStore.getState().user).toBeNull();
     expect(useWorkspaceStore.getState().activeWorkspaceId).toBeNull();
     expect(SecureStore.deleteItemAsync).toHaveBeenCalled();
+  });
+
+  it('MOD-43 verifies a GitHub-only account in the browser and deletes with the returned grant', async () => {
+    mockGitHubCallback('code=handoff-1');
+    (accountApi.completeGitHubAccountFlow as jest.Mock).mockResolvedValue({
+      intent: 'REAUTH',
+      reauthToken: 'grant-1',
+      expiresInSeconds: 300,
+    });
+    (accountApi.deleteAccount as jest.Mock).mockRejectedValueOnce(
+      new ApiError('Expired', 403, { status: 403, code: 'REAUTHENTICATION_FAILED' }),
+    );
+    const view = await render(
+      <DeleteAccountModal visible hasPassword={false} blockingWorkspaces={[]} onClose={jest.fn()} />,
+      { wrapper: createWrapper() },
+    );
+    expect(view.queryByTestId('mod-43-reauth-token-input')).toBeNull();
+    await fireEvent.press(view.getByTestId('mod-43-confirm-checkbox'));
+    expect(view.getByTestId('mod-43-delete-submit').props.accessibilityState?.disabled).toBe(true);
+
+    await fireEvent.press(view.getByTestId('mod-43-github-reauth-button'));
+    await waitFor(() => expect(view.getByTestId('mod-43-reauth-done')).toBeTruthy());
+    expect(accountApi.authorizeGitHubAccountFlow).toHaveBeenCalledWith(
+      expect.objectContaining({
+        intent: 'REAUTH',
+        codeChallengeMethod: 'S256',
+        redirectUri: 'devflow://oauth/github/callback',
+      }),
+    );
+    expect(accountApi.completeGitHubAccountFlow).toHaveBeenCalledWith({
+      code: 'handoff-1',
+      codeVerifier: expect.any(String),
+    });
+
+    await fireEvent.press(view.getByTestId('mod-43-delete-submit'));
+    await waitFor(() => expect(view.getByTestId('mod-43-error')).toBeTruthy());
+    expect(accountApi.deleteAccount).toHaveBeenCalledWith({ reauthToken: 'grant-1' });
+    // A spent grant must not be offered again.
+    expect(view.queryByTestId('mod-43-reauth-done')).toBeNull();
+    expect(view.getByTestId('mod-43-delete-submit').props.accessibilityState?.disabled).toBe(true);
+  });
+
+  it('SCR-31 links GitHub in the app and explains a rejected or abandoned attempt', async () => {
+    (accountApi.getSignInMethods as jest.Mock).mockResolvedValue({ hasPassword: true, github: null });
+    mockGitHubCallback('error=GITHUB_IDENTITY_IN_USE');
+    const view = await render(<ProfileScreen />, { wrapper: createWrapper() });
+    await waitFor(() => expect(view.getByTestId('profile-github-link-button')).toBeTruthy());
+
+    await fireEvent.press(view.getByTestId('profile-github-link-button'));
+    await waitFor(() => expect(view.getByText(/liên kết với một người dùng DevFlow khác/)).toBeTruthy());
+    expect(accountApi.completeGitHubAccountFlow).not.toHaveBeenCalled();
+
+    mockGitHubCallback('code=handoff-2');
+    (accountApi.completeGitHubAccountFlow as jest.Mock).mockResolvedValue({
+      intent: 'LINK',
+      reauthToken: null,
+      expiresInSeconds: null,
+    });
+    await fireEvent.press(view.getByTestId('profile-github-link-button'));
+    await waitFor(() => expect(view.getByText('Đã liên kết GitHub.')).toBeTruthy());
+
+    (WebBrowser.openAuthSessionAsync as jest.Mock).mockResolvedValue({ type: 'cancel' });
+    await fireEvent.press(view.getByTestId('profile-github-link-button'));
+    await waitFor(() =>
+      expect(view.getByText('Bạn đã đóng trang GitHub trước khi hoàn tất.')).toBeTruthy(),
+    );
+  });
+
+  it('rejects a GitHub callback whose state was not issued by this app', async () => {
+    (accountApi.authorizeGitHubAccountFlow as jest.Mock).mockResolvedValue({
+      authorizationUrl: 'https://github.com/login/oauth/authorize?client_id=x',
+    });
+    (WebBrowser.openAuthSessionAsync as jest.Mock).mockResolvedValue({
+      type: 'success',
+      url: 'devflow://oauth/github/callback?code=stolen&state=forged-state-value-000000000',
+    });
+    await expect(runGitHubAccountFlow('REAUTH')).rejects.toMatchObject({
+      code: 'OAUTH_STATE_INVALID',
+    });
+    expect(accountApi.completeGitHubAccountFlow).not.toHaveBeenCalled();
   });
 });

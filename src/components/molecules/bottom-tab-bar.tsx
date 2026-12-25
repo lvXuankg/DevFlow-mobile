@@ -21,6 +21,8 @@ export interface BottomTabBarItem {
   icon: IconName;
   unreadCount?: number;
   accessibilityLabel?: string;
+  /** Localized unread text read after the label, e.g. `3 unread notifications`. */
+  unreadAccessibilityLabel?: string;
   testID?: string;
 }
 
@@ -95,7 +97,7 @@ export function BottomTabBar({
           const foregroundColor = isActive ? colors.textOnBrand : colors.textMuted;
           const baseLabel = item.accessibilityLabel ?? item.label;
           const tabAccessibilityLabel = hasUnread
-            ? `${baseLabel}, ${itemUnread} chưa đọc`
+            ? `${baseLabel}, ${item.unreadAccessibilityLabel ?? `${itemUnread} chưa đọc`}`
             : baseLabel;
 
           return (

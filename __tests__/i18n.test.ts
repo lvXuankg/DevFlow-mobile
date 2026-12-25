@@ -6,6 +6,7 @@ import {
   formatBytes,
   formatNumber,
   formatRelativeTime,
+  formatDateTime,
   formatShortDate,
   getCurrentLocale,
   i18n,
@@ -185,6 +186,9 @@ describe('i18n dictionaries, formatters & locale-store', () => {
     expect(formatShortDate(dec18, 'en')).toBe('Dec 18');
     expect(formatShortDate(dec18, 'en', { includeYear: true })).toBe('Dec 18, 2026');
     expect(formatShortDate('not-a-date', 'en')).toBe('');
+    expect(formatDateTime(dec18, 'vi')).toBe('18/12/2026 09:30');
+    expect(formatDateTime(dec18, 'en')).toBe('Dec 18, 2026 09:30');
+    expect(formatDateTime('not-a-date', 'vi')).toBe('');
 
     expect(formatBytes(0, 'vi')).toBe('0 B');
     expect(formatBytes(-5, 'en')).toBe('0 B');

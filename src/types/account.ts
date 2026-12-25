@@ -1,3 +1,5 @@
+import type { MobileOAuthAuthorizeRequest } from '@/types/auth';
+
 /**
  * Mirrors backend `SignInMethodsResponse`.
  * `github` is `null` when no GitHub account is linked. GitHub emails are never returned.
@@ -53,6 +55,19 @@ export const PAT_EXPIRY_DAYS: Record<PatExpiryOption, number | null> = {
 
 export interface OAuthStartResponse {
   authorizationUrl: string;
+}
+
+/** Mirrors backend `MobileOAuthIntent` without `LOGIN`, which the sign-in screen owns. */
+export type GitHubAccountIntent = 'LINK' | 'REAUTH';
+
+export interface GitHubAccountAuthorizeRequest extends MobileOAuthAuthorizeRequest {
+  intent: GitHubAccountIntent;
+}
+
+export interface MobileOAuthCompletionResponse {
+  intent: GitHubAccountIntent;
+  reauthToken: string | null;
+  expiresInSeconds: number | null;
 }
 
 /**
@@ -121,3 +136,22 @@ export const AUTO_LOCK_TIMEOUT_MS: Record<AutoLockTimeoutKey, number> = {
   '5m': 300_000,
   '15m': 900_000,
 };
+
+/** Mirrors backend `MfaManagementController.StatusResponse`. */
+export interface MfaStatusResponse {
+  enabled: boolean;
+  unusedRecoveryCodes: number;
+}
+
+/** Contains the authenticator secret: keep in memory only. */
+export interface MfaEnrollmentResponse {
+  enrollmentId: string;
+  expiresAt: string;
+  manualKey: string;
+  provisioningUri: string;
+}
+
+/** Plaintext recovery codes, returned once: keep in memory only. */
+export interface MfaRecoveryCodesResponse {
+  recoveryCodes: string[];
+}

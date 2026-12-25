@@ -30,6 +30,7 @@ import {
   type SnoozeMuteTarget,
 } from '@/components/inbox/snooze-mute-sheet';
 import { TopAppBar } from '@/components/molecules';
+import { useDefaultWorkspace } from '@/components/shell/use-default-workspace';
 import { AppText, Badge, Button, Icon } from '@/components/ui';
 import { formatRelativeTime } from '@/i18n';
 import { discoveryApi } from '@/lib/discovery-api';
@@ -207,6 +208,7 @@ export function TriageInboxScreen({
 
   const locale = useLocaleStore((state) => state.locale);
   const activeWorkspaceId = useWorkspaceStore((state) => state.activeWorkspaceId);
+  const resolvingWorkspace = useDefaultWorkspace();
   const isGlobalSyncBannerVisible = useSyncStore(selectIsGlobalSyncBannerVisible);
   const snoozedById = useNotificationSnoozeStore((state) => state.snoozedById);
   const setGlobalSnoozeUntil = useNotificationSnoozeStore(
@@ -690,6 +692,7 @@ export function TriageInboxScreen({
 
   const unreadCount = unreadQuery.data?.count ?? 0;
   const isInitialLoading =
+    resolvingWorkspace ||
     notificationsQuery.isLoading ||
     (Boolean(activeWorkspaceId) && myTasksQuery.isLoading);
 

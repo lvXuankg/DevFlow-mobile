@@ -13,18 +13,21 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { TopAppBar } from '@/components/molecules';
+import { ModalDialogShell, TopAppBar } from '@/components/molecules';
 import { AppText, Badge, Button, Icon, type BadgeTone } from '@/components/ui';
+import { formatDateTime } from '@/i18n/formatters';
 import { useWorkspaceAccountCopy } from '@/i18n/workspace-account-copy';
 import { boardApi } from '@/lib/board-api';
 import { getErrorMessage } from '@/lib/error-messages';
 import { ApiError } from '@/lib/problem-detail';
 import { queryClient } from '@/lib/query-client';
 import { workspaceOpsApi, workspaceOpsKeys } from '@/lib/workspace-ops-api';
+import { useLocaleStore } from '@/stores/locale-store';
 import { useWorkspaceStore } from '@/stores/workspace-store';
 import { RADIUS, SPACING, TYPOGRAPHY, useDevFlowTheme } from '@/theme';
 import {
   isWorkspaceManager,
+  normalizeWorkspaceRole,
   type GitHubRepositoryConnectionResponse,
 } from '@/types/workspace-ops';
 
@@ -32,6 +35,11 @@ import {
   WebhookSecretModal,
   type WebhookSecretModalMode,
 } from './webhook-secret-modal';
+
+interface RepoNotice {
+  tone: 'success' | 'warning' | 'danger';
+  text: string;
+}
 
 function statusBadgeProps(
   status: string,
@@ -54,11 +62,19 @@ export function GitHubConnectionsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const copy = useWorkspaceAccountCopy();
+  const locale = useLocaleStore((state) => state.locale);
 
   const activeWorkspaceId = useWorkspaceStore((state) => state.activeWorkspaceId);
   const [modalMode, setModalMode] = useState<WebhookSecretModalMode>(null);
   const [copiedRepoId, setCopiedRepoId] = useState<string | null>(null);
   const [nowMs] = useState(() => Date.now());
+  const [checkingRepoId, setCheckingRepoId] = useState<string | null>(null);
+  const [repoNotices, setRepoNotices] = useState<Record<string, RepoNotice>>({});
+  const [disconnectTarget, setDisconnectTarget] =
+    useState<GitHubRepositoryConnectionResponse | null>(null);
+  const [disconnecting, setDisconnecting] = useState(false);
+  const [disconnectError, setDisconnectError] = useState<string | null>(null);
+  const [disconnectedRepo, setDisconnectedRepo] = useState<string | null>(null);
 
   const workspacesQuery = useQuery({
     queryKey: workspaceOpsKeys.workspaces,
@@ -72,6 +88,7 @@ export function GitHubConnectionsScreen() {
     null;
   const workspaceId = activeWorkspace?.id ?? '';
   const isManager = isWorkspaceManager(activeWorkspace?.role);
+  const isOwner = normalizeWorkspaceRole(activeWorkspace?.role) === 'OWNER';
 
   const reposQuery = useQuery({
     queryKey: workspaceOpsKeys.githubRepos(workspaceId),
@@ -115,6 +132,46 @@ export function GitHubConnectionsScreen() {
     void outboxCountQuery.refetch();
   };
 
+  const handleCheck = async (repo: GitHubRepositoryConnectionResponse) => {
+    setCheckingRepoId(repo.id);
+    try {
+      const check = await workspaceOpsApi.checkGitHubRepository(workspaceId, repo.id);
+      setRepoNotices((prev) => ({
+        ...prev,
+        [repo.id]: {
+          tone: check.healthy ? 'success' : 'warning',
+          text: copy.github.checkResults[check.result],
+        },
+      }));
+      void reposQuery.refetch();
+    } catch (error) {
+      setRepoNotices((prev) => ({
+        ...prev,
+        [repo.id]: { tone: 'danger', text: getErrorMessage(error) ?? copy.common.retry },
+      }));
+    } finally {
+      setCheckingRepoId(null);
+    }
+  };
+
+  const handleDisconnect = async () => {
+    if (!disconnectTarget) {
+      return;
+    }
+    setDisconnecting(true);
+    setDisconnectError(null);
+    try {
+      await workspaceOpsApi.disconnectGitHubRepository(workspaceId, disconnectTarget.id);
+      setDisconnectedRepo(disconnectTarget.repository);
+      setDisconnectTarget(null);
+      handleRefresh();
+    } catch (error) {
+      setDisconnectError(getErrorMessage(error));
+    } finally {
+      setDisconnecting(false);
+    }
+  };
+
   const isForbidden =
     reposQuery.error instanceof ApiError && reposQuery.error.status === 403;
 
@@ -149,6 +206,20 @@ export function GitHubConnectionsScreen() {
           onPress={() => setModalMode({ kind: 'connect' })}
           testID="github-connect-repo-button"
         />
+
+        {disconnectedRepo ? (
+          <View
+            testID="github-disconnected-banner"
+            style={[
+              styles.banner,
+              { backgroundColor: colors.infoBg, borderColor: colors.infoFg },
+            ]}>
+            <Icon name="AlertCircle" size={18} color={colors.infoFg} />
+            <AppText variant="bodySmall" color={colors.infoFg} style={styles.flexOne}>
+              {copy.github.disconnected(disconnectedRepo)}
+            </AppText>
+          </View>
+        ) : null}
 
         {callbackMissing ? (
           <View
@@ -229,6 +300,7 @@ export function GitHubConnectionsScreen() {
         ) : (
           repositories.map((repo) => {
             const badge = statusBadgeProps(repo.status, copy);
+            const notice = repoNotices[repo.id];
             const graceActive =
               repo.previousSecretValidUntil !== null &&
               Date.parse(repo.previousSecretValidUntil) > nowMs;
@@ -260,7 +332,7 @@ export function GitHubConnectionsScreen() {
                   <AppText variant="microCaption" tone="muted">
                     {copy.github.lastSyncLabel}:{' '}
                     {repo.lastDeliveryAt
-                      ? new Date(repo.lastDeliveryAt).toLocaleString()
+                      ? formatDateTime(repo.lastDeliveryAt, locale)
                       : copy.github.neverSynced}
                   </AppText>
                 </View>
@@ -268,7 +340,7 @@ export function GitHubConnectionsScreen() {
                 {graceActive && repo.previousSecretValidUntil ? (
                   <Badge
                     label={copy.github.graceActive(
-                      new Date(repo.previousSecretValidUntil).toLocaleString(),
+                      formatDateTime(repo.previousSecretValidUntil, locale),
                     )}
                     tone="warning"
                     icon="Clock"
@@ -326,12 +398,79 @@ export function GitHubConnectionsScreen() {
                     onPress={() => setModalMode({ kind: 'rotate', repository: repo })}
                     testID={`github-rotate-${repo.id}`}
                   />
+                  {isOwner ? (
+                    <>
+                      <Button
+                        label={copy.github.checkCta}
+                        variant="ghost"
+                        size="sm"
+                        loading={checkingRepoId === repo.id}
+                        disabled={checkingRepoId !== null}
+                        onPress={() => {
+                          void handleCheck(repo);
+                        }}
+                        testID={`github-test-${repo.id}`}
+                      />
+                      <Button
+                        label={copy.github.disconnectCta}
+                        variant="danger"
+                        size="sm"
+                        onPress={() => {
+                          setDisconnectError(null);
+                          setDisconnectTarget(repo);
+                        }}
+                        testID={`github-disconnect-${repo.id}`}
+                      />
+                    </>
+                  ) : null}
                 </View>
+
+                {notice ? (
+                  <AppText
+                    selectable
+                    variant="bodySmall"
+                    color={
+                      notice.tone === 'success'
+                        ? colors.successFg
+                        : notice.tone === 'warning'
+                          ? colors.warningFg
+                          : colors.dangerFg
+                    }
+                    testID={`github-check-result-${repo.id}`}>
+                    {notice.text}
+                  </AppText>
+                ) : null}
               </View>
             );
           })
         )}
       </ScrollView>
+
+      <ModalDialogShell
+        visible={disconnectTarget !== null}
+        onCancel={() => setDisconnectTarget(null)}
+        onConfirm={() => {
+          void handleDisconnect();
+        }}
+        title={copy.github.disconnectTitle}
+        body={
+          disconnectTarget ? copy.github.disconnectBody(disconnectTarget.repository) : undefined
+        }
+        tone="danger"
+        cancelLabel={copy.common.cancel}
+        confirmLabel={copy.github.disconnectCta}
+        confirmLoading={disconnecting}
+        testID="github-disconnect-dialog">
+        {disconnectError ? (
+          <AppText
+            selectable
+            variant="bodySmall"
+            tone="danger"
+            testID="github-disconnect-error">
+            {disconnectError}
+          </AppText>
+        ) : null}
+      </ModalDialogShell>
 
       {workspaceId ? (
         <WebhookSecretModal

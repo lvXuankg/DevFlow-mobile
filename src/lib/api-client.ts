@@ -375,6 +375,20 @@ export async function postSessionRotation(
   }
 }
 
+/** These 401s reject a credential in the request body; the session itself is still valid. */
+const CREDENTIAL_REJECTED_CODES: ReadonlySet<string> = new Set([
+  'INVALID_CREDENTIALS',
+  'INVALID_MFA_CODE',
+]);
+
+function isSessionRejected(error: unknown): boolean {
+  return (
+    error instanceof ApiError &&
+    error.status === 401 &&
+    !(error.code && CREDENTIAL_REJECTED_CODES.has(error.code))
+  );
+}
+
 export async function apiRequestWithMeta<T>(
   path: string,
   options: RequestOptions = {},
@@ -392,7 +406,7 @@ export async function apiRequestWithMeta<T>(
   try {
     return await rawRequestWithMeta<T>(path, { ...rest, token: accessToken });
   } catch (error) {
-    if (error instanceof ApiError && error.status === 401) {
+    if (isSessionRejected(error)) {
       const nextAccessToken = await refreshAccessTokenSingleFlight();
       if (rest.signal?.aborted) {
         throw createAbortError();
@@ -422,7 +436,7 @@ export async function apiRequestBinaryWithMeta(
   try {
     return await rawBinaryRequestWithMeta(path, { ...rest, token: accessToken });
   } catch (error) {
-    if (error instanceof ApiError && error.status === 401) {
+    if (isSessionRejected(error)) {
       const nextAccessToken = await refreshAccessTokenSingleFlight();
       if (rest.signal?.aborted) {
         throw createAbortError();

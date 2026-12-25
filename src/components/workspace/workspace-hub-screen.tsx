@@ -8,6 +8,7 @@ import { DawnHeroArtwork } from '@/components/illustrations';
 import { TopAppBar } from '@/components/molecules';
 import { AppText, Avatar, Badge, Button, Icon, type IconName } from '@/components/ui';
 import { useWorkspaceAccountCopy } from '@/i18n/workspace-account-copy';
+import { useWorkspaceAdminCopy } from '@/i18n/workspace-admin-copy';
 import { boardApi } from '@/lib/board-api';
 import { queryClient } from '@/lib/query-client';
 import { stompClient } from '@/lib/stomp-client';
@@ -41,6 +42,7 @@ export function WorkspaceHubScreen({ onOpenDevKit }: WorkspaceHubScreenProps) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const copy = useWorkspaceAccountCopy();
+  const adminCopy = useWorkspaceAdminCopy();
 
   const user = useAuthStore((state) => state.user);
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
@@ -149,6 +151,26 @@ export function WorkspaceHubScreen({ onOpenDevKit }: WorkspaceHubScreenProps) {
       onPress: () => router.push('/(tabs)/workspace/git-outbox' as Href),
       testID: 'hub-nav-outbox',
     },
+    ...(isManager
+      ? ([
+          {
+            key: 'audit',
+            icon: 'Clock',
+            label: adminCopy.hub.navAudit,
+            subtitle: adminCopy.hub.navAuditSub,
+            onPress: () => router.push('/(tabs)/workspace/audit-log' as Href),
+            testID: 'hub-nav-audit',
+          },
+          {
+            key: 'webhooks',
+            icon: 'MessageSquare',
+            label: adminCopy.hub.navWebhooks,
+            subtitle: adminCopy.hub.navWebhooksSub,
+            onPress: () => router.push('/(tabs)/workspace/chat-webhooks' as Href),
+            testID: 'hub-nav-webhooks',
+          },
+        ] satisfies NavRowSpec[])
+      : []),
   ];
 
   const accountRows: NavRowSpec[] = [

@@ -2,12 +2,14 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { AiBoardDraftSheet } from '@/components/board/ai-board-draft-sheet';
 import { BottomSheetShell } from '@/components/molecules/bottom-sheet-shell';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { InputField } from '@/components/ui/input-field';
 import { AppText } from '@/components/ui/text';
+import { useAiToolsCopy } from '@/i18n/ai-tools-copy';
 import { boardApi } from '@/lib/board-api';
 import { resolveErrorDescriptor } from '@/lib/error-messages';
 import { isAbortError } from '@/lib/problem-detail';
@@ -36,6 +38,8 @@ export function CreateBoardModal({
   const [nameError, setNameError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [aiDraftOpen, setAiDraftOpen] = useState(false);
+  const aiCopy = useAiToolsCopy();
 
   const abortRef = useRef<AbortController | null>(null);
 
@@ -131,6 +135,19 @@ export function CreateBoardModal({
     }
   };
 
+  if (visible && aiDraftOpen) {
+    return (
+      <AiBoardDraftSheet
+        workspaceId={workspaceId}
+        onCreated={(boardId) => onCreated?.(boardId)}
+        onClose={() => {
+          setAiDraftOpen(false);
+          handleClose();
+        }}
+      />
+    );
+  }
+
   return (
     <BottomSheetShell
       visible={visible}
@@ -158,6 +175,15 @@ export function CreateBoardModal({
           size="md"
           icon="LayoutGrid"
           testID={`${testID}-workspace-badge`}
+        />
+        <Button
+          label={aiCopy.board.open}
+          variant="ghost"
+          size="sm"
+          leftIcon="Sparkles"
+          disabled={!workspaceId || isSubmitting}
+          onPress={() => setAiDraftOpen(true)}
+          testID={`${testID}-ai-draft`}
         />
       </View>
 
@@ -310,6 +336,9 @@ const styles = StyleSheet.create({
   workspaceRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: SPACING.sm,
   },
   errorBanner: {
     flexDirection: 'row',

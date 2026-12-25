@@ -171,6 +171,7 @@ export function buildMyTasksQueryString(params: MyTasksQueryParams = {}): string
     ['workspaceId', params.workspaceId?.trim() || undefined],
     ['priority', params.priority || undefined],
     ['status', params.status || undefined],
+    ['blocked', params.blocked ?? undefined],
     ['dueFrom', params.dueFrom?.trim() || undefined],
     ['dueTo', params.dueTo?.trim() || undefined],
     ['sort', sort],
@@ -185,6 +186,7 @@ export function countActiveMyTaskFilters(filters: MyTasksFilters): number {
   if (filters.workspaceId) count += 1;
   if (filters.status) count += 1;
   if (filters.priority) count += 1;
+  if (filters.blockedOnly) count += 1;
   if (filters.dueFrom || filters.dueTo) count += 1;
   return count;
 }

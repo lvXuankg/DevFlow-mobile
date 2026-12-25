@@ -272,8 +272,9 @@ describe('M-008 Board List, Bulk, Timeline & Calendar Views', () => {
       expect(decGrid.weeks[0][0].date.getDay()).toBe(1); // Monday
       expect(decGrid.weeks[0][6].date.getDay()).toBe(0); // Sunday
       expect(decGrid.weeks[4][6].key).toBe('2027-01-03');
-      expect(decGrid.fromIso).toMatch(/Z$/);
-      expect(decGrid.toIso).toMatch(/Z$/);
+      // The endpoint rejects anything but YYYY-MM-DD.
+      expect(decGrid.fromIso).toBe(new Date(2026, 10, 30).toISOString().slice(0, 10));
+      expect(decGrid.toIso).toBe(new Date(2027, 0, 3, 23, 59).toISOString().slice(0, 10));
 
       // Nov 2026 starts Sunday -> requires 6 weeks.
       const novGrid = buildCalendarMonthGrid(new Date(2026, 10, 15), new Date(2026, 11, 15));
@@ -641,8 +642,8 @@ describe('M-008 Board List, Bulk, Timeline & Calendar Views', () => {
       expect(mockGetBoardSchedule).toHaveBeenCalledWith(
         'board-1',
         expect.objectContaining({
-          from: expect.stringMatching(/Z$/),
-          to: expect.stringMatching(/Z$/),
+          from: expect.stringMatching(/^\d{4}-\d\d-\d\d$/),
+          to: expect.stringMatching(/^\d{4}-\d\d-\d\d$/),
         }),
         expect.any(AbortSignal),
       );

@@ -7,19 +7,30 @@ import type {
   CreatedPersonalAccessTokenResponse,
   CreatePersonalAccessTokenRequest,
   DeleteAccountRequest,
+  GitHubAccountAuthorizeRequest,
+  MfaEnrollmentResponse,
+  MfaRecoveryCodesResponse,
+  MfaStatusResponse,
+  MobileOAuthCompletionResponse,
   OAuthStartResponse,
   PersonalAccessTokenSummary,
   SessionPage,
   SignInMethodsResponse,
   UpdateProfileRequest,
 } from '@/types/account';
-import type { AuthResponse, UserSummary, WorkspaceSummary } from '@/types/auth';
+import type {
+  AuthResponse,
+  MobileOAuthExchangeRequest,
+  UserSummary,
+  WorkspaceSummary,
+} from '@/types/auth';
 
 export const accountQueryKeys = {
   me: ['auth', 'me'] as const,
   signInMethods: ['auth', 'me', 'sign-in-methods'] as const,
   tokens: ['auth', 'tokens'] as const,
   sessions: ['auth', 'sessions'] as const,
+  mfa: ['auth', 'me', 'mfa'] as const,
   blockingWorkspaces: ['auth', 'me', 'blocking-workspaces'] as const,
 } as const;
 
@@ -53,18 +64,27 @@ export function getSignInMethods(signal?: AbortSignal): Promise<SignInMethodsRes
   return apiClient.get<SignInMethodsResponse>('/api/v1/auth/me/sign-in-methods', signal);
 }
 
-export function startGitHubLink(signal?: AbortSignal): Promise<OAuthStartResponse> {
-  return apiClient.post<OAuthStartResponse>('/api/v1/auth/oauth/github/link', undefined, {
+/** Starts linking or re-authentication; the server ties the flow to the signed-in user. */
+export function authorizeGitHubAccountFlow(
+  request: GitHubAccountAuthorizeRequest,
+  signal?: AbortSignal,
+): Promise<OAuthStartResponse> {
+  return apiClient.post<OAuthStartResponse>('/api/v1/auth/oauth/mobile/authorize', request, {
     signal,
     headers: { 'Cache-Control': 'no-store' },
   });
 }
 
-export function startGitHubReauth(signal?: AbortSignal): Promise<OAuthStartResponse> {
-  return apiClient.post<OAuthStartResponse>('/api/v1/auth/oauth/github/reauth', undefined, {
-    signal,
-    headers: { 'Cache-Control': 'no-store' },
-  });
+/** Redeems the callback code. `reauthToken` is present only for `REAUTH` and is single use. */
+export function completeGitHubAccountFlow(
+  request: MobileOAuthExchangeRequest,
+  signal?: AbortSignal,
+): Promise<MobileOAuthCompletionResponse> {
+  return apiClient.post<MobileOAuthCompletionResponse>(
+    '/api/v1/auth/oauth/mobile/complete',
+    request,
+    { signal, headers: { 'Cache-Control': 'no-store' } },
+  );
 }
 
 export function unlinkGitHubIdentity(signal?: AbortSignal): Promise<void> {
@@ -244,11 +264,54 @@ export function changePassword(
   });
 }
 
+const NO_STORE = { 'Cache-Control': 'no-store' } as const;
+
+export function getMfaStatus(signal?: AbortSignal): Promise<MfaStatusResponse> {
+  return apiClient.get<MfaStatusResponse>('/api/v1/auth/me/mfa', { signal, headers: NO_STORE });
+}
+
+/** Proves the password and returns a short-lived authenticator secret. */
+export function startMfaEnrollment(
+  password: string,
+  signal?: AbortSignal,
+): Promise<MfaEnrollmentResponse> {
+  return apiClient.post<MfaEnrollmentResponse>(
+    '/api/v1/auth/me/mfa/enrollment',
+    { password },
+    { signal, headers: NO_STORE },
+  );
+}
+
+/** Turns MFA on. The server revokes every session, including this one, before it answers. */
+export function confirmMfaEnrollment(
+  enrollmentId: string,
+  code: string,
+  signal?: AbortSignal,
+): Promise<MfaRecoveryCodesResponse> {
+  return apiClient.post<MfaRecoveryCodesResponse>(
+    '/api/v1/auth/me/mfa/enrollment/confirm',
+    { enrollmentId, code },
+    { signal, headers: NO_STORE },
+  );
+}
+
+/** Invalidates the old recovery codes and returns a new set. Keeps the current sessions. */
+export function replaceMfaRecoveryCodes(
+  code: string,
+  signal?: AbortSignal,
+): Promise<MfaRecoveryCodesResponse> {
+  return apiClient.post<MfaRecoveryCodesResponse>(
+    '/api/v1/auth/me/mfa/recovery-codes/replace',
+    { code },
+    { signal, headers: NO_STORE },
+  );
+}
+
 export const accountApi = {
   getCurrentUser,
   getSignInMethods,
-  startGitHubLink,
-  startGitHubReauth,
+  authorizeGitHubAccountFlow,
+  completeGitHubAccountFlow,
   unlinkGitHubIdentity,
   listPersonalAccessTokens,
   createPersonalAccessToken,
@@ -260,4 +323,8 @@ export const accountApi = {
   revokeAllOtherSessions,
   patchProfile,
   changePassword,
+  getMfaStatus,
+  startMfaEnrollment,
+  confirmMfaEnrollment,
+  replaceMfaRecoveryCodes,
 };

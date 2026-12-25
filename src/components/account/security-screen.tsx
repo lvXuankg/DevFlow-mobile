@@ -12,13 +12,16 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { MfaCard } from '@/components/account/mfa-card';
 import { ModalDialogShell, TopAppBar } from '@/components/molecules';
 import { AppText, Badge, Button, Icon, ToggleSwitch } from '@/components/ui';
+import { formatDateTime } from '@/i18n/formatters';
 import { useWorkspaceAccountCopy } from '@/i18n/workspace-account-copy';
 import { accountApi, accountQueryKeys } from '@/lib/account-api';
 import { promptBiometricVerification } from '@/lib/biometric-lock';
 import { getErrorMessage } from '@/lib/error-messages';
 import { queryClient } from '@/lib/query-client';
+import { useLocaleStore } from '@/stores/locale-store';
 import { useSecurityStore } from '@/stores/security-store';
 import { RADIUS, SPACING, useDevFlowTheme } from '@/theme';
 import {
@@ -32,6 +35,7 @@ export function SecurityScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const copy = useWorkspaceAccountCopy();
+  const locale = useLocaleStore((state) => state.locale);
 
   const biometricEnabled = useSecurityStore((state) => state.biometricEnabled);
   const autoLockTimeout = useSecurityStore((state) => state.autoLockTimeout);
@@ -277,6 +281,8 @@ export function SecurityScreen() {
           </View>
         </View>
 
+        <MfaCard />
+
         <View
           testID="security-sessions-card"
           style={[
@@ -325,7 +331,10 @@ export function SecurityScreen() {
                     <View style={styles.flexOne}>
                       <View style={styles.rowInline}>
                         <AppText variant="cardTitle" tone="primary" numberOfLines={1}>
-                          {session.deviceLabel || copy.security.localDeviceLabel}
+                          {session.deviceLabel ||
+                            (isCurrent
+                              ? copy.security.localDeviceLabel
+                              : copy.security.unknownDeviceLabel)}
                         </AppText>
                         {isCurrent ? (
                           <Badge
@@ -336,7 +345,7 @@ export function SecurityScreen() {
                         ) : null}
                       </View>
                       <AppText variant="microCaption" tone="muted">
-                        {new Date(session.lastIssuedAt).toLocaleString()}
+                        {formatDateTime(session.lastIssuedAt, locale)}
                       </AppText>
                     </View>
                     {!isCurrent ? (

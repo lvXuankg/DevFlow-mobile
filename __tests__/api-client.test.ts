@@ -291,6 +291,19 @@ describe('api-client & problem-detail', () => {
     });
   });
 
+  it('does not refresh the session when a 401 only rejects the submitted credential', async () => {
+    await tokenStorage.saveTokens('access-1', 'refresh-1');
+    fetchMock.mockResolvedValue(
+      makeJsonResponse({ status: 401, code: 'INVALID_MFA_CODE' }, { status: 401 }),
+    );
+
+    await expect(
+      apiClient.post('/api/v1/auth/me/mfa/recovery-codes/replace', { code: '000000' }),
+    ).rejects.toMatchObject({ status: 401, code: 'INVALID_MFA_CODE' });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it('clears tokens and triggers unauthorizedHandler when refresh fails', async () => {
     await tokenStorage.saveTokens('expired-access', 'revoked-refresh');
     const onUnauthorized = jest.fn();

@@ -13,11 +13,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { TopAppBar } from '@/components/molecules';
 import { AppText, Badge, Button, Icon, type BadgeTone } from '@/components/ui';
+import { formatDateTime } from '@/i18n/formatters';
 import { useWorkspaceAccountCopy } from '@/i18n/workspace-account-copy';
 import { getErrorMessage } from '@/lib/error-messages';
 import { ApiError } from '@/lib/problem-detail';
 import { queryClient } from '@/lib/query-client';
 import { workspaceOpsApi, workspaceOpsKeys } from '@/lib/workspace-ops-api';
+import { useLocaleStore } from '@/stores/locale-store';
 import { useWorkspaceStore } from '@/stores/workspace-store';
 import { RADIUS, SPACING, useDevFlowTheme } from '@/theme';
 import {
@@ -64,6 +66,7 @@ export function GitOutboxScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const copy = useWorkspaceAccountCopy();
+  const locale = useLocaleStore((state) => state.locale);
 
   const activeWorkspaceId = useWorkspaceStore((state) => state.activeWorkspaceId);
 
@@ -417,7 +420,7 @@ export function GitOutboxScreen() {
                   </AppText>
                   <View style={styles.headerRow}>
                     <AppText variant="microCaption" tone="muted">
-                      {new Date(item.occurredAt).toLocaleString()}
+                      {formatDateTime(item.occurredAt, locale)}
                     </AppText>
                     <Button
                       label={copy.outbox.retryOne}

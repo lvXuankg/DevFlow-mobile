@@ -7,6 +7,7 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import { BottomSheetShell } from '@/components/molecules/bottom-sheet-shell';
 import { AddDependencySheet } from '@/components/task-detail/add-dependency-sheet';
+import { AiChecklistSheet } from '@/components/task-detail/ai-checklist-sheet';
 import { AttachmentLightboxModal } from '@/components/task-detail/attachment-lightbox-modal';
 import {
   ALLOWED_ATTACHMENT_MIME_TYPES,
@@ -30,6 +31,7 @@ import {
 import { AppText, Badge, Button, Icon, InputField, type BadgeTone } from '@/components/ui';
 import { formatBytes } from '@/i18n/formatters';
 import { translate } from '@/i18n';
+import { useAiToolsCopy } from '@/i18n/ai-tools-copy';
 import { getErrorMessage } from '@/lib/error-messages';
 import { isAbortError } from '@/lib/problem-detail';
 import { queryKeys } from '@/lib/query-keys';
@@ -129,6 +131,8 @@ export function TaskProgressFilesTab({
   const [editingItemTitle, setEditingItemTitle] = useState('');
   const [showCompletedItems, setShowCompletedItems] = useState(false);
   const [checklistError, setChecklistError] = useState<string | null>(null);
+  const [aiChecklistOpen, setAiChecklistOpen] = useState(false);
+  const aiCopy = useAiToolsCopy();
 
   // Dependency Links UI state
   const [dependencySheetOpen, setDependencySheetOpen] = useState(false);
@@ -960,6 +964,19 @@ export function TaskProgressFilesTab({
           />
         </View>
 
+        {!readOnly &&
+        checklistQuery.isSuccess &&
+        checklistTotal < TASK_LIMITS.MAX_CHECKLIST_ITEMS ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            leftIcon="Sparkles"
+            label={aiCopy.checklist.open}
+            onPress={() => setAiChecklistOpen(true)}
+            testID={`${testID}-checklist-ai`}
+          />
+        ) : null}
+
         {checklistError ? (
           <View
             accessibilityRole="alert"
@@ -1548,6 +1565,17 @@ export function TaskProgressFilesTab({
           </Pressable>
         </View>
       </BottomSheetShell>
+
+      {aiChecklistOpen ? (
+        <AiChecklistSheet
+          taskId={taskId}
+          remainingSlots={TASK_LIMITS.MAX_CHECKLIST_ITEMS - checklistTotal}
+          onChanged={() =>
+            void queryClient.invalidateQueries({ queryKey: queryKeys.tasks.checklist(taskId) })
+          }
+          onClose={() => setAiChecklistOpen(false)}
+        />
+      ) : null}
 
       {/* MOD-24 Add Dependency Sheet */}
       <AddDependencySheet

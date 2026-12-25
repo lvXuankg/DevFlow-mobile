@@ -13,4 +13,5 @@ export {
   type LocalizedBottomTabBarProps,
 } from './localized-bottom-tab-bar';
 export { LocaleSelector, type LocaleSelectorProps } from './locale-selector';
+export { MfaFlowHost } from './mfa-flow-host';
 export { GlobalSyncBannerHost, GlobalUndoToastHost } from './root-hosts';

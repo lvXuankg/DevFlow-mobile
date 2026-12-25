@@ -64,6 +64,7 @@ jest.mock('@/lib/csv-export', () => {
 });
 
 jest.mock('@/lib/board-api', () => ({
+  boardExportPath: jest.requireActual('@/lib/board-api').boardExportPath,
   boardApi: {
     getBoard: jest.fn(),
     createBoardWithOptionalDefaults: jest.fn(),

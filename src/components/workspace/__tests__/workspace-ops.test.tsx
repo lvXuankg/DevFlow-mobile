@@ -62,6 +62,8 @@ jest.mock('@/lib/workspace-ops-api', () => {
       listGitHubRepositories: jest.fn(),
       registerGitHubRepository: jest.fn(),
       rotateGitHubRepositorySecret: jest.fn(),
+      checkGitHubRepository: jest.fn(),
+      disconnectGitHubRepository: jest.fn(),
       listFailedOutboxEvents: jest.fn(),
       requeueOutboxEvent: jest.fn(),
       requeueAllFailedOutbox: jest.fn(),
@@ -179,6 +181,63 @@ describe('M-017 Workspace Ops & GitHub Webhooks/Outbox', () => {
     const connectBtn = getByTestId('github-connect-repo-button');
     expect(connectBtn.props.accessibilityState?.disabled).toBe(true);
     expect(queryByTestId('github-repo-card-repo-1')).toBeTruthy();
+  });
+
+  it('SCR-29 lets only the owner check and disconnect a repository', async () => {
+    const repository = {
+      id: 'repo-1',
+      workspaceId: 'ws-1',
+      boardId: 'board-1',
+      repository: 'acme/devflow-mobile',
+      repositoryUrl: 'https://github.com/acme/devflow-mobile',
+      callbackUrl: 'https://api.devflow.io/webhooks/github/repo-1',
+      status: 'PENDING',
+      verified: false,
+      managedSecret: true,
+      lastDeliveryAt: null,
+      recentFailureCount: 0,
+      previousSecretValidUntil: null,
+    };
+    (workspaceOpsApi.listGitHubRepositories as jest.Mock).mockResolvedValue({
+      repositories: [repository],
+    });
+    (workspaceOpsApi.checkGitHubRepository as jest.Mock).mockResolvedValue({
+      repositoryId: 'repo-1',
+      result: 'WAITING_FOR_PING',
+      healthy: false,
+      lastDeliveryAt: null,
+      lastDeliveryEvent: null,
+      lastDeliveryFailed: null,
+      recentFailureCount: 0,
+      checkedAt: '2026-12-25T05:00:00Z',
+    });
+    (workspaceOpsApi.disconnectGitHubRepository as jest.Mock).mockResolvedValue(undefined);
+
+    const view = await render(<GitHubConnectionsScreen />, { wrapper: createWrapper() });
+    await waitFor(() => expect(view.getByTestId('github-test-repo-1')).toBeTruthy());
+
+    await fireEvent.press(view.getByTestId('github-test-repo-1'));
+    await waitFor(() => expect(view.getByText(/GitHub chưa gửi gì tới/)).toBeTruthy());
+
+    await fireEvent.press(view.getByTestId('github-disconnect-repo-1'));
+    expect(workspaceOpsApi.disconnectGitHubRepository).not.toHaveBeenCalled();
+    (workspaceOpsApi.listGitHubRepositories as jest.Mock).mockResolvedValue({ repositories: [] });
+    await fireEvent.press(view.getByTestId('github-disconnect-dialog-confirm'));
+    await waitFor(() => expect(view.getByTestId('github-disconnected-banner')).toBeTruthy());
+    expect(workspaceOpsApi.disconnectGitHubRepository).toHaveBeenCalledWith('ws-1', 'repo-1');
+    await waitFor(() => expect(view.queryByTestId('github-repo-card-repo-1')).toBeNull());
+    await view.unmount();
+
+    (workspaceOpsApi.listGitHubRepositories as jest.Mock).mockResolvedValue({
+      repositories: [repository],
+    });
+    (workspaceOpsApi.listWorkspaces as jest.Mock).mockResolvedValue([
+      { ...WORKSPACE_OWNER, role: 'ADMIN' },
+    ]);
+    const adminView = await render(<GitHubConnectionsScreen />, { wrapper: createWrapper() });
+    await waitFor(() => expect(adminView.getByTestId('github-rotate-repo-1')).toBeTruthy());
+    expect(adminView.queryByTestId('github-test-repo-1')).toBeNull();
+    expect(adminView.queryByTestId('github-disconnect-repo-1')).toBeNull();
   });
 
   it('MOD-40 reveals whsec_ once on rotate with 24h grace notice, gates biometrics, wipes on close, and never logs or persists secret', async () => {

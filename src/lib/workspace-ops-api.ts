@@ -4,6 +4,7 @@ import type {
   CreateInvitationRequest,
   CreateWorkspaceRequest,
   DeleteWorkspaceRequest,
+  GitHubRepositoryConnectionCheckResponse,
   GitHubRepositoryConnectionListResponse,
   GitOutboxEventType,
   GitOutboxFailedPageResponse,
@@ -226,6 +227,31 @@ export function rotateGitHubRepositorySecret(
   );
 }
 
+/** Diagnoses a repository webhook from what the server already knows. OWNER only. */
+export function checkGitHubRepository(
+  workspaceId: string,
+  repositoryId: string,
+  signal?: AbortSignal,
+): Promise<GitHubRepositoryConnectionCheckResponse> {
+  return apiClient.post<GitHubRepositoryConnectionCheckResponse>(
+    `/api/v1/gitci/workspaces/${encodeURIComponent(workspaceId)}/repositories/${encodeURIComponent(repositoryId)}/test`,
+    undefined,
+    signal,
+  );
+}
+
+/** Disconnects a repository from DevFlow. The webhook on GitHub stays until removed there. OWNER only. */
+export function disconnectGitHubRepository(
+  workspaceId: string,
+  repositoryId: string,
+  signal?: AbortSignal,
+): Promise<void> {
+  return apiClient.delete<void>(
+    `/api/v1/gitci/workspaces/${encodeURIComponent(workspaceId)}/repositories/${encodeURIComponent(repositoryId)}`,
+    signal,
+  );
+}
+
 export interface ListFailedOutboxParams {
   page?: number;
   size?: number;
@@ -302,6 +328,8 @@ export const workspaceOpsApi = {
   listGitHubRepositories,
   registerGitHubRepository,
   rotateGitHubRepositorySecret,
+  checkGitHubRepository,
+  disconnectGitHubRepository,
   listFailedOutboxEvents,
   requeueOutboxEvent,
   requeueAllFailedOutbox,

@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Tabs } from 'expo-router';
 
 import { ExpoRouterBottomTabBar } from '@/components/shell';
+import { useDefaultWorkspace } from '@/components/shell/use-default-workspace';
 import { notificationApi } from '@/lib/notification-api';
 import { queryKeys } from '@/lib/query-keys';
 import { useAuthStore } from '@/stores/auth-store';
@@ -12,6 +13,8 @@ export default function TabsLayout() {
     const s = state as typeof state & { isLocked?: boolean; status?: string };
     return s.isLocked === true || s.status === 'locked';
   });
+
+  useDefaultWorkspace();
 
   const { data: unreadData } = useQuery({
     queryKey: queryKeys.notifications.unreadCount(),

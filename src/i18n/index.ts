@@ -83,6 +83,7 @@ export {
   formatBytes,
   formatNumber,
   formatRelativeTime,
+  formatDateTime,
   formatShortDate,
   getIntlLocale,
   type DateInput,
