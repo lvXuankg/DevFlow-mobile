@@ -1,0 +1,95 @@
+name: Mobile CI
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop, main]
+  workflow_dispatch:
+
+concurrency:
+  group: mobile-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # Public, non-secret build-time value only (never put secrets in EXPO_PUBLIC_*).
+  EXPO_PUBLIC_API_URL: http://localhost:8080
+  EXPO_NO_TELEMETRY: '1'
+  CI: 'true'
+
+jobs:
+  verify:
+    name: Typecheck · Lint · Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Verify lightningcss pin (1.30.1)
+        run: |
+          node -e "
+            const pkgs = require('./package-lock.json').packages;
+            const hits = Object.entries(pkgs).filter(([k]) => k.endsWith('node_modules/lightningcss'));
+            for (const [k, v] of hits) console.log(k, v.version);
+            if (hits.length === 0 || hits.some(([, v]) => v.version !== '1.30.1')) process.exit(1);
+          "
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Unit & component tests
+        run: npm test -- --ci --coverage --maxWorkers=2
+
+      - name: Expo doctor (SDK 58 dependency drift — advisory)
+        continue-on-error: true
+        run: npx expo-doctor
+
+  export:
+    name: Expo export (${{ matrix.platform }})
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [android, web]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Expo export
+        run: npx expo export --platform ${{ matrix.platform }} --output-dir .expo/export-check
+
+  ci-gate:
+    name: CI Gate
+    if: always()
+    needs: [verify, export]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require all jobs to pass
+        run: |
+          if [ "${{ needs.verify.result }}" != "success" ] || [ "${{ needs.export.result }}" != "success" ]; then
+            echo "verify=${{ needs.verify.result }} export=${{ needs.export.result }}"
+            exit 1
+          fi

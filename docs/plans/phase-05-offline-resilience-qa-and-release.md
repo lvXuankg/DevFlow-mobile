@@ -38,23 +38,23 @@
 > **Trello:** [M-019](https://trello.com/c/1GbnKIxm/117-m-019-offline-cache-mutation-outbox-queue-rfc-7807-412-conflict-handling) | **Branch:** `feature/M-019-offline-outbox-rfc7807-conflict` | **OpenSpec:** `m-019-offline-outbox-rfc7807-conflict`
 
 #### A. Lập UI & Điều hướng (UI-First, Dark + Daylight Light)
-- [ ] Tích hợp **`SyncBanner`** ([17-824](https://www.figma.com/design/kFW8USUMieMkrjsyhRy3m8/Untitled?node-id=17-824)) toàn cục ngay dưới `TopAppBar` trên cả 4 tab chính (`src/components/offline/sync-banner.tsx`) với đủ 3 trạng thái:
+- [x] Tích hợp **`SyncBanner`** ([17-824](https://www.figma.com/design/kFW8USUMieMkrjsyhRy3m8/Untitled?node-id=17-824)) toàn cục ngay dưới `TopAppBar` trên cả 4 tab chính (`src/components/offline/sync-banner.tsx`) với đủ 3 trạng thái:
   - `Online` (đồng bộ hoàn tất / tự ẩn sau khi hết hàng đợi).
   - `Offline` (hiển thị biểu tượng `WifiOff`, số thay đổi đang chờ, tap điều hướng tới `SCR-34`).
   - `Error` (cảnh báo xung đột 412 hoặc lỗi đồng bộ, tap mở thẳng `MOD-44`).
-- [ ] Dựng `SCR-34` **Offline Mode & Cache** ([43-941](https://www.figma.com/design/kFW8USUMieMkrjsyhRy3m8/Untitled?node-id=43-941), đối chiếu Daylight Light [77-2460](https://www.figma.com/design/kFW8USUMieMkrjsyhRy3m8/Untitled?node-id=77-2460)) tại route `src/app/offline.tsx` (mở từ `SyncBanner` hoặc từ `SCR-16` biến thể mất kết nối):
+- [x] Dựng `SCR-34` **Offline Mode & Cache** ([43-941](https://www.figma.com/design/kFW8USUMieMkrjsyhRy3m8/Untitled?node-id=43-941), đối chiếu Daylight Light [77-2460](https://www.figma.com/design/kFW8USUMieMkrjsyhRy3m8/Untitled?node-id=77-2460)) tại route `src/app/offline.tsx` (mở từ `SyncBanner` hoặc từ `SCR-16` biến thể mất kết nối):
   - `TopAppBar` + Offline `SyncBanner` + hình minh họa vector `Dawn / Mất kết nối` ([76-1703](https://www.figma.com/design/kFW8USUMieMkrjsyhRy3m8/Untitled?node-id=76-1703)).
   - Thẻ **Dữ liệu đã lưu trên máy (Local Cache)**: liệt kê các bảng/danh sách đang sẵn sàng đọc offline (VD: `Backend API Core · 38 thẻ · 4 cột`, `Việc của tôi · 18 thẻ`) kèm mốc thời gian đồng bộ gần nhất (`cachedAt`) và nút dọn cache đọc thủ công.
   - Thẻ **Hàng đợi chưa đồng bộ (Pending Outbox)**: badge đếm số tác vụ, nút `Đồng bộ ngay` (`Sync Now`) và `Quản lý` (mở `MOD-44`), xem trước các thay đổi đang chờ (bình luận trên `T-104`, thêm mục checklist trên `T-112`, đánh dấu đã đọc tất cả thông báo).
   - Dòng trấn an bảo vệ phiên bản `ETag / HTTP 412` (khẳng định không ghi đè im lặng công việc của đồng đội).
-- [ ] Dựng `MOD-44` **Offline Queue & HTTP 412 ETag Conflict Resolution** ([43-1241](https://www.figma.com/design/kFW8USUMieMkrjsyhRy3m8/Untitled?node-id=43-1241)):
+- [x] Dựng `MOD-44` **Offline Queue & HTTP 412 ETag Conflict Resolution** ([43-1241](https://www.figma.com/design/kFW8USUMieMkrjsyhRy3m8/Untitled?node-id=43-1241)):
   - Tiêu đề `Thay đổi chưa đồng bộ`.
   - **Thẻ xung đột HTTP 412 nổi bật:** hiển thị cặp phiên bản (`ETag "v7" != "v9"`), so sánh trực quan thay đổi trên máy so với bản mới nhất trên máy chủ (kèm tên người vừa sửa, VD `Xuan Le`), 2 nút giải quyết dứt điểm:
     - `Giữ bản trên máy (Keep Local)` — gửi lại mutation kèm `If-Match` bằng ETag mới nhất.
     - `Nhận bản máy chủ (Accept Server)` — hủy delta cục bộ và làm mới cache bằng dữ liệu máy chủ (có nút `Sao chép bản nháp` trước khi hủy).
   - Danh sách các mục trong hàng đợi outbox: badge trạng thái (`Đang chờ`, `Đang đồng bộ`, `Xung đột 412`, `Chưa rõ kết quả`, `Lỗi`), mô tả mục tiêu, nút thùng rác hủy từng mục.
   - Thanh hành động đáy: `Thử lại tất cả` (`Retry All`) và `Xóa hàng đợi` (`Clear Queue` có xác nhận).
-- [ ] Dựng `SCR-35` **RFC 7807 `ProblemDetail` Error Gallery** ([43-1109](https://www.figma.com/design/kFW8USUMieMkrjsyhRy3m8/Untitled?node-id=43-1109)) gồm bộ component dùng chung toàn app (`src/components/error/problem-detail-card.tsx`) và màn hình showcase `__DEV__` tại `src/app/dev/error-gallery.tsx` cho đủ **6 trạng thái chuẩn**:
+- [x] Dựng `SCR-35` **RFC 7807 `ProblemDetail` Error Gallery** ([43-1109](https://www.figma.com/design/kFW8USUMieMkrjsyhRy3m8/Untitled?node-id=43-1109)) gồm bộ component dùng chung toàn app (`src/components/error/problem-detail-card.tsx`) và màn hình showcase `__DEV__` tại `src/app/dev/error-gallery.tsx` cho đủ **6 trạng thái chuẩn**:
   1. **401 Unauthorized:** `Phiên đăng nhập đã hết hạn · Bản nháp vẫn còn trên máy` + CTA đăng nhập lại mà không làm mất bản nháp đang soạn.
   2. **429 Too Many Requests:** `Bạn đã thử quá nhiều lần` + đồng hồ đếm ngược live đọc từ `ApiError.retryAfterSeconds` (`Retry-After`).
   3. **503 Service Unavailable:** `Hệ thống đang bận` — giữ nguyên phiên đăng nhập & dữ liệu cache, cung cấp CTA thử lại.
@@ -63,10 +63,10 @@
   6. **403 / 404 IDOR-Safe Empty State:** `Chưa thấy thẻ nào` — không tiết lộ sự tồn tại của workspace/board/task không thuộc quyền truy cập + CTA quay về trang an toàn.
 
 #### B. State, API & Offline Storage Architecture
-- [ ] Thiết lập **Persistent Read Cache** cho TanStack Query (`@tanstack/react-query-persist-client` với AsyncStorage hoặc MMKV dành riêng cho **dữ liệu đọc không nhạy cảm**):
+- [x] Thiết lập **Persistent Read Cache** cho TanStack Query (`@tanstack/react-query-persist-client` với AsyncStorage hoặc MMKV dành riêng cho **dữ liệu đọc không nhạy cảm**):
   - Chỉ persist các query được allowlist: danh sách boards, board snapshot/columns/tasks, chi tiết task, danh sách `Việc của tôi` (TTL cấu hình hợp lý, tối đa 24h).
   - **Cấm tuyệt đối persist** các dữ liệu nhạy cảm / `Cache-Control: no-store`: tokens (`SecureStore` giữ độc quyền), PAT `dfp_*`, GitHub `whsec_*`, kết quả Global Search (`/tasks/search`), nội dung AI Chat.
-- [ ] Xây dựng Zustand store **`useOfflineOutboxStore`** (`src/stores/offline-outbox-store.ts`) lưu bền vững danh sách mutation đang chờ (giới hạn an toàn tối đa 100 mục):
+- [x] Xây dựng Zustand store **`useOfflineOutboxStore`** (`src/stores/offline-outbox-store.ts`) lưu bền vững danh sách mutation đang chờ (giới hạn an toàn tối đa 100 mục):
   - Cấu trúc mỗi mục: `id`, `idempotencyKey`, `entityKey` (đảm bảo thứ tự FIFO theo từng task), `method`, `path`, `body`, `baseEtag`, `createdAt`, `attemptCount`, `status` (`PENDING | SYNCING | CONFLICT_412 | UNCERTAIN | FAILED`), `errorCode`, `serverSnapshot`.
   - **Whitelist các mutation được phép xếp hàng offline:**
     - Cập nhật task (`PATCH /api/v1/tasks/{taskId}` kèm `If-Match: <baseEtag>`).
@@ -74,16 +74,16 @@
     - Tick / thêm checklist item (`PATCH/POST /api/v1/tasks/{taskId}/checklist-items[...]`).
     - Đánh dấu đã đọc thông báo (`PATCH /api/v1/notifications/{id}/read`, `POST /api/v1/notifications/read-all`).
   - **Danh sách loại trừ (bắt buộc online):** mọi thao tác Auth, tạo/thu hồi PAT & Webhook Secret, xóa tài khoản GDPR, upload tệp S3, bulk actions, chuyển vòng đời Sprint.
-- [ ] Xây dựng **Outbox Replay Engine** (`src/lib/offline-sync-engine.ts`):
+- [x] Xây dựng **Outbox Replay Engine** (`src/lib/offline-sync-engine.ts`):
   - Tự động kích hoạt khi `NetInfo` chuyển sang `isConnected && isInternetReachable`, khi app trở lại foreground (`AppState === 'active'`), hoặc khi bấm `Đồng bộ ngay`.
   - Chạy tuần tự theo `entityKey` (FIFO); gặp `412 Precondition Failed` → tự động gọi `GET` tài nguyên mới nhất để lấy `ETag` và dữ liệu so sánh → chuyển mục sang `CONFLICT_412` để hiển thị trên `MOD-44`.
   - Gặp `429` → tạm dừng hàng đợi đúng `retryAfterSeconds`; gặp `401` → đợi single-flight refresh token hoặc tạm dừng chờ đăng nhập lại; gặp timeout / rớt mạng sau khi gửi request `POST` → chuyển sang `UNCERTAIN` (tuyệt đối không tự gửi lại mù quáng).
-- [ ] Gắn hook dọn dẹp vào `auth-store.ts`: khi đăng xuất, đổi tài khoản hoặc xóa tài khoản GDPR, **xóa trắng** toàn bộ persisted read cache và `useOfflineOutboxStore` để tránh rò rỉ dữ liệu liên tài khoản.
+- [x] Gắn hook dọn dẹp vào `auth-store.ts`: khi đăng xuất, đổi tài khoản hoặc xóa tài khoản GDPR, **xóa trắng** toàn bộ persisted read cache và `useOfflineOutboxStore` để tránh rò rỉ dữ liệu liên tài khoản.
 
 #### C. Trạng thái biên, Bảo mật & Kiểm thử
-- [ ] Khôi phục sau crash (App killed giữa lúc đang sync): khi hydrate store lúc mở app, mọi mục kẹt ở `SYNCING` được chuyển sang `UNCERTAIN` (đối với `POST`) hoặc `PENDING` (đối với `PUT`/`PATCH` có `If-Match`) để đảm bảo an toàn dữ liệu.
-- [ ] Kiểm tra hiển thị `correlationId` (từ `ApiError.correlationId`) ở chế độ rút gọn/copyable trong thẻ lỗi 503/412 giúp hỗ trợ kỹ thuật truy vết log backend mà không lộ stack trace.
-- [ ] Viết bộ unit/integration tests đầy đủ (Jest + RNTL):
+- [x] Khôi phục sau crash (App killed giữa lúc đang sync): khi hydrate store lúc mở app, mọi mục kẹt ở `SYNCING` được chuyển sang `UNCERTAIN` (đối với `POST`) hoặc `PENDING` (đối với `PUT`/`PATCH` có `If-Match`) để đảm bảo an toàn dữ liệu.
+- [x] Kiểm tra hiển thị `correlationId` (từ `ApiError.correlationId`) ở chế độ rút gọn/copyable trong thẻ lỗi 503/412 giúp hỗ trợ kỹ thuật truy vết log backend mà không lộ stack trace.
+- [x] Viết bộ unit/integration tests đầy đủ (Jest + RNTL):
   - Xếp hàng mutation offline → reconnect → replay đúng thứ tự FIFO & cập nhật `SyncBanner`.
   - Mô phỏng HTTP `412` → tải bản mới nhất → test cả 2 nhánh `Keep Local` (gửi lại với ETag mới) và `Accept Server`.
   - Mô phỏng `429` tạm dừng theo `Retry-After`, mô phỏng timeout `POST` chuyển thành `UNCERTAIN`, mô phỏng logout xóa trắng cache & outbox.
@@ -104,7 +104,7 @@
 - [ ] Nghiệm thu thống nhất toàn bộ 4 điểm sai khác thiết kế đã ghi nhận từ đầu dự án: vị trí đồng nhất của **Board Sub-Nav**, **emoji reactions** (PR #91) trên `SCR-19`, giới hạn tệp `10 MB / file · 20 files / task · 250 MiB quota`, và copy đồng nhất cho Quiet Hours (DND).
 
 #### B. CI Pipeline, Hiệu năng & Cấu hình phát hành EAS
-- [ ] Tạo workflow GitHub Actions **`.github/workflows/ci.yml`** trong repo `DevFlow-mobile` (chạy trên mọi PR & push vào `develop`/`main`):
+- [x] Tạo workflow GitHub Actions **`.github/workflows/ci.yml`** trong repo `DevFlow-mobile` (chạy trên mọi PR & push vào `develop`/`main`):
   - Cài đặt Node LTS + cache npm, xác nhận pin `lightningcss@1.30.1` trong `package-lock.json`.
   - Chạy tuần tự các cổng bắt buộc:
     1. `npm ci`
@@ -122,7 +122,7 @@
 - [ ] Đo đạc hiệu năng runtime trên Android Emulator & thiết bị thật: thời gian khởi động lạnh (cold start), độ mượt 60fps khi cuộn Kanban `88vw` peek & kéo-thả Backlog LexoRank, kiểm tra không rò rỉ bộ nhớ / không nhân bản subscription khi STOMP reconnect nhiều lần.
 
 #### C. Kiểm toán bảo mật, Smoke Test E2E & Sẵn sàng phát hành
-- [ ] Thực hiện **Mobile Security Audit Checklist** (ghi biên bản trong `docs/qa/SECURITY_AUDIT.md`):
+- [x] Thực hiện **Mobile Security Audit Checklist** (ghi biên bản trong `docs/qa/SECURITY_AUDIT.md`):
   - **Token & Secret Storage:** grep audit toàn repo khẳng định JWT & biometric key chỉ đi qua `src/lib/token-storage.ts` (`expo-secure-store`); bằng 0 lần lưu token/mật khẩu/PAT/`whsec_` vào `AsyncStorage` hoặc persist cache.
   - **Build Artifact & Env Hygiene:** khẳng định bằng 0 secrets trong `EXPO_PUBLIC_*`, `.env.example`, `app.json`, `eas.json` và không lộ chuỗi bí mật trong bundle xuất ra từ `npx expo export`.
   - **Deep-Link & Redirect Security:** kiểm tra xác thực tham số deep link (`SCR-04`, `SCR-06`, `SCR-07`, `SCR-08`), token lời mời chỉ giữ trong RAM (token-in-memory), allowlist domain ngoài cho PR check-run log (`MOD-27` chặn open redirect / `javascript:` / `file:`).
@@ -133,7 +133,7 @@
   3. Board Views & Task Detail (`SCR-12..20`): chuyển 4 view, bulk 50, sửa task kèm `If-Match`, upload tệp S3, bình luận `@mention` + emoji reaction, xem PR/CI checks.
   4. Agile, Search, AI, Workspace & Account (`SCR-21..33`): sắp xếp Backlog, xem biểu đồ Reports, chạy Search `T-XXX`, chat AI streaming + tạo task đề xuất, xoay khóa GitHub webhook, tạo & thu hồi PAT `dfp_*`, kiểm tra owner-transfer blocker GDPR.
   5. Offline & Conflict (`SCR-34..35`, `MOD-44`): bật chế độ máy bay, chỉnh sửa task & bình luận, sửa cùng task từ web, bật mạng lại và giải quyết xung đột HTTP 412.
-- [ ] Hoàn thiện tài liệu phát hành & kế hoạch hoàn tác (`docs/RELEASE_RUNBOOK.md`): quy trình cắt tag, chạy EAS preview → smoke → EAS production, hướng dẫn rollback OTA (`eas update`) và tiêu chí tạm dừng phát hành nếu crash-free rate < 99.5%.
+- [x] Hoàn thiện tài liệu phát hành & kế hoạch hoàn tác (`docs/RELEASE_RUNBOOK.md`): quy trình cắt tag, chạy EAS preview → smoke → EAS production, hướng dẫn rollback OTA (`eas update`) và tiêu chí tạm dừng phát hành nếu crash-free rate < 99.5%.
 
 ---
 

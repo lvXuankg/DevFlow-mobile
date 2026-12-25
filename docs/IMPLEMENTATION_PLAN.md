@@ -118,7 +118,7 @@ Repo `DevFlow-mobile` hiện ở nhánh `main` (commit gốc `ec6e21e Initial co
 - [ ] **[M-018](https://trello.com/c/ANT57Cgy/116-m-018-account-profile-pat-mcp-tokens-biometric-security-gdpr-deletion)** — Account Profile, PAT/MCP Tokens, Biometric Security & GDPR Deletion (`feature/M-018-account-pat-mcp-security-gdpr`)
 
 #### Giai đoạn 5 — [Offline-First, RFC 7807, QA & Phát hành EAS](./plans/phase-05-offline-resilience-qa-and-release.md)
-- [ ] **[M-019](https://trello.com/c/1GbnKIxm/117-m-019-offline-cache-mutation-outbox-queue-rfc-7807-412-conflict-handling)** — Offline Cache, Mutation Outbox Queue & RFC 7807 / 412 Conflict Handling (`feature/M-019-offline-outbox-rfc7807-conflict`)
+- [x] **[M-019](https://trello.com/c/1GbnKIxm/117-m-019-offline-cache-mutation-outbox-queue-rfc-7807-412-conflict-handling)** — Offline Cache, Mutation Outbox Queue & RFC 7807 / 412 Conflict Handling (`feature/M-019-offline-outbox-rfc7807-conflict`)
 - [ ] **[M-020](https://trello.com/c/XtMo8BgJ/118-m-020-mobile-qa-dark-light-parity-security-audit-ci-pipeline-eas-build)** — Mobile QA, Dark/Light Parity, Security Audit, CI Pipeline & EAS Build (`feature/M-020-mobile-qa-ci-eas-release`)
 
 ---

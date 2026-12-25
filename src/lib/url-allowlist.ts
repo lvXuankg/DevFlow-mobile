@@ -51,6 +51,24 @@ export function isAllowedGitHubActionsUrl(rawUrl: string): boolean {
   return parsed.hostname.toLowerCase() === 'github.com';
 }
 
+const GITHUB_AUTHORIZE_PATH = '/login/oauth/authorize';
+
+/**
+ * Validates a backend-issued GitHub OAuth authorize URL before it is opened:
+ * same strict `https://github.com` rules plus the `/login/oauth/authorize` path,
+ * so a tampered response cannot redirect the user to a phishing host.
+ */
+export function isAllowedGitHubAuthorizeUrl(rawUrl: string): boolean {
+  if (!isAllowedGitHubActionsUrl(rawUrl)) {
+    return false;
+  }
+  try {
+    return new URL(rawUrl.trim()).pathname.replace(/\/+$/, '') === GITHUB_AUTHORIZE_PATH;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Opens a GitHub URL only if it passes `isAllowedGitHubActionsUrl`.
  * Returns `false` if rejected or if the OS cannot open the link.
