@@ -169,6 +169,8 @@ export function AiChecklistSheet({
               value={item.title}
               onChangeText={(title) => patch(item.id, { title })}
               maxLength={AI_TOOLS_LIMITS.MAX_CHECKLIST_TITLE_LENGTH}
+              multiline
+              textAlignVertical="top"
               disabled={saving}
               surfaceVariant="surface"
               testID={`${testID}-title-${item.id}`}

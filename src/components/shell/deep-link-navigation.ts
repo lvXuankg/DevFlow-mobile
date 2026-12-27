@@ -14,6 +14,7 @@ export interface AuthGuardInput {
 const AUTH_ROUTES_ALLOWED_WHEN_AUTHENTICATED: ReadonlySet<string> = new Set([
   'invite',
   'verify-email',
+  'reset-password',
 ]);
 
 const AUTH_ROUTES_ALLOWED_WHEN_LOCKED: ReadonlySet<string> = new Set([

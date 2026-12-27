@@ -106,6 +106,7 @@ jest.mock('@/lib/board-api', () => ({
   boardApi: {
     getBoard: jest.fn(),
     listBoardLabels: jest.fn(),
+    listWorkspaceBoards: jest.fn(),
   },
 }));
 
@@ -555,5 +556,150 @@ describe('M-013 Agile Backlog, Sprints & Reports', () => {
         expect.anything(),
       );
     });
+  });
+
+  it('resolves workspace and active board when ReportsScreen reloads without boardId', async () => {
+    useWorkspaceStore.getState().reset();
+    useBoardStore.getState().reset();
+    mockedAuthApi.getWorkspaces.mockResolvedValue([
+      {
+        id: WS_ID,
+        name: 'QA WS',
+        slug: 'qa-ws',
+        role: 'OWNER',
+        createdAt: '2026-12-01T00:00:00Z',
+        defaultBoardId: null,
+      },
+    ]);
+    mockedBoardApi.listWorkspaceBoards.mockResolvedValue({
+      items: [SAMPLE_BOARD],
+      page: 0,
+      size: 20,
+      totalElements: 1,
+      totalPages: 1,
+    } as never);
+    mockedBoardApi.getBoard.mockResolvedValue(SAMPLE_BOARD);
+    mockedBoardApi.listBoardLabels.mockResolvedValue([]);
+    mockedTaskApi.searchWorkspaceMembers.mockResolvedValue({
+      items: [],
+      page: 0,
+      size: 50,
+      totalElements: 0,
+      totalPages: 0,
+    });
+    mockedAgileApi.listSprints.mockResolvedValue([]);
+    mockedAgileApi.getBurndownReport.mockResolvedValue({
+      boardId: BOARD_ID,
+      sprintId: null,
+      sprintName: null,
+      sprintStatus: null,
+      startDate: null,
+      endDate: null,
+      generatedAt: '',
+      totalTasks: 0,
+      completedTasks: 0,
+      totalStoryPoints: 0,
+      completedStoryPoints: 0,
+      series: [],
+    });
+    mockedAgileApi.getCfdReport.mockResolvedValue({
+      boardId: BOARD_ID,
+      sprintId: null,
+      generatedAt: '',
+      windowDays: 14,
+      series: [],
+    });
+    mockedAgileApi.getCycleTimeReport.mockResolvedValue({
+      boardId: BOARD_ID,
+      sprintId: null,
+      generatedAt: '',
+      windowDays: 14,
+      completedCount: 0,
+      averageHours: 0,
+      medianHours: 0,
+      p85Hours: 0,
+      histogram: [],
+    });
+    mockedAgileApi.getLeadTimeReport.mockResolvedValue({
+      boardId: BOARD_ID,
+      sprintId: null,
+      generatedAt: '',
+      windowDays: 14,
+      completedCount: 0,
+      averageHours: 0,
+      medianHours: 0,
+      p85Hours: 0,
+      histogram: [],
+    });
+    mockedAgileApi.getWorkloadReport.mockResolvedValue({
+      boardId: BOARD_ID,
+      sprintId: null,
+      generatedAt: '',
+      maxTasksThreshold: 5,
+      maxPointsThreshold: 13,
+      totalActiveTasks: 0,
+      totalActiveStoryPoints: 0,
+      unassignedTaskCount: 0,
+      unassignedStoryPoints: 0,
+      unassignedOverdueCount: 0,
+      overloadedMemberCount: 0,
+      members: [],
+    });
+
+    const screen = await renderWithClient(<ReportsScreen />);
+    await waitFor(() => {
+      expect(mockedAuthApi.getWorkspaces).toHaveBeenCalled();
+      expect(mockedBoardApi.listWorkspaceBoards).toHaveBeenCalledWith(
+        WS_ID,
+        { size: 20 },
+        expect.anything(),
+      );
+      expect(mockedBoardApi.getBoard).toHaveBeenCalledWith(BOARD_ID, expect.anything());
+    });
+    await screen.findByTestId('reports-chip-thresholds');
+  });
+
+  it('formats sprint date ranges as DD/MM in Vietnamese and MM/DD in English', async () => {
+    useWorkspaceStore.getState().setActiveWorkspace(WS_ID);
+    useWorkspaceStore.getState().setActiveBoard(BOARD_ID);
+    useBoardStore.getState().setActiveBoard(BOARD_ID, WS_ID);
+    mockedBoardApi.getBoard.mockResolvedValue(SAMPLE_BOARD);
+    mockedBoardApi.listBoardLabels.mockResolvedValue([]);
+    mockedAuthApi.getWorkspaces.mockResolvedValue([
+      {
+        id: WS_ID,
+        name: 'QA WS',
+        slug: 'qa-ws',
+        role: 'OWNER',
+        createdAt: '2026-12-01T00:00:00Z',
+        defaultBoardId: null,
+      },
+    ]);
+    mockedTaskApi.searchWorkspaceMembers.mockResolvedValue({
+      items: [],
+      page: 0,
+      size: 50,
+      totalElements: 0,
+      totalPages: 0,
+    });
+    mockedAgileApi.listSprints.mockResolvedValue([makeSprint()]);
+    mockedAgileApi.getBacklog.mockResolvedValue({
+      boardId: BOARD_ID,
+      workspaceId: WS_ID,
+      totalCount: 0,
+      totalStoryPoints: 0,
+      items: [],
+    });
+
+    await useLocaleStore.getState().setLocale('vi');
+    const viScreen = await renderWithClient(<PlanningScreen boardId={BOARD_ID} />);
+    await viScreen.findByText(/09\/12 – 23\/12/);
+    await viScreen.unmount();
+
+    await useLocaleStore.getState().setLocale('en');
+    const enScreen = await renderWithClient(<PlanningScreen boardId={BOARD_ID} />);
+    await enScreen.findByText(/12\/09 – 12\/23/);
+    await enScreen.unmount();
+    await useLocaleStore.getState().setLocale('vi');
   });
 });

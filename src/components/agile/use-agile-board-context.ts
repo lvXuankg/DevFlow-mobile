@@ -48,10 +48,50 @@ export function useAgileBoardContext(
   const wsStoreBoardId = useWorkspaceStore((s) => s.activeBoardId);
   const wsStoreWorkspaceId = useWorkspaceStore((s) => s.activeWorkspaceId);
 
-  const effectiveBoardId =
+  const explicitBoardId =
     routeBoardId && routeBoardId.trim().length > 0
       ? routeBoardId.trim()
       : storeBoardId ?? wsStoreBoardId ?? null;
+
+  const knownWorkspaceId = storeWorkspaceId ?? wsStoreWorkspaceId ?? null;
+  const workspacesQuery = useQuery<WorkspaceSummary[]>({
+    queryKey: queryKeys.workspaces.list(),
+    queryFn: ({ signal }) => authApi.getWorkspaces(signal),
+    staleTime: 60_000,
+  });
+
+  const fallbackWorkspaceId =
+    knownWorkspaceId ?? workspacesQuery.data?.[0]?.id ?? null;
+
+  const fallbackBoardsQuery = useQuery({
+    queryKey: fallbackWorkspaceId
+      ? queryKeys.boards.byWorkspaceList(fallbackWorkspaceId, false, 0, 20)
+      : ['boards', 'workspace', '__none__'],
+    queryFn: ({ signal }) =>
+      boardApi.listWorkspaceBoards(fallbackWorkspaceId!, { size: 20 }, signal),
+    enabled: !explicitBoardId && Boolean(fallbackWorkspaceId),
+    staleTime: 60_000,
+  });
+
+  const fallbackBoardId = useMemo(() => {
+    const items = fallbackBoardsQuery.data?.items;
+    if (!items || items.length === 0) {
+      return null;
+    }
+    return (items.find((item) => !item.archived) ?? items[0]).id;
+  }, [fallbackBoardsQuery.data]);
+
+  const effectiveBoardId = explicitBoardId ?? fallbackBoardId;
+
+  useEffect(() => {
+    if (!explicitBoardId && fallbackBoardId) {
+      if (fallbackWorkspaceId && !wsStoreWorkspaceId) {
+        useWorkspaceStore.getState().setActiveWorkspace(fallbackWorkspaceId);
+      }
+      useWorkspaceStore.getState().setActiveBoard(fallbackBoardId);
+      useBoardStore.getState().setActiveBoard(fallbackBoardId, fallbackWorkspaceId);
+    }
+  }, [explicitBoardId, fallbackBoardId, fallbackWorkspaceId, wsStoreWorkspaceId]);
 
   const boardQuery = useQuery<BoardResponse>({
     queryKey: effectiveBoardId
@@ -63,14 +103,7 @@ export function useAgileBoardContext(
 
   const board = boardQuery.data ?? null;
   const effectiveWorkspaceId =
-    board?.workspaceId ?? storeWorkspaceId ?? wsStoreWorkspaceId ?? null;
-
-  const workspacesQuery = useQuery<WorkspaceSummary[]>({
-    queryKey: queryKeys.workspaces.list(),
-    queryFn: ({ signal }) => authApi.getWorkspaces(signal),
-    enabled: Boolean(effectiveWorkspaceId),
-    staleTime: 60_000,
-  });
+    board?.workspaceId ?? fallbackWorkspaceId ?? null;
 
   const labelsQuery = useQuery<BoardLabelResponse[]>({
     queryKey: effectiveBoardId
@@ -195,7 +228,11 @@ export function useAgileBoardContext(
     workspaceRole,
     canManageAutomation,
     isBoardArchived,
-    isLoadingBoard: boardQuery.isLoading && Boolean(effectiveBoardId),
+    isLoadingBoard:
+      (!explicitBoardId &&
+        ((!knownWorkspaceId && workspacesQuery.isLoading) ||
+          fallbackBoardsQuery.isLoading)) ||
+      (boardQuery.isLoading && Boolean(effectiveBoardId)),
     onSelectSubNav,
     onBackToBoard,
     onOpenTask,

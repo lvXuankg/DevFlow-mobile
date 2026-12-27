@@ -185,7 +185,7 @@ export function ChatWebhooksScreen() {
                   <AppText variant="cardTitle" tone="primary">
                     {destination.label}
                   </AppText>
-                  <AppText variant="bodySmall" tone="muted" numberOfLines={1}>
+                  <AppText variant="bodySmall" tone="muted" numberOfLines={1} ellipsizeMode="middle">
                     {`${copy.platforms[destination.platform] ?? destination.platform} · ${destination.maskedUrl}`}
                   </AppText>
                 </View>

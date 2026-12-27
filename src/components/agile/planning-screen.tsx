@@ -41,18 +41,28 @@ import type {
   SprintUnfinishedAction,
 } from '@/types/agile';
 
+function formatShortIsoDate(isoDate: string, locale: 'vi' | 'en'): string {
+  const parts = isoDate.slice(0, 10).split('-');
+  if (parts.length !== 3) {
+    return isoDate;
+  }
+  const [, month, day] = parts;
+  return locale === 'vi' ? `${day}/${month}` : `${month}/${day}`;
+}
+
 function formatSprintCountdown(
   startDate: string | null,
   endDate: string | null,
   copy: ReturnType<typeof useAgileCopy>,
+  locale: 'vi' | 'en',
 ): string {
   if (!startDate && !endDate) {
     return copy.planning.noDates;
   }
   const range =
     startDate && endDate
-      ? `${startDate.slice(5).replace('-', '/')} – ${endDate.slice(5).replace('-', '/')}`
-      : (endDate ?? startDate ?? '');
+      ? `${formatShortIsoDate(startDate, locale)} – ${formatShortIsoDate(endDate, locale)}`
+      : formatShortIsoDate(endDate ?? startDate ?? '', locale);
 
   if (!endDate) {
     return range;
@@ -506,7 +516,7 @@ export function PlanningScreen({ boardId }: PlanningScreenProps) {
                     <View style={styles.badgeRow}>
                       <Badge label={copy.planning.activeSprint} tone="brand" size="sm" dot />
                       <AppText variant="microCaption" tone="muted" style={styles.tabular}>
-                        {formatSprintCountdown(activeSprint.startDate, activeSprint.endDate, copy)}
+                        {formatSprintCountdown(activeSprint.startDate, activeSprint.endDate, copy, locale)}
                       </AppText>
                     </View>
                     <AppText variant="headingSmall" tone="primary" style={styles.sprintTitle}>
@@ -679,7 +689,7 @@ export function PlanningScreen({ boardId }: PlanningScreenProps) {
                           {sprint.name}
                         </AppText>
                         <AppText variant="microCaption" tone="muted" style={styles.tabular}>
-                          {formatSprintCountdown(sprint.startDate, sprint.endDate, copy)} ·{' '}
+                          {formatSprintCountdown(sprint.startDate, sprint.endDate, copy, locale)} ·{' '}
                           {sprint.totalTaskCount} {copy.common.tasksShort} ·{' '}
                           {sprint.totalStoryPoints} {copy.common.pointsShort}
                         </AppText>
