@@ -33,6 +33,7 @@ import { getErrorMessage } from '@/lib/error-messages';
 import { ApiError } from '@/lib/problem-detail';
 import { queryKeys } from '@/lib/query-keys';
 import { taskApi } from '@/lib/task-api';
+import { useSyncStore } from '@/stores/sync-store';
 import { COMPONENT_RADIUS, FONT_FAMILIES, RADIUS, SPACING, useDevFlowTheme } from '@/theme';
 import type { ColumnStatusCategory } from '@/types/board';
 import type { Phase3TaskDetailTabKey } from '@/types/phase3-contracts';
@@ -191,6 +192,8 @@ function TaskDetailShellContent({
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
+  const syncState = useSyncStore((state) => state.syncState);
+  const previousSyncStateRef = useRef(syncState);
   const isValidId = true;
 
   const [activeTab, setActiveTab] = useState<Phase3TaskDetailTabKey>(initialTab);
@@ -273,6 +276,16 @@ function TaskDetailShellContent({
     },
     [isValidId, normalizedId, queryClient, t],
   );
+
+  useEffect(() => {
+    const previous = previousSyncStateRef.current;
+    previousSyncStateRef.current = syncState;
+    const recovered =
+      (previous === 'offline' || previous === 'error') && syncState === 'online';
+    if (recovered && loadError && !taskState) {
+      void fetchTaskLatest({ resetDraft: true });
+    }
+  }, [fetchTaskLatest, loadError, syncState, taskState]);
 
   useEffect(() => {
     const controller = new AbortController();

@@ -71,6 +71,8 @@ Chạy bản web của app ở khung 375×812, nối với cùng backend:
 | Sau khi cold-start offline rồi có mạng lại, banner tắt nhưng màn hình lỗi không tự tải lại và `user.id` vẫn rỗng | mobile (`auth-store.ts`, `root-hosts.tsx`) |
 | Deep link `devflow://reset-password?token=...` khi đang đăng nhập bị đẩy về Hộp thư | mobile (`deep-link-navigation.ts`) |
 | Tải lại `/board/reports` (hoặc `/planning`, `/automation`) không có `?boardId=` không tự nạp workspace/board mặc định và thiếu `workspaceRole` | mobile (`use-agile-board-context.ts`) |
+| Thông báo `burndownZeroPointsHint` dùng `<Badge>` 1 dòng làm tràn mép phải thẻ Burndown trên web 390px | mobile (`agile-charts.tsx`) |
+| Mở thẳng thẻ công việc lúc mất mạng rồi có mạng lại không tự tải lại lỗi | mobile (`task-detail-shell.tsx`) |
 | Ô gợi ý checklist AI dùng 1 dòng khiến chữ bị cuộn ngang khó đọc | mobile (`ai-checklist-sheet.tsx`) |
 | Ngày sprint ở màn Kế hoạch hiển thị `MM/DD` cả khi dùng tiếng Việt | mobile (`planning-screen.tsx`) |
 | Chip mức ưu tiên trong Rule Builder và danh sách trường thay đổi ở feed Hoạt động còn tiếng Anh (`comments`, `assigneeId`, `assigneeIds`...) | mobile (`rule-builder-sheet.tsx`, `task-comments-tab.tsx`, `vi.ts`, `en.ts`) |
@@ -89,7 +91,13 @@ Chạy bản web của app ở khung 375×812, nối với cùng backend:
     - HTTP `412 Precondition Failed` (`task-changed`) với `If-Match` cũ; tải tệp MinIO S3 (`presign` -> `PUT` -> `confirm` -> hiển thị -> `DELETE /api/v1/attachments/{id}`); tạo & thu hồi PAT (`dfp_...` + `.mcp.json`); lời mời workspace qua Mailpit (`devflow://invite?token=...`); `devflow://reset-password?token=...` khi đã đăng nhập; `devflow://verify-email?token=...` mở màn Kích hoạt tài khoản; Webhook chat Slack che URL bí mật (`…/****Y000`) và đã dọn sạch dữ liệu thử.
     - **Offline cold-start -> tự động khôi phục:** tắt `tcp:8080` trước khi mở app -> giữ nguyên phiên đăng nhập + hiện banner `Đang kết nối lại...`; khôi phục `tcp:8080` -> banner tắt và Hộp thư tự tải lại (`1 · Rủi ro · T-003`) mà không cần bấm `Thử lại`.
     - Đổi sang tiếng Anh (`en`) hoạt động ổn trên Bảng việc, Tự động hóa (`New Rule`, `Templates (2)`), sau đó trả lại tiếng Việt (`vi`).
-  - **Kiểm tra bản Expo Web xuất tĩnh (`.expo/web-qa`, Playwright Chrome):** Quét 13 route × 3 cấu hình (`light`, `dark`, `en`) không còn tái hiện lỗi hydration `#418` trên luồng render tĩnh chưa đăng nhập (chỉ có CORS `http://localhost:4173` -> `:8080`). Đã sửa tận gốc lỗi reload `/board/reports` bằng `workspacesQuery` + fallback board trong `use-agile-board-context.ts` và thêm unit test.
+  - **Kiểm tra bản Expo Web xuất tĩnh (`.expo/web-qa`, Playwright Chrome):** Quét 13 route × 3 cấu hình (`light`, `dark`, `en`) và kiểm thử **đã đăng nhập qua proxy CORS tạm (`localhost:5173` → `:8080`)**: F5 reload trực tiếp `/board/reports`, `/board/planning`, `/board/automation` không kèm `?boardId=` đều tự nạp `Sprint 12 Mobile` và quyền `OWNER` (`Quy tắc mới`); **0 lỗi console / 0 lỗi hydration `#418`** ở cả `light authed` và `dark unauth`.
+  - **Kiểm tra bổ sung Batch 8 (HONOR LGN-LX2):**
+    - Chat Webhook `ellipsizeMode="middle"` giữ hiển thị 4 ký tự cuối (`Slack · https://hook...ices/…/****Y000`), đã xóa webhook thử.
+    - Tạo & xóa thành công Custom Field `Environment` (`SELECT`, `1 lựa chọn`).
+    - Quy tắc Automation `QA Move Done High` trigger thật khi `PATCH /api/v1/tasks/{id}/move` sang `Done`, `Nhật ký chạy` hiển thị `SUCCESS | 27/12 18:20 | Độ sâu 0/3`, đã xóa quy tắc thử và trả `T-004` về `In Progress`.
+    - Mở và hủy an toàn modal bật 2FA/TOTP trên màn `Bảo mật và thiết bị`.
+    - Xác minh tiếng Anh trên máy thật: `Plan` hiển thị `12/27 – 01/09`, `New Rule` hiển thị `Low | Medium | High | Urgent`; đã trả về `Tiếng Việt`.
 - **Lưu ý build Android trên Windows:** Đường dẫn `D:\project-tren-truong\DevFlow-mobile` vượt `MAX_PATH` 260 ký tự với Ninja 1.10.2 (CMake 3.22.1) ở `react-native-reanimated` và `RNGestureHandlerDetectorShadowNode.cpp.o`. Đã workaround cục bộ trong thư mục git-ignore `android/` (`buildStagingDirectory = D:/cx/<slug>` + rút gọn object dir `gh_sn`).
 - Nhận push FCM từ xa trên máy thật (cần Firebase `google-services.json` và `extra.eas.projectId`).
 - Hoàn tất callback GitHub OAuth sau bước Authorize (cần tài khoản/OAuth App test và bấm Authorize).
@@ -98,8 +106,8 @@ Chạy bản web của app ở khung 375×812, nối với cùng backend:
 
 ## 6. Tồn đọng đã biết
 
-- Phần quản trị board, chi tiết task và form tạo board còn khoảng 385 chuỗi chỉ có tiếng Việt (đếm loại trừ `dev-kit-preview.tsx`; tổng 472 dòng).
-- Lỗi hydration React #418 chưa tái hiện lại khi quét 13 route tĩnh (`light`, `dark`, `en`) trên Chrome; cần theo dõi thêm nếu xuất hiện khi đã đăng nhập trên web.
-- Tải lại `/board/reports` không kèm `?boardId=` đã được sửa trong `use-agile-board-context.ts` (đã thêm unit test); nên xác minh thêm trên web dev origin được phép CORS (`:3000` / `:5173`).
+- **Chưa diễn được xung đột 412 trên giao diện app do hạn chế USB reverse:** `adb reverse --remove tcp:8080` không ngắt socket keep-alive cũ của OkHttp (nên lưu online thẳng lên server), còn cold-start offline vào thẳng deep link `T-004` chưa thấy cache đĩa nạp trước (đã sửa phần tự retry khi có mạng lại ở `task-detail-shell.tsx`; kịch bản 412/outbox đã pass ở unit test `m019-offline-outbox.test.tsx` và API `412` thật).
+- **Lỗi tràn chữ ở thẻ Burndown (`burndownZeroPointsHint`) trên web 390px:** đã sửa trong `agile-charts.tsx`.
+- Khoảng 385 dòng chuỗi cứng tiếng Việt ngoài `dev-kit-preview.tsx` (tập trung ở `task-progress-files-tab.tsx`, `board-insights-screen.tsx`, `board-custom-fields-screen.tsx`, `board-labels-screen.tsx`, `board-settings-screen.tsx`, `board-export-screen.tsx`).
 - `AppendixDRouteMatrix.java` bên repo `DevFlow` (`T-085`) vẫn còn thiếu 3 route M-022 ở chế độ split gateway (monolith `:8080` phục vụ bình thường).
 - Ngắt kết nối repository không xóa webhook phía GitHub; chủ repository phải tự xóa.
