@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
@@ -71,6 +72,7 @@ function BacklogTaskRow({
   testID,
 }: BacklogRowProps) {
   const { colors } = useDevFlowTheme();
+  const { t } = useTranslation();
   const copy = useAgileCopy();
   const translateY = useSharedValue(0);
 
@@ -125,6 +127,14 @@ function BacklogTaskRow({
       : item.priority === 'MEDIUM'
         ? 'warning'
         : 'neutral';
+  const priorityLabel =
+    item.priority === 'URGENT'
+      ? t('taskDetail.priority.urgent')
+      : item.priority === 'HIGH'
+        ? t('taskDetail.priority.high')
+        : item.priority === 'LOW'
+          ? t('taskDetail.priority.low')
+          : t('taskDetail.priority.medium');
 
   return (
     <Animated.View
@@ -165,14 +175,14 @@ function BacklogTaskRow({
           <AppText variant="monoKey" tone="muted">
             {item.taskKey}
           </AppText>
-          <Badge label={item.priority} tone={priorityTone} size="sm" />
+          <Badge label={priorityLabel} tone={priorityTone} size="sm" />
           <Badge
             label={`${item.storyPoints ?? 0} ${copy.common.pointsShort}`}
             tone="info"
             size="sm"
           />
           {item.blocked ? (
-            <Badge label="Blocked" tone="danger" size="sm" icon="Ban" />
+            <Badge label={t('taskDetail.blocked')} tone="danger" size="sm" icon="Ban" />
           ) : null}
           <AvatarGroup
             people={buildAssigneeAvatars(item, (userId) =>

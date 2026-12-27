@@ -66,6 +66,8 @@ export function AppText({
   return (
     <RNText
       maxFontSizeMultiplier={maxFontSizeMultiplier}
+      textBreakStrategy="simple"
+      android_hyphenationFrequency="none"
       style={[
         typographyStyle,
         { color: resolvedColor },
