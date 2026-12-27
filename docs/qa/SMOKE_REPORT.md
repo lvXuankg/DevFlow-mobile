@@ -1,8 +1,8 @@
 # Báo cáo Smoke Test — M-022
 
-- **Ngày chạy:** 2026-12-25
-- **Kết quả:** **95/95 bước tự động đạt** trên backend thật, chạy với database riêng. Các mục cần thiết bị hoặc dịch vụ bên ngoài **chưa kiểm** (mục 5).
-- **Backend:** repo `DevFlow`, nhánh `feature/M-022-mobile-parity-apis` (tách từ `develop` @ `f8c7b41`), migration tới `V51`.
+- **Ngày chạy:** 2026-12-25 (bổ sung kiểm máy thật & backend hợp nhất ngày 2026-12-27)
+- **Kết quả:** **95/95 bước tự động** ngày 25/12; chạy lại trên `develop` @ `17e229a` đạt **93/94** trong 1 lượt (`T-40..42` đạt với `NOTIFICATION_WEBHOOK_SECRET_KEY`) và **1/1 `T-51` MFA recovery code** đạt khi chạy độc lập sau cửa sổ rate limit 5 login/phút. Đã kiểm trực tiếp trên máy thật **HONOR LGN-LX2** (Android 15 / API 35, `720x1610`). Các mục cần development build / dịch vụ ngoài **chưa kiểm** (mục 5).
+- **Backend:** repo `DevFlow`, nhánh `develop` @ `17e229a` (đã merge PR #128 và #129), migration tới `V66`.
 - **Mobile:** nhánh `feature/M-022-feature-parity-verification`.
 
 Báo cáo trước (M-020) bị chặn vì volume `devflow_pgdata` lệch checksum migration `V43`. Lần này dùng PostgreSQL, Mailpit và MinIO tạm thời, không đụng tới volume đó.
@@ -59,10 +59,15 @@ Chạy bản web của app ở khung 375×812, nối với cùng backend:
 | Ngày giờ hiển thị theo ngôn ngữ máy, không theo ngôn ngữ app | mobile |
 | Phiên không tên của máy khác bị ghi là "Thiết bị hiện tại" | mobile |
 | Cảnh báo khóa tài khoản và nhãn đọc màn hình lẫn tiếng Việt khi dùng tiếng Anh | mobile |
+| Cắt chữ trên Android Fabric (`Đăng nh...`, `DevFlo`, `Quên mật`...) sau khi đổi state/theme | mobile (`text.tsx`) |
+| Avatar Kanban hiển thị `P(` thay vì `PU` khi nối `(Tôi)` vào tên | mobile (`avatar.tsx`) |
+| Cắt `KHÔN...` / tách chữ `KHÔN / G HẠN` ở `font_scale=1.3` trên Việc của tôi | mobile (`my-tasks-screen.tsx`) |
+| Cắt nhãn `Tự động ...`, `Tiến độ, tệp...` và `21/12/2026 – 03/...` trên màn 360dp | mobile (`board-sub-nav.tsx`, `task-detail-shell.tsx`, `board-timeline-view.tsx`) |
+| Badge ưu tiên/chặn (`HIGH`/`URGENT`/`MEDIUM`/`Blocked`) còn tiếng Anh ở màn Kế hoạch | mobile (`backlog-reorder-list.tsx`) |
 
-## 5. Chưa kiểm
+## 5. Chưa kiểm & kết quả máy thật
 
-- Android Emulator, máy thật, vùng an toàn thật và cỡ chữ lớn của hệ thống.
+- **Đã kiểm trên máy thật HONOR LGN-LX2 (Android 15, API 35, `720x1610`, Expo Go SDK 58):** Đăng nhập sai/đúng, Inbox, Kanban, Danh sách, Tiến độ, Lịch, Kế hoạch, Báo cáo, Tự động hóa, Việc của tôi (`Bị chặn` + `timeZone`), Tìm kiếm, Chi tiết task (`<timeout> &`, `<script>literal</script>`, checklist, liên kết chặn), Nhãn, AI Chat STOMP live, Thành viên, Kết nối GitHub, Đồng bộ GitHub, Nhật ký hoạt động, Webhook chat, PAT & MCP, Thông báo, Hồ sơ & Giao diện (Light/Dark, VI/EN), Bảo mật và thiết bị, Đăng xuất trên PostgreSQL, banner `Đang kết nối lại...`, và `font_scale=1.3` (còn ellipsis nhẹ ở nhãn tab/KPI phụ khi phóng to `1.3x`).
 - Nhận push trên máy thật (cần development build).
 - Đăng nhập và liên kết GitHub trọn vẹn, gồm quay lại app qua `devflow://` (cần GitHub OAuth App và development build).
 - AI với nhà cung cấp thật: lần chạy này dùng câu trả lời dự phòng có sẵn của backend.
