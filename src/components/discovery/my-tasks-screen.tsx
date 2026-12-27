@@ -323,7 +323,9 @@ export function MyTasksScreen({
             <AppText
               variant="eyebrow"
               color={overdue ? colors.dangerFg : colors.textMuted}
-              numberOfLines={1}>
+              align="center"
+              maxFontSizeMultiplier={1.1}
+              numberOfLines={dateTile.hasDate ? 1 : 2}>
               {dateTile.month}
             </AppText>
           </View>
@@ -731,17 +733,18 @@ const styles = StyleSheet.create({
     gap: SPACING.md,
   },
   timelineLeft: {
-    width: 48,
+    width: 56,
     alignItems: 'center',
   },
   dateTile: {
-    width: 48,
+    width: 56,
     minHeight: 48,
     borderRadius: RADIUS.md,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 4,
+    paddingHorizontal: 2,
   },
   timelineLine: {
     width: 1.5,

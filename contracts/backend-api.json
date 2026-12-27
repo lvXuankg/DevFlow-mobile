@@ -2705,6 +2705,9 @@
         "dueTo": {
           "required": false
         },
+        "timeZone": {
+          "required": false
+        },
         "blocked": {
           "required": false
         },
