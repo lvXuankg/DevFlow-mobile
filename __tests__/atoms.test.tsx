@@ -116,6 +116,8 @@ describe('DevFlow Dawn Atoms & Primitives', () => {
       expect(getInitials('Nguyễn Minh Anh')).toBe('NA');
       expect(getInitials('Lê Xuân')).toBe('LX');
       expect(getInitials('An')).toBe('AN');
+      expect(getInitials('Phone QA User (Tôi)')).toBe('PU');
+      expect(getInitials('Ada Lovelace (You)')).toBe('AL');
       expect(getInitials('   ')).toBe('?');
     });
 

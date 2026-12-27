@@ -40,9 +40,12 @@ const AVATAR_TONE_KEYS: Record<
 };
 
 export function getInitials(name: string): string {
-  const parts = name
-    .trim()
+  const cleaned = name
+    .replace(/\([^)]*\)/g, ' ')
+    .trim();
+  const parts = (cleaned.length > 0 ? cleaned : name.trim())
     .split(/\s+/)
+    .map((part) => part.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ''))
     .filter((part) => part.length > 0);
 
   if (parts.length === 0) {

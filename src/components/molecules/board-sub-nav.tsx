@@ -144,7 +144,8 @@ const styles = StyleSheet.create({
     gap: SPACING.xxs,
   },
   segment: {
-    flex: 1,
+    flexGrow: 1,
+    flexShrink: 1,
     minWidth: 0,
     height: 36,
     borderRadius: COMPONENT_RADIUS.pill,
@@ -154,8 +155,8 @@ const styles = StyleSheet.create({
   },
   segmentLabel: {
     fontFamily: FONT_FAMILIES.sansSemiBold,
-    fontSize: 13,
-    lineHeight: 18,
+    fontSize: 12,
+    lineHeight: 16,
     textAlign: 'center',
   },
 });

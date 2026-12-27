@@ -219,7 +219,11 @@ export function BoardTimelineView({
     setAnchorDate(toLocalDayStart(new Date()));
   };
 
-  const rangeLabel = formatDateRangeLabel(window.fromDate, window.toDate, locale);
+  const sameYear = window.fromDate.getFullYear() === window.toDate.getFullYear();
+  const rangeLabel =
+    !sameYear && locale === 'vi'
+      ? `${String(window.fromDate.getDate()).padStart(2, '0')}/${String(window.fromDate.getMonth() + 1).padStart(2, '0')}/${String(window.fromDate.getFullYear()).slice(-2)} – ${String(window.toDate.getDate()).padStart(2, '0')}/${String(window.toDate.getMonth() + 1).padStart(2, '0')}/${String(window.toDate.getFullYear()).slice(-2)}`
+      : formatDateRangeLabel(window.fromDate, window.toDate, locale);
   const errorMessage =
     getErrorMessage(scheduleQuery.error) ?? t('errors.unknown');
 
@@ -732,6 +736,7 @@ const styles = StyleSheet.create({
   },
   rangeLabel: {
     flex: 1,
+    fontSize: 13,
     textAlign: 'center',
   },
   todayChip: {
