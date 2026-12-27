@@ -324,6 +324,7 @@ export function MyTasksScreen({
               variant="eyebrow"
               color={overdue ? colors.dangerFg : colors.textMuted}
               align="center"
+              maxFontSizeMultiplier={1.1}
               numberOfLines={dateTile.hasDate ? 1 : 2}>
               {dateTile.month}
             </AppText>
