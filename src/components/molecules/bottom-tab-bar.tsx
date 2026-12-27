@@ -145,9 +145,11 @@ export function BottomTabBar({
               <AppText
                 variant="microCaption"
                 color={foregroundColor}
+                align="center"
                 numberOfLines={1}
                 ellipsizeMode="tail"
-                maxFontSizeMultiplier={1.3}>
+                maxFontSizeMultiplier={1.3}
+                style={styles.tabLabel}>
                 {item.label}
               </AppText>
             </Pressable>
@@ -192,6 +194,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 2,
+  },
+  tabLabel: {
+    width: '100%',
   },
   unreadDot: {
     width: 6,

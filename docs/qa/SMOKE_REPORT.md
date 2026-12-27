@@ -64,12 +64,22 @@ Chạy bản web của app ở khung 375×812, nối với cùng backend:
 | Cắt `KHÔN...` / tách chữ `KHÔN / G HẠN` ở `font_scale=1.3` trên Việc của tôi | mobile (`my-tasks-screen.tsx`) |
 | Cắt nhãn `Tự động ...`, `Tiến độ, tệp...` và `21/12/2026 – 03/...` trên màn 360dp | mobile (`board-sub-nav.tsx`, `task-detail-shell.tsx`, `board-timeline-view.tsx`) |
 | Badge ưu tiên/chặn (`HIGH`/`URGENT`/`MEDIUM`/`Blocked`) còn tiếng Anh ở màn Kế hoạch | mobile (`backlog-reorder-list.tsx`) |
+| Cold-start `devflow://notifications` báo `Unmatched Route`, `devflow://tasks/<id>` push đúp 2 modal và cảnh báo `modal` đầu stack | mobile (`+native-intent.tsx`, `_layout.tsx`) |
+| Deep link `devflow://boards/...` và `devflow://notifications` điều hướng bên dưới modal đang mở | mobile (`deep-link-navigation.ts`) |
+| Cắt chữ trên Android Fabric ở native APK (`DevFlo`, `Tiếp tục với GitHub`, `Hộp t...`, `Bả...`, email `selectable` bị cắt) | mobile (`login.tsx`, `button.tsx`, `bottom-tab-bar.tsx`, `board-sub-nav.tsx`, `profile-screen.tsx`) |
 
 ## 5. Chưa kiểm & kết quả máy thật
 
 - **Đã kiểm trên máy thật HONOR LGN-LX2 (Android 15, API 35, `720x1610`, Expo Go SDK 58):** Đăng nhập sai/đúng, Inbox, Kanban, Danh sách, Tiến độ, Lịch, Kế hoạch, Báo cáo, Tự động hóa, Việc của tôi (`Bị chặn` + `timeZone`), Tìm kiếm, Chi tiết task (`<timeout> &`, `<script>literal</script>`, checklist, liên kết chặn), Nhãn, AI Chat STOMP live, Thành viên, Kết nối GitHub, Đồng bộ GitHub, Nhật ký hoạt động, Webhook chat, PAT & MCP, Thông báo, Hồ sơ & Giao diện (Light/Dark, VI/EN), Bảo mật và thiết bị, Đăng xuất trên PostgreSQL, banner `Đang kết nối lại...`, và `font_scale=1.3` (còn ellipsis nhẹ ở nhãn tab/KPI phụ khi phóng to `1.3x`).
-- Nhận push trên máy thật (cần development build).
-- Đăng nhập và liên kết GitHub trọn vẹn, gồm quay lại app qua `devflow://` (cần GitHub OAuth App và development build).
+- **Đã kiểm trên APK debug native (`npx expo run:android`, `io.devflow.mobile`, HONOR LGN-LX2):**
+  - Toàn bộ deep link `devflow://` chưa đăng nhập (`oauth/github/callback` cancelled/link-required/state-mismatch, `verify-email`, `reset-password`, `invite`, guard `tasks/<id>`).
+  - Chrome Custom Tab GitHub OAuth PKCE mở màn `Authorize DevFlow Local` thật (`code_challenge_method=S256`, `state`); bấm Back hủy an toàn (chưa bấm Authorize trên tài khoản GitHub cá nhân).
+  - Cold-start `devflow://notifications` mở thẳng Thông báo (1), cold-start `devflow://tasks/<id>` mở T-001 (0 cảnh báo `modal`, bấm `×` 1 lần đóng về `Sprint 12 Mobile`), warm `devflow://boards/<id>` và `devflow://notifications` đóng modal rồi điều hướng đúng màn, URL lạ `devflow://does-not-exist/abc` fallback an toàn về Cho bạn.
+  - Quyền `POST_NOTIFICATIONS` có trong merged manifest (`granted=false` mặc định), `ExpoFirebaseMessagingService` và `NotificationsService` đã đăng ký; màn `Bảo mật và thiết bị` hiển thị đầy đủ sinh trắc học (`Face ID / Vân tay`), 2FA và thiết bị đang đăng nhập.
+  - `logcat` 0 lỗi `FATAL`/`Uncaught`/`Unmatched Route`; Google Password Manager autofill hoạt động native khi đăng nhập.
+- **Lưu ý build Android trên Windows:** Đường dẫn `D:\project-tren-truong\DevFlow-mobile` vượt `MAX_PATH` 260 ký tự với Ninja 1.10.2 (CMake 3.22.1) ở `react-native-reanimated` và `RNGestureHandlerDetectorShadowNode.cpp.o`. Đã workaround cục bộ trong thư mục git-ignore `android/` (`buildStagingDirectory = D:/cx/<slug>` + rút gọn object dir `gh_sn`).
+- Nhận push FCM từ xa trên máy thật (cần Firebase `google-services.json` và `extra.eas.projectId`).
+- Hoàn tất callback GitHub OAuth sau bước Authorize (cần tài khoản/OAuth App test và bấm Authorize).
 - AI với nhà cung cấp thật: lần chạy này dùng câu trả lời dự phòng có sẵn của backend.
 - Gửi tin tới Slack, Discord hoặc Teams thật.
 

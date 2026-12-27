@@ -154,6 +154,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   segmentLabel: {
+    alignSelf: 'stretch',
     fontFamily: FONT_FAMILIES.sansSemiBold,
     fontSize: 12,
     lineHeight: 16,

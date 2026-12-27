@@ -78,6 +78,43 @@ export function resolveAuthGuardRedirect({
 export interface DeepLinkRouterAdapter {
   push: (href: Href) => void;
   replace: (href: Href) => void;
+  canDismiss?: () => boolean;
+  dismissAll?: () => void;
+}
+
+/**
+ * Converts an allowlisted `ParsedDeepLink` into a route path string for Expo Router's
+ * `+native-intent` hook. Sensitive tokens stay strictly in RAM behind opaque `*Key` params.
+ */
+export function parsedDeepLinkToPath(parsed: ParsedDeepLink): string {
+  switch (parsed.kind) {
+    case 'verify-email':
+      return parsed.tokenKey
+        ? `/(auth)/verify-email?tokenKey=${encodeURIComponent(parsed.tokenKey)}`
+        : '/(auth)/verify-email';
+    case 'reset-password':
+      return parsed.tokenKey
+        ? `/(auth)/reset-password?tokenKey=${encodeURIComponent(parsed.tokenKey)}`
+        : '/(auth)/reset-password';
+    case 'oauth-github': {
+      const qs = new URLSearchParams();
+      if (parsed.codeKey) qs.set('codeKey', parsed.codeKey);
+      if (parsed.stateKey) qs.set('stateKey', parsed.stateKey);
+      if (parsed.error) qs.set('error', parsed.error);
+      const query = qs.toString();
+      return query ? `/(auth)/oauth/github?${query}` : '/(auth)/oauth/github';
+    }
+    case 'invite':
+      return parsed.tokenKey
+        ? `/(auth)/invite?tokenKey=${encodeURIComponent(parsed.tokenKey)}`
+        : '/(auth)/invite';
+    case 'task-detail':
+      return `/tasks/${encodeURIComponent(parsed.taskId)}`;
+    case 'board':
+      return `/(tabs)/board?boardId=${encodeURIComponent(parsed.boardId)}`;
+    case 'notifications':
+      return '/(tabs)/inbox/notifications';
+  }
 }
 
 /**
@@ -125,6 +162,12 @@ export function deepLinkToHref(parsed: ParsedDeepLink): Href {
   }
 }
 
+function dismissOpenModalsIfAny(router: DeepLinkRouterAdapter): void {
+  if (router.canDismiss?.()) {
+    router.dismissAll?.();
+  }
+}
+
 /**
  * Navigates to a validated `ParsedDeepLink` and synchronizes workspace state when applicable.
  * Never logs raw URLs or tokens.
@@ -135,12 +178,14 @@ export function navigateToParsedDeepLink(
   options: { inAuthGroup?: boolean } = {},
 ): void {
   if (parsed.kind === 'board') {
+    dismissOpenModalsIfAny(router);
     useWorkspaceStore.getState().setActiveBoard(parsed.boardId);
     router.replace(deepLinkToHref(parsed));
     return;
   }
 
   if (parsed.kind === 'notifications') {
+    dismissOpenModalsIfAny(router);
     if (options.inAuthGroup) {
       router.replace(deepLinkToHref(parsed));
     } else {
@@ -163,6 +208,7 @@ export function navigateToParsedDeepLink(
   }
 
   if (parsed.kind === 'oauth-github') {
+    dismissOpenModalsIfAny(router);
     const targetHref = deepLinkToHref(parsed);
     if (options.inAuthGroup) {
       router.replace(targetHref);
@@ -172,5 +218,6 @@ export function navigateToParsedDeepLink(
     return;
   }
 
+  dismissOpenModalsIfAny(router);
   router.push(deepLinkToHref(parsed));
 }

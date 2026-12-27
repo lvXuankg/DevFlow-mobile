@@ -488,11 +488,13 @@ const styles = StyleSheet.create({
   heroWordmark: {
     position: 'absolute',
     left: 23,
+    right: 23,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
   },
   wordmarkText: {
+    flex: 1,
     fontSize: 23,
     lineHeight: 30,
   },
