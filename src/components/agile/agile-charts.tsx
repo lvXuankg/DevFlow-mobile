@@ -166,12 +166,13 @@ export function BurndownChartCard({
       ) : (
         <>
           {isZeroPoints ? (
-            <Badge
-              label={copy.reports.burndownZeroPointsHint}
-              tone="warning"
-              size="sm"
-              testID={`${testID}-zero-points`}
-            />
+            <View
+              style={[styles.zeroPointsNote, { backgroundColor: colors.warningBg }]}
+              testID={`${testID}-zero-points`}>
+              <AppText variant="microCaption" tone="warning">
+                {copy.reports.burndownZeroPointsHint}
+              </AppText>
+            </View>
           ) : null}
 
           <View style={styles.svgWrap} testID={`${testID}-svg-wrap`}>
@@ -734,6 +735,12 @@ const styles = StyleSheet.create({
   },
   svgWrap: {
     width: '100%',
+  },
+  zeroPointsNote: {
+    alignSelf: 'stretch',
+    paddingHorizontal: SPACING.sm,
+    paddingVertical: SPACING.xs,
+    borderRadius: RADIUS.sm,
   },
   emptyBox: {
     minHeight: 72,
