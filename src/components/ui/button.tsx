@@ -189,9 +189,11 @@ export function Button({
         <AppText
           variant={sizeSpec.textVariant}
           color={variantPalette.foregroundColor}
+          align="center"
           numberOfLines={1}
           ellipsizeMode="tail"
-          maxFontSizeMultiplier={1.3}>
+          maxFontSizeMultiplier={1.3}
+          style={process.env.EXPO_OS === 'android' ? styles.androidLabel : undefined}>
           {resolvedText}
         </AppText>
       ) : (
@@ -221,5 +223,9 @@ const styles = StyleSheet.create({
   },
   autoWidth: {
     alignSelf: 'flex-start',
+  },
+  androidLabel: {
+    // Gives Android OEM font engines room for trailing custom-TTF glyph overhangs.
+    paddingHorizontal: 10,
   },
 });

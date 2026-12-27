@@ -11,6 +11,7 @@ import type { ReactElement } from 'react';
 import { StyleSheet } from 'react-native';
 import * as SafeAreaContext from 'react-native-safe-area-context';
 
+import { redirectSystemPath } from '@/app/+native-intent';
 import { TopAppBar } from '@/components/molecules';
 import {
   LocaleSelector,
@@ -20,6 +21,7 @@ import {
 } from '@/components/shell';
 import { changeAppLanguage } from '@/i18n';
 import { clearDeepLinkSecrets, parseDeepLink } from '@/lib/deep-links';
+import * as githubAccountFlow from '@/lib/github-account-flow';
 import { useAuthStore } from '@/stores/auth-store';
 import { useLocaleStore } from '@/stores/locale-store';
 import { useSyncStore } from '@/stores/sync-store';
@@ -236,6 +238,63 @@ describe('M-002 Navigation Shell', () => {
       const parsedVerify = parseDeepLink('devflow://verify-email?token=super-secret-verify-token');
       expect(parsedVerify?.kind).toBe('verify-email');
       expect(JSON.stringify(parsedVerify)).not.toContain('super-secret-verify-token');
+    });
+
+    it('dismisses open modals before navigating to non-modal deep links', () => {
+      const parsedNotifs = parseDeepLink('devflow://notifications');
+      expect(parsedNotifs).not.toBeNull();
+
+      const router = {
+        push: jest.fn(),
+        replace: jest.fn(),
+        canDismiss: jest.fn(() => true),
+        dismissAll: jest.fn(),
+      };
+
+      navigateToParsedDeepLink(parsedNotifs!, router);
+      expect(router.canDismiss).toHaveBeenCalledTimes(1);
+      expect(router.dismissAll).toHaveBeenCalledTimes(1);
+      expect(router.push).toHaveBeenCalledWith('/(tabs)/inbox/notifications');
+    });
+
+    it('rewrites devflow:// intents in +native-intent without leaking secrets or matching unmatched routes', () => {
+      expect(
+        redirectSystemPath({ path: 'devflow://notifications', initial: true }),
+      ).toBe('/(tabs)/inbox/notifications');
+
+      expect(
+        redirectSystemPath({ path: 'devflow://tasks/t-123', initial: true }),
+      ).toBe('/tasks/t-123');
+
+      expect(
+        redirectSystemPath({ path: 'devflow://boards/board-z', initial: false }),
+      ).toBe('/(tabs)/board?boardId=board-z');
+      expect(useWorkspaceStore.getState().activeBoardId).toBe('board-z');
+
+      const verifyPath = redirectSystemPath({
+        path: 'devflow://verify-email?token=secret-native-token',
+        initial: true,
+      });
+      expect(verifyPath).toMatch(/^\/\(auth\)\/verify-email\?tokenKey=/);
+      expect(verifyPath).not.toContain('secret-native-token');
+
+      expect(
+        redirectSystemPath({ path: 'devflow://does-not-exist/abc', initial: false }),
+      ).toBe('/');
+
+      jest.spyOn(githubAccountFlow, 'isGitHubAccountFlowInFlight').mockReturnValue(true);
+      expect(
+        redirectSystemPath({
+          path: 'devflow://oauth/github/callback?code=abc&state=xyz',
+          initial: false,
+        }),
+      ).toBe('');
+      expect(
+        redirectSystemPath({
+          path: 'devflow://oauth/github/callback?code=abc&state=xyz',
+          initial: true,
+        }),
+      ).toBe('/');
     });
 
     it('skips TopAppBar top safe-area inset while GlobalSyncBannerHost is visible (offline/error)', async () => {

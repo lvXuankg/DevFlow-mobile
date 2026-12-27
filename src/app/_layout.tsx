@@ -3,10 +3,9 @@ import '@/i18n';
 
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { useFonts } from 'expo-font';
-import * as Linking from 'expo-linking';
 import { Stack, useRootNavigationState, useRouter, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -18,11 +17,8 @@ import {
   GlobalSyncBannerHost,
   GlobalUndoToastHost,
   MfaFlowHost,
-  navigateToParsedDeepLink,
   resolveAuthGuardRedirect,
 } from '@/components/shell';
-import { parseDeepLink, type ParsedDeepLink } from '@/lib/deep-links';
-import { isGitHubAccountFlowInFlight } from '@/lib/github-account-flow';
 import { clearPersistedQueryCache, offlinePersistOptions } from '@/lib/offline-cache';
 import { startOfflineSyncEngine } from '@/lib/offline-sync-engine';
 import { queryClient } from '@/lib/query-client';
@@ -60,16 +56,16 @@ function resetPhase4PerUserStores(): void {
   resetAiChatStore();
 }
 
+export const unstable_settings = {
+  anchor: '(tabs)',
+};
+
 function RootNavigationShell({ isAppReady }: { isAppReady: boolean }) {
   const { colors } = useDevFlowTheme();
   const router = useRouter();
   const segments = useSegments();
   const rootNavigationState = useRootNavigationState();
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
-
-  const pendingDeepLinkRef = useRef<ParsedDeepLink | null>(null);
-  const [deepLinkRevision, setDeepLinkRevision] = useState(0);
-  const previousAuthenticatedRef = useRef(isAuthenticated);
 
   const isNavigationReady = Boolean(rootNavigationState?.key);
 
@@ -94,54 +90,7 @@ function RootNavigationShell({ isAppReady }: { isAppReady: boolean }) {
   }, [isAppReady, isAuthenticated]);
 
   useEffect(() => {
-    if (previousAuthenticatedRef.current && !isAuthenticated) {
-      pendingDeepLinkRef.current = null;
-    }
-    previousAuthenticatedRef.current = isAuthenticated;
-  }, [isAuthenticated]);
-
-  useEffect(() => {
-    let active = true;
-
-    const handleIncomingUrl = (rawUrl: string | null) => {
-      if (!active || !rawUrl || isGitHubAccountFlowInFlight()) {
-        return;
-      }
-      const parsed = parseDeepLink(rawUrl);
-      if (!parsed) {
-        return;
-      }
-      pendingDeepLinkRef.current = parsed;
-      setDeepLinkRevision((rev) => rev + 1);
-    };
-
-    void Linking.getInitialURL()
-      .then((initialUrl) => {
-        handleIncomingUrl(initialUrl);
-      })
-      .catch(() => {});
-
-    const subscription = Linking.addEventListener('url', ({ url }) => {
-      handleIncomingUrl(url);
-    });
-
-    return () => {
-      active = false;
-      subscription.remove();
-    };
-  }, []);
-
-  useEffect(() => {
     if (!isAppReady || !isNavigationReady) {
-      return;
-    }
-
-    const pending = pendingDeepLinkRef.current;
-    if (pending && (!pending.requiresAuth || isAuthenticated)) {
-      pendingDeepLinkRef.current = null;
-      navigateToParsedDeepLink(pending, router, {
-        inAuthGroup: segments[0] === '(auth)',
-      });
       return;
     }
 
@@ -153,7 +102,7 @@ function RootNavigationShell({ isAppReady }: { isAppReady: boolean }) {
     if (redirectHref) {
       router.replace(redirectHref);
     }
-  }, [isAppReady, isNavigationReady, isAuthenticated, deepLinkRevision, router, segments]);
+  }, [isAppReady, isNavigationReady, isAuthenticated, router, segments]);
 
   return (
     <View style={[styles.shell, { backgroundColor: colors.bgCanvas }]}>

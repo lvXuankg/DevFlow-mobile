@@ -208,7 +208,7 @@ export function ProfileScreen() {
                 {displayName}
               </AppText>
               {user?.email ? (
-                <AppText selectable variant="bodySmall" tone="muted" numberOfLines={1}>
+                <AppText selectable variant="bodySmall" tone="muted">
                   {user.email}
                 </AppText>
               ) : null}
