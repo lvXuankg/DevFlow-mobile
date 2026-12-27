@@ -66,6 +66,8 @@ export interface AuthState {
   lastDisplayName: string | null;
   lastAvatarUrl: string | null;
   hydrate: () => Promise<void>;
+  /** Best-effort reload of `/auth/me` after recovering from an offline cold start. */
+  refreshCurrentUser: () => Promise<void>;
   setSession: (response: AuthResponse) => Promise<void>;
   /** Applies an updated profile of the signed-in user without touching tokens. */
   updateUser: (user: UserSummary) => Promise<void>;
@@ -320,7 +322,29 @@ export const useAuthStore = create<AuthState>((set, get) => {
           isLocked: false,
           isHydrated: true,
         });
-      } catch {
+      } catch (error) {
+        const isAuthRejected =
+          error instanceof ApiError && (error.status === 401 || error.status === 403);
+        if (!isAuthRejected) {
+          // Keep tokens, persisted query cache, and offline outbox intact across offline/5xx launches.
+          useSyncStore.getState().setSyncState('offline');
+          set({
+            ...profileState,
+            status: 'authenticated',
+            user: lastProfile
+              ? {
+                  id: '',
+                  email: lastProfile.maskedEmail,
+                  fullName: lastProfile.displayName,
+                  avatarUrl: lastProfile.avatarUrl,
+                }
+              : null,
+            isAuthenticated: true,
+            isLocked: false,
+            isHydrated: true,
+          });
+          return;
+        }
         await Promise.allSettled([
           tokenStorage.clearTokens(),
           stompClient.disconnectAndClear(),
@@ -328,6 +352,44 @@ export const useAuthStore = create<AuthState>((set, get) => {
         resetPerUserState(true);
         set({
           ...profileState,
+          status: 'unauthenticated',
+          user: null,
+          isAuthenticated: false,
+          isLocked: false,
+          isHydrated: true,
+        });
+      }
+    },
+
+    async refreshCurrentUser() {
+      if (!get().isAuthenticated) {
+        return;
+      }
+      try {
+        const user = await authApi.getCurrentUser();
+        const profile = toLastProfile(user);
+        await persistLastProfile(profile);
+        if (!get().isAuthenticated) {
+          return;
+        }
+        set({
+          user,
+          lastMaskedEmail: profile.maskedEmail,
+          lastDisplayName: profile.displayName,
+          lastAvatarUrl: profile.avatarUrl,
+        });
+      } catch (error) {
+        const isAuthRejected =
+          error instanceof ApiError && (error.status === 401 || error.status === 403);
+        if (!isAuthRejected) {
+          return;
+        }
+        await Promise.allSettled([
+          tokenStorage.clearTokens(),
+          stompClient.disconnectAndClear(),
+        ]);
+        resetPerUserState(true);
+        set({
           status: 'unauthenticated',
           user: null,
           isAuthenticated: false,

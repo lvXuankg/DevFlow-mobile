@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import {
@@ -82,7 +83,16 @@ function RuleBuilderSheetContent({
   testID = 'rule-builder-sheet',
 }: RuleBuilderSheetProps) {
   const { colors } = useDevFlowTheme();
+  const { t } = useTranslation();
   const copy = useAgileCopy();
+  const priorityLabel = (priority: string) =>
+    priority === 'URGENT'
+      ? t('taskDetail.priority.urgent')
+      : priority === 'HIGH'
+        ? t('taskDetail.priority.high')
+        : priority === 'LOW'
+          ? t('taskDetail.priority.low')
+          : t('taskDetail.priority.medium');
 
   const [name, setName] = useState(rule?.name ?? '');
   const [enabled, setEnabled] = useState(rule?.enabled ?? true);
@@ -350,7 +360,7 @@ function RuleBuilderSheetContent({
               {TASK_PRIORITIES.map((p) =>
                 renderChip(
                   p,
-                  p,
+                  priorityLabel(p),
                   triggerDraft.priority === p,
                   () => setTriggerDraft((prev) => ({ ...prev, priority: p })),
                   `${testID}-trigger-priority-${p}`,
@@ -432,7 +442,7 @@ function RuleBuilderSheetContent({
               {TASK_PRIORITIES.map((p) =>
                 renderChip(
                   p,
-                  p,
+                  priorityLabel(p),
                   actionDraft.priority === p,
                   () => setActionDraft((prev) => ({ ...prev, priority: p })),
                   `${testID}-action-priority-${p}`,

@@ -19,9 +19,12 @@ import {
   navigateToParsedDeepLink,
   resolveAuthGuardRedirect,
 } from '@/components/shell';
+import { authApi } from '@/lib/api-client';
 import { changeAppLanguage } from '@/i18n';
 import { clearDeepLinkSecrets, parseDeepLink } from '@/lib/deep-links';
 import * as githubAccountFlow from '@/lib/github-account-flow';
+import { ApiError } from '@/lib/problem-detail';
+import { tokenStorage } from '@/lib/token-storage';
 import { useAuthStore } from '@/stores/auth-store';
 import { useLocaleStore } from '@/stores/locale-store';
 import { useSyncStore } from '@/stores/sync-store';
@@ -217,6 +220,69 @@ describe('M-002 Navigation Shell', () => {
           isDev: false,
         }),
       ).toBeNull();
+
+      expect(
+        resolveAuthGuardRedirect({
+          isAuthenticated: true,
+          segments: ['(auth)', 'reset-password'],
+          isDev: false,
+        }),
+      ).toBeNull();
+    });
+
+    it('keeps tokens on offline hydrate failure, reloads profile on recovery, and clears on 401', async () => {
+      jest.spyOn(tokenStorage, 'getTokens').mockResolvedValue({
+        accessToken: 'acc-offline',
+        refreshToken: 'ref-offline',
+      });
+      const clearTokensSpy = jest
+        .spyOn(tokenStorage, 'clearTokens')
+        .mockResolvedValue(undefined);
+      jest
+        .spyOn(authApi, 'getCurrentUser')
+        .mockRejectedValueOnce(new ApiError('Network unavailable', 0, { code: 'NETWORK_ERROR', status: 0 }));
+
+      useAuthStore.setState({
+        status: 'hydrating',
+        user: null,
+        isAuthenticated: false,
+        isLocked: false,
+        isHydrated: false,
+      });
+
+      await act(async () => {
+        await useAuthStore.getState().hydrate();
+      });
+
+      expect(useAuthStore.getState().isAuthenticated).toBe(true);
+      expect(useAuthStore.getState().isHydrated).toBe(true);
+      expect(useSyncStore.getState().syncState).toBe('offline');
+      expect(clearTokensSpy).not.toHaveBeenCalled();
+
+      jest.spyOn(authApi, 'getCurrentUser').mockResolvedValueOnce({
+        id: 'u-recovered',
+        email: 'qa@devflow.local',
+        fullName: 'QA User',
+        avatarUrl: null,
+      });
+
+      await act(async () => {
+        await useAuthStore.getState().refreshCurrentUser();
+      });
+
+      expect(useAuthStore.getState().user?.id).toBe('u-recovered');
+      expect(useAuthStore.getState().isAuthenticated).toBe(true);
+
+      jest
+        .spyOn(authApi, 'getCurrentUser')
+        .mockRejectedValueOnce(new ApiError('Unauthorized', 401, { code: 'UNAUTHORIZED', status: 401 }));
+
+      await act(async () => {
+        await useAuthStore.getState().hydrate();
+      });
+
+      expect(clearTokensSpy).toHaveBeenCalledTimes(1);
+      expect(useAuthStore.getState().isAuthenticated).toBe(false);
     });
 
     it('routes board deep link and updates activeBoardId without leaking secrets', () => {

@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { UndoToast } from '@/components/molecules';
 import { OfflineSyncBanner, resolveOfflineBannerMode } from '@/components/offline/sync-banner';
 import { applyRealtimeNotificationToCache } from '@/lib/notifications-realtime';
+import { runOutboxSync } from '@/lib/offline-sync-engine';
 import {
   resolvePushNotificationRoute,
   unregisterCurrentPushDevice,
@@ -26,6 +27,7 @@ function useRootRuntimeHosts(): void {
   const rootNavigationState = useRootNavigationState();
 
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const syncState = useSyncStore((state) => state.syncState);
   const isLocked = useAuthStore((state) => {
     const authState = state as typeof state & {
       isLocked?: boolean;
@@ -38,6 +40,7 @@ function useRootRuntimeHosts(): void {
   const isNavigationReadyRef = useRef(isNavigationReady);
   const pendingPushRouteRef = useRef<Href | null>(null);
   const previousAuthenticatedRef = useRef(isAuthenticated);
+  const previousSyncStateRef = useRef(syncState);
 
   useEffect(() => {
     isNavigationReadyRef.current = isNavigationReady;
@@ -49,6 +52,25 @@ function useRootRuntimeHosts(): void {
     }
     previousAuthenticatedRef.current = isAuthenticated;
   }, [isAuthenticated]);
+
+  useEffect(() => {
+    const previousSyncState = previousSyncStateRef.current;
+    previousSyncStateRef.current = syncState;
+    const recovered =
+      (previousSyncState === 'offline' || previousSyncState === 'error') &&
+      syncState === 'online';
+    if (!recovered || !isAuthenticated || isLocked) {
+      return;
+    }
+    if (!useAuthStore.getState().user?.id) {
+      void useAuthStore.getState().refreshCurrentUser();
+    }
+    void queryClient.refetchQueries({
+      type: 'active',
+      predicate: (query) => query.state.status === 'error',
+    });
+    void runOutboxSync({ trigger: 'reconnect' });
+  }, [isAuthenticated, isLocked, queryClient, syncState]);
 
   useEffect(() => {
     return registerBeforeSignOutHook(async () => {
