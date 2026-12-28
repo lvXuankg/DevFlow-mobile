@@ -273,6 +273,7 @@ function AttachmentLightboxBody({
                 label={`${zoomPercent}%`}
                 tone={zoomPercent > 100 ? 'brand' : 'neutral'}
                 size="sm"
+                style={styles.zoomBadge}
                 testID={`${testID}-zoom-badge`}
               />
             ) : null}
@@ -571,6 +572,9 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  zoomBadge: {
+    alignSelf: 'center',
   },
   zoomContainer: {
     alignItems: 'center',

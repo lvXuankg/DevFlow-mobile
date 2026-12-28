@@ -89,6 +89,10 @@ Chạy bản web của app ở khung 375×812, nối với cùng backend:
 | Không nối được máy chủ rồi mở lại app: các cột đã lưu bị xóa khỏi máy, `SCR-34` ghi "0 cột" | mobile (`offline-cache.ts`, `offline-cache-summary.ts`) |
 | Mở thẻ khi mất mạng chỉ thấy màn lỗi và mã `122a4051`, dù thẻ đã lưu trên máy | mobile (`task-detail-shell.tsx`) |
 | Banner mất mạng hiện ra thì thanh Lưu bị đẩy xuống sau bàn phím, không bấm được | mobile (`keyboard-avoiding-content.tsx`) |
+| Sheet thêm liên kết (`MOD-24`) gửi từ khóa rỗng ngay khi mở, backend từ chối dưới 3 ký tự nên luôn báo "Không thể tải danh sách thẻ" | mobile (`add-dependency-sheet.tsx`) |
+| Tên trường thô (`assigneeIds`...) ở nhật ký và mã trạng thái CI tiếng Anh (`CI: failure`) ở tab Mã nguồn, chi tiết lượt kiểm tra, tóm tắt AI; nhãn đọc màn hình `1 active` ở nhóm người đang xem bảng | mobile (`changed-field-labels.ts`, `ci-status-meta.ts`, `board-workspace-screen.tsx`) |
+| Đã đăng xuất mà mở thẳng màn khóa sinh trắc học thì vẫn thấy tên và email rút gọn của người dùng trước | mobile (`deep-link-navigation.ts`: chuyển về màn đăng nhập) |
+| Nhãn `100%` lệch lên mép trên ở trình xem ảnh (`MOD-26`); nút ở màn chặn lỗi lệch trái | mobile (`attachment-lightbox-modal.tsx`, `route-error-boundary.tsx`) |
 
 ## 5. Chưa kiểm & kết quả máy thật
 
@@ -105,7 +109,12 @@ Chạy bản web của app ở khung 375×812, nối với cùng backend:
   - Thời gian tương đối ("Vừa xong", "8 phút trước"), chip `7 ngày / 14 ngày / 21 ngày` ở form Sprint, nhãn loại và ưu tiên trong sheet mẫu, sheet lặp lại.
   - Mở sheet chia nhỏ việc bằng AI (`MOD-37`, chưa bấm tạo) và tạm ẩn thông báo (`MOD-06`, chưa bấm áp dụng).
 - **Kiểm trên máy tính ngày 28/12, code cuối:** typecheck đạt, lint 0 lỗi, Jest 659/659, `expo export` đạt cho Android, web và iOS.
-- **Chưa mở trên máy:** khóa sinh trắc học, chẩn đoán rủi ro và lỗi CI (`MOD-04`, `MOD-05`), chi tiết lượt kiểm tra PR (`MOD-27`), màn chặn lỗi (error boundary).
+- **Quét sáng và tối ngày 28/12 (cùng máy, tiếng Việt):**
+  - 28 màn sau đăng nhập và các màn chưa đăng nhập (đăng nhập, đăng ký, quên mật khẩu, đặt lại, xác minh email, lời mời, lỗi GitHub OAuth), cùng phần lớn hộp thoại `MOD-04..44`, mỗi nơi chụp cả hai giao diện và đo độ tương phản chữ. Chỗ tương phản thấp còn lại là nút đang tắt.
+  - Chẩn đoán rủi ro và lỗi CI (`MOD-04`, `MOD-05`). Chi tiết lượt kiểm tra PR (`MOD-27`) dùng **dữ liệu giả lập** qua proxy, chưa thử với PR thật có CI lỗi.
+  - Màn chặn lỗi: tạm cho màn thẻ ném lỗi. **Thử lại** mở lại thẻ, **Về trang chính** về Hộp thư. Chưa chụp lại sau khi căn giữa nút.
+  - Bàn phím không che ô nhập ở `MOD-24`, thêm mục checklist, tên nhãn mới, tên bảng và khung nhắc tên.
+- **Chưa kiểm trên máy:** mở khóa bằng vân tay (mới xem giao diện), Turnstile (`MOD-02`, cần khóa thật). `MOD-01`, `MOD-03` và `MOD-44` chưa chụp đủ cả sáng và tối trong đợt quét này.
 
 - **Đã kiểm trên máy thật HONOR LGN-LX2 (Android 15, API 35, `720x1610`, Expo Go SDK 58):** Đăng nhập sai/đúng, Inbox, Kanban, Danh sách, Tiến độ, Lịch, Kế hoạch, Báo cáo, Tự động hóa, Việc của tôi (`Bị chặn` + `timeZone`), Tìm kiếm, Chi tiết task (`<timeout> &`, `<script>literal</script>`, checklist, liên kết chặn), Nhãn, AI Chat STOMP live, Thành viên, Kết nối GitHub, Đồng bộ GitHub, Nhật ký hoạt động, Webhook chat, PAT & MCP, Thông báo, Hồ sơ & Giao diện (Light/Dark, VI/EN), Bảo mật và thiết bị, Đăng xuất trên PostgreSQL, banner `Đang kết nối lại...`, và `font_scale=1.3` (còn ellipsis nhẹ ở nhãn tab/KPI phụ khi phóng to `1.3x`).
 - **Đã kiểm trên APK debug native (`npx expo run:android`, `io.devflow.mobile`, HONOR LGN-LX2):**

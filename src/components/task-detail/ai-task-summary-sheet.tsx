@@ -1,3 +1,5 @@
+import type { TFunction } from 'i18next';
+import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 
 import { AiProposalStatus } from '@/components/ai-chat/ai-proposal-status';
@@ -5,6 +7,7 @@ import { BottomSheetShell } from '@/components/molecules';
 import { AppText, Button } from '@/components/ui';
 import { useAiToolsCopy } from '@/i18n/ai-tools-copy';
 import { requestTaskSummary, useAiProposal } from '@/lib/ai-tools-api';
+import { resolveCiStatusMeta } from '@/lib/ci-status-meta';
 import { SPACING } from '@/theme';
 import type { AiSummaryGitContext, AiTaskSummary } from '@/types/ai-tools';
 
@@ -58,6 +61,7 @@ export function AiTaskSummarySheet({
 
 function SummaryBody({ summary, testID }: { summary: AiTaskSummary; testID: string }) {
   const { summary: copy } = useAiToolsCopy();
+  const { t } = useTranslation();
   const notes = [
     copy.comments(summary.includedCommentCount, summary.totalCommentCount),
     summary.selectionStrategy === 'NEWEST_FIRST' ? copy.newestOnly : null,
@@ -71,7 +75,7 @@ function SummaryBody({ summary, testID }: { summary: AiTaskSummary; testID: stri
       <Section title={copy.openQuestions} lines={summary.openQuestions} bulleted />
       <Section title={copy.nextActions} lines={summary.nextActions} bulleted />
       {summary.gitContext ? (
-        <Section title={copy.git} lines={gitLines(summary.gitContext, copy)} />
+        <Section title={copy.git} lines={gitLines(summary.gitContext, copy, t)} />
       ) : null}
       <AppText variant="microCaption" tone="muted" testID={`${testID}-coverage`}>
         {notes.join(' ')}
@@ -83,6 +87,7 @@ function SummaryBody({ summary, testID }: { summary: AiTaskSummary; testID: stri
 function gitLines(
   git: AiSummaryGitContext,
   copy: ReturnType<typeof useAiToolsCopy>['summary'],
+  t: TFunction,
 ): string[] {
   const lines = [`${copy.commits(git.commitCount)} · ${copy.pullRequests(git.prCount, git.openPrCount)}`];
   if (git.latestCommitShortSha) {
@@ -91,8 +96,8 @@ function gitLines(
   if (git.primaryPrNumber !== null) {
     lines.push(`PR #${git.primaryPrNumber} ${git.primaryPrTitle ?? ''}`.trim());
   }
-  const ci = git.ciConclusion ?? git.ciStatus;
-  if (ci) {
+  if (git.ciConclusion ?? git.ciStatus) {
+    const ci = resolveCiStatusMeta(git.ciStatus, git.ciConclusion, t).label;
     lines.push(`CI: ${ci}${git.ciStaleForLatestCommit ? `. ${copy.staleCi}` : ''}`);
   }
   return lines;

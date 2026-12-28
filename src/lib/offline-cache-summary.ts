@@ -15,13 +15,16 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
 
-/** Counts list items in a cached payload (`T[]`, `{content}`, `{items}`, `{tasks}`). */
+/** Counts list items in a cached payload (`T[]`, `{content}`, `{items}`, `{tasks}`, infinite `{pages}`). */
 export function countCachedItems(data: unknown): number {
   if (Array.isArray(data)) {
     return data.length;
   }
   if (!isRecord(data)) {
     return 0;
+  }
+  if (Array.isArray(data.pages)) {
+    return data.pages.reduce<number>((total, page) => total + countCachedItems(page), 0);
   }
   for (const field of ['content', 'items', 'tasks', 'columns'] as const) {
     const value = data[field];

@@ -817,7 +817,7 @@ describe('M-012 Task Collaboration (SCR-19, SCR-20, MOD-25, MOD-27)', () => {
       });
 
       expect(getByText('PR #48 · feat/oauth-pkce')).toBeTruthy();
-      expect(getByText('3 commits')).toBeTruthy();
+      expect(getByText('3 commit')).toBeTruthy();
 
       // The check id (55501) is not a workflow run id: the failed run of the head commit is sent.
       await fireEvent.press(getByTestId('task-gitci-tab-suggest-fix'));

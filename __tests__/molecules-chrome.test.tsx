@@ -368,7 +368,7 @@ describe('DevFlow Dawn Chrome & Overlay Molecules', () => {
             visible
             title="Xóa thẻ công việc?"
             body="Thao tác này không thể hoàn tác sau khi xác nhận."
-            cancelLabel="Huỷ"
+            cancelLabel="Hủy"
             confirmLabel="Xóa thẻ"
             onCancel={onCancel}
             onConfirm={onConfirm}

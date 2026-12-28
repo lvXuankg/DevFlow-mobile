@@ -67,6 +67,7 @@ function ErrorBoundaryScreen({
             variant="ghost"
             size="sm"
             onPress={handleGoHome}
+            style={styles.homeButton}
             testID="route-error-home"
           />
         ) : null}
@@ -100,5 +101,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: SPACING.md,
     padding: SPACING.lg,
+  },
+  homeButton: {
+    alignSelf: 'center',
   },
 });

@@ -1568,7 +1568,7 @@ export function BoardWorkspaceScreen({
         <View style={styles.headerRightCluster}>
           {visiblePresenceIds.length > 0 ? (
             <View
-              accessibilityLabel={`${presenceUserIds.length} active`}
+              accessibilityLabel={t('nav.actions.boardViewers', { count: presenceUserIds.length })}
               testID="board-presence-stack"
               style={styles.presenceStack}>
               {visiblePresenceIds.map((userId, index) => {

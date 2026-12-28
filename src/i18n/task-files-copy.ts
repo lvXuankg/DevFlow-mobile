@@ -68,7 +68,7 @@ export interface TaskFilesCopy {
     searching: string;
     loadFailed: string;
     noMatch: string;
-    empty: string;
+    minChars: string;
   };
   lightbox: {
     zoomHint: string;
@@ -154,11 +154,11 @@ const vi: TaskFilesCopy = {
     title: 'Liên kết thẻ',
     blockedByHint: 'Chọn thẻ cần hoàn thành trước khi làm thẻ này.',
     blocksHint: 'Chọn thẻ đang chờ thẻ này hoàn thành.',
-    searchPlaceholder: 'Tìm thẻ trong bảng…',
+    searchPlaceholder: 'Tìm thẻ trong không gian làm việc…',
     searching: 'Đang tìm thẻ công việc…',
     loadFailed: 'Không thể tải danh sách thẻ. Vui lòng thử lại.',
     noMatch: 'Không tìm thấy thẻ phù hợp để liên kết.',
-    empty: 'Không còn thẻ khả dụng để liên kết.',
+    minChars: 'Nhập ít nhất 3 ký tự hoặc mã thẻ như T-104.',
   },
   lightbox: {
     zoomHint: 'Chạm đúp để phóng to hoặc thu nhỏ',
@@ -244,11 +244,11 @@ const en: TaskFilesCopy = {
     title: 'Link card',
     blockedByHint: 'Choose a card that must be done before this one.',
     blocksHint: 'Choose a card that is waiting on this one.',
-    searchPlaceholder: 'Search board cards…',
+    searchPlaceholder: 'Search workspace cards…',
     searching: 'Searching cards…',
     loadFailed: 'Unable to load cards. Try again.',
     noMatch: 'No matching cards to link.',
-    empty: 'No more cards available to link.',
+    minChars: 'Type at least 3 characters or a card key like T-104.',
   },
   lightbox: {
     zoomHint: 'Double-tap to zoom in or out',

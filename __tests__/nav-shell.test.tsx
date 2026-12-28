@@ -192,6 +192,15 @@ describe('M-002 Navigation Shell', () => {
       expect(
         resolveAuthGuardRedirect({
           isAuthenticated: false,
+          isLocked: false,
+          segments: ['(auth)', 'biometric-lock'],
+          isDev: false,
+        }),
+      ).toBe('/(auth)/login');
+
+      expect(
+        resolveAuthGuardRedirect({
+          isAuthenticated: false,
           segments: ['dev-kit'],
           isDev: true,
         }),

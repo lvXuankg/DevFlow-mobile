@@ -811,7 +811,7 @@ describe('M-006 SCR-10 Notification Center & Swipe + STOMP dedupe', () => {
       await fireEvent.press(getByTestId('notif-swipe-delete-notif-merged'));
       await waitFor(() => {
         expect(queryByTestId('notif-row-notif-merged')).toBeNull();
-        expect(useSyncStore.getState().undoToast?.message).toBe('Đã xoá thông báo');
+        expect(useSyncStore.getState().undoToast?.message).toBe('Đã xóa thông báo');
       });
       expect(mockApi.deleteNotification).not.toHaveBeenCalled();
 

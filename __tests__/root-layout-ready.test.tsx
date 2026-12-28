@@ -14,8 +14,12 @@ jest.mock('expo-font', () => ({
 
 jest.mock('expo-router', () => {
   const { View } = jest.requireActual('react-native');
-  const Stack = () => <View testID="root-stack" />;
-  Stack.Screen = () => null;
+  function Stack() {
+    return <View testID="root-stack" />;
+  }
+  Stack.Screen = function Screen() {
+    return null;
+  };
   return {
     DarkTheme: { colors: {} },
     DefaultTheme: { colors: {} },

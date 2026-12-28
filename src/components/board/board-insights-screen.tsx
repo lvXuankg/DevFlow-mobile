@@ -1,5 +1,6 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
   Pressable,
@@ -19,6 +20,7 @@ import { useBoardAdminCopy, type BoardAdminCopy } from '@/i18n/board-admin-copy'
 import { formatElapsedTime } from '@/i18n/formatters';
 import { boardApi } from '@/lib/board-api';
 import { subscribeToBoardRealtime } from '@/lib/board-realtime';
+import { formatChangedFields } from '@/lib/changed-field-labels';
 import { resolveErrorDescriptor } from '@/lib/error-messages';
 import { queryKeys } from '@/lib/query-keys';
 import { useLocaleStore } from '@/stores/locale-store';
@@ -114,6 +116,8 @@ export function BoardInsightsScreen({
   onBack,
   testID = 'board-insights-screen',
 }: BoardInsightsScreenProps) {
+  const { t } = useTranslation();
+  const chartRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const copy = useBoardAdminCopy();
   const locale = useLocaleStore((state) => state.locale);
   const { colors } = useDevFlowTheme();
@@ -566,7 +570,10 @@ export function BoardInsightsScreen({
                     </AppText>
                   ) : (
                     <ScrollView
+                      ref={chartRef}
                       horizontal
+                      // Newest days sit at the right edge: open the chart there.
+                      onContentSizeChange={() => chartRef.current?.scrollToEnd({ animated: false })}
                       showsHorizontalScrollIndicator={false}
                       contentContainerStyle={styles.chartScroll}>
                       {series.map((point) => {
@@ -709,7 +716,7 @@ export function BoardInsightsScreen({
                         </AppText>
                         {item.changedFields.length > 0 ? (
                           <AppText variant="microCaption" tone="muted">
-                            {copy.insights.changedFields} {item.changedFields.join(', ')}
+                            {copy.insights.changedFields} {formatChangedFields(item.changedFields, t)}
                           </AppText>
                         ) : null}
                         <View style={styles.activityMeta}>

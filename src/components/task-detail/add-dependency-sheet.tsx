@@ -6,6 +6,7 @@ import { BottomSheetShell } from '@/components/molecules/bottom-sheet-shell';
 import { AppText, Badge, Button, Icon, InputField, type BadgeTone } from '@/components/ui';
 import { translate } from '@/i18n';
 import { useTaskFilesCopy } from '@/i18n/task-files-copy';
+import { validateSearchQuery } from '@/lib/discovery-api';
 import { getErrorMessage } from '@/lib/error-messages';
 import { queryKeys } from '@/lib/query-keys';
 import { taskApi } from '@/lib/task-api';
@@ -86,13 +87,17 @@ function AddDependencySheetBody({
     return () => clearTimeout(handle);
   }, [searchText]);
 
-  const effectiveQuery = searchText.trim().length === 0 ? '' : debouncedQuery;
+  // The search endpoint rejects anything shorter than 3 characters, so an empty or
+  // short query shows a hint instead of a request that can only fail.
+  const canSearch = validateSearchQuery(searchText).valid;
+  const effectiveQuery = canSearch ? debouncedQuery : '';
+  const canRunQuery = canSearch && validateSearchQuery(effectiveQuery).valid;
 
   const searchQuery = useQuery({
     queryKey: queryKeys.tasks.search(workspaceId, effectiveQuery, 0, 20),
     queryFn: ({ signal }) =>
       taskApi.searchWorkspaceTasks(workspaceId, effectiveQuery, { page: 0, size: 20 }, signal),
-    enabled: visible && workspaceId.trim().length > 0,
+    enabled: visible && workspaceId.trim().length > 0 && canRunQuery,
     staleTime: 15_000,
   });
 
@@ -260,7 +265,14 @@ function AddDependencySheetBody({
         </View>
       ) : null}
 
-      {searchQuery.isLoading ? (
+      {!canSearch ? (
+        <View testID={`${testID}-hint`} style={styles.stateBox}>
+          <Icon name="Search" size={20} color={colors.textMuted} />
+          <AppText variant="bodySmall" tone="muted" align="center">
+            {copy.dependency.minChars}
+          </AppText>
+        </View>
+      ) : searchQuery.isLoading || !canRunQuery ? (
         <View testID={`${testID}-loading`} style={styles.stateBox}>
           <ActivityIndicator size="small" color={colors.brandPrimary} />
           <AppText variant="bodySmall" tone="muted">
@@ -278,6 +290,7 @@ function AddDependencySheetBody({
             size="sm"
             label={copy.common.retry}
             onPress={() => void searchQuery.refetch()}
+            style={styles.retryButton}
             testID={`${testID}-retry-search`}
           />
         </View>
@@ -285,9 +298,7 @@ function AddDependencySheetBody({
         <View testID={`${testID}-empty`} style={styles.stateBox}>
           <Icon name="Search" size={20} color={colors.textMuted} />
           <AppText variant="bodySmall" tone="muted" align="center">
-            {effectiveQuery.length > 0
-              ? copy.dependency.noMatch
-              : copy.dependency.empty}
+            {copy.dependency.noMatch}
           </AppText>
         </View>
       ) : (
@@ -377,6 +388,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: SPACING.sm,
+  },
+  retryButton: {
+    alignSelf: 'center',
   },
   resultsList: {
     gap: SPACING.sm,

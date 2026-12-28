@@ -679,7 +679,7 @@ describe('AddDependencySheet (MOD-24)', () => {
   });
 
   it('maps TASK_SELF_LINK and TASK_DEPENDENCY_CYCLE inline and keeps the sheet OPEN', async () => {
-    jest.spyOn(taskApi, 'searchWorkspaceTasks').mockResolvedValue({
+    const searchSpy = jest.spyOn(taskApi, 'searchWorkspaceTasks').mockResolvedValue({
       items: [
         {
           taskId: 'task-104',
@@ -736,6 +736,15 @@ describe('AddDependencySheet (MOD-24)', () => {
         />
       </Wrapper>,
     );
+
+    // The endpoint needs at least 3 characters: opening the sheet or typing 2 must not call it
+    expect(getByTestId('mod-24-add-dependency-sheet-hint')).toBeTruthy();
+    await fireEvent.changeText(getByTestId('mod-24-add-dependency-sheet-search'), 'ca');
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(searchSpy).not.toHaveBeenCalled();
+    expect(getByTestId('mod-24-add-dependency-sheet-hint')).toBeTruthy();
+
+    await fireEvent.changeText(getByTestId('mod-24-add-dependency-sheet-search'), 'cấu');
 
     // Self task excluded from search list
     const candidate = await findByTestId('mod-24-add-dependency-sheet-item-task-201');

@@ -21,6 +21,8 @@ export interface AvatarGroupProps {
 }
 
 const OVERLAP = 6;
+/** `xs` avatars are too small to lose 6px: the next one would cover the second initial. */
+const OVERLAP_XS = 3;
 
 /** Overlapping avatars with a "+n" counter for tasks with several assignees. */
 export function AvatarGroup({ people, size = 'sm', max = 3, testID, style }: AvatarGroupProps) {
@@ -49,7 +51,7 @@ export function AvatarGroup({ people, size = 'sm', max = 3, testID, style }: Ava
           uri={person.uri}
           size={size}
           tone={person.tone ?? 'indigo'}
-          style={index > 0 ? styles.overlap : undefined}
+          style={index > 0 ? (size === 'xs' ? styles.overlapXs : styles.overlap) : undefined}
         />
       ))}
       {hidden > 0 ? (
@@ -73,6 +75,9 @@ const styles = StyleSheet.create({
   },
   overlap: {
     marginLeft: -OVERLAP,
+  },
+  overlapXs: {
+    marginLeft: -OVERLAP_XS,
   },
   more: {
     marginLeft: 4,

@@ -1492,7 +1492,6 @@ const styles = StyleSheet.create({
   },
   metaRight: {
     flexShrink: 1,
-    textAlign: 'right',
   },
   ciFooter: {
     flexDirection: 'row',

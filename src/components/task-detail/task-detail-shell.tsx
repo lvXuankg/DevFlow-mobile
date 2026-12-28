@@ -777,7 +777,7 @@ function TaskDetailShellContent({
           {task ? (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={t('boardAdmin.menu.title')}
+              accessibilityLabel={t('taskDetail.moreOptions')}
               onPress={() => setMoreMenuOpen(true)}
               testID={`${testID}-more-button`}
               style={({ pressed }) => [

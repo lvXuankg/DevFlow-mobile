@@ -50,6 +50,7 @@ const EN_SINGULAR = {
     bulk: { modalTitle_one: 'Update {{count}} card' },
     timeline: { unscheduledTotal_one: '{{count}} unscheduled task reported on this board.' },
   },
+  gitci: { commitCount_one: '{{count}} commit' },
   taskDetail: { storyPoints_one: '{{count}} pt' },
 };
 

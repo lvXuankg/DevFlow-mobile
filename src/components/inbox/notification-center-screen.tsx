@@ -142,6 +142,8 @@ function SwipeableNotificationRow({
       friction={2}
       overshootRight={false}
       rightThreshold={36}
+      // Unread rows use a translucent tint in dark mode: keep the actions behind them hidden.
+      childrenContainerStyle={{ backgroundColor: colors.bgCanvas }}
       renderRightActions={() => (
         <View style={styles.swipeActionsRow}>
           <Pressable

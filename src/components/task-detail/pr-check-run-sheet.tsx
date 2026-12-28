@@ -1,10 +1,10 @@
-import type { TFunction } from 'i18next';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 
 import { BottomSheetShell } from '@/components/molecules';
-import { AppText, Badge, Button, Icon, type BadgeTone } from '@/components/ui';
+import { AppText, Badge, Button, Icon } from '@/components/ui';
+import { resolveCiStatusMeta } from '@/lib/ci-status-meta';
 import {
   openScopedGitHubCheckUrl,
   scopedGitHubCheckLink,
@@ -70,58 +70,6 @@ function resolveScopedCheckLink(
   return null;
 }
 
-function resolveCheckBadge(
-  status: string,
-  conclusion: string | null,
-  t: TFunction,
-): { tone: BadgeTone; label: string; isFailure: boolean } {
-  const normalized = (conclusion ?? status).toUpperCase();
-
-  switch (normalized) {
-    case 'SUCCESS':
-      return {
-        tone: 'success',
-        label: t('gitci.checkPassed'),
-        isFailure: false,
-      };
-    case 'FAILURE':
-    case 'FAILED':
-    case 'TIMED_OUT':
-    case 'ACTION_REQUIRED':
-    case 'STARTUP_FAILURE':
-      return {
-        tone: 'danger',
-        label: t('gitci.checkFailed'),
-        isFailure: true,
-      };
-    case 'RUNNING':
-    case 'IN_PROGRESS':
-    case 'QUEUED':
-    case 'PENDING':
-    case 'WAITING':
-      return {
-        tone: 'info',
-        label: t('gitci.checkRunning'),
-        isFailure: false,
-      };
-    case 'CANCELLED':
-    case 'SKIPPED':
-    case 'NEUTRAL':
-    case 'STALE':
-      return {
-        tone: 'neutral',
-        label: normalized,
-        isFailure: false,
-      };
-    default:
-      return {
-        tone: 'neutral',
-        label: conclusion ?? status,
-        isFailure: false,
-      };
-  }
-}
-
 /**
  * `MOD-27` PR Check Run detail sheet with strict SEC-10 scoped GitHub URL validation.
  * Invalid or cross-repo URLs disable the external link button and display a security note.
@@ -153,7 +101,7 @@ export function PrCheckRunSheet({
   }, [check, pr]);
 
   const badgeInfo = check
-    ? resolveCheckBadge(check.status, check.conclusion, t)
+    ? resolveCiStatusMeta(check.status, check.conclusion, t)
     : null;
 
   const canSuggestFix = Boolean(badgeInfo?.isFailure && onOpenSuggestedFix);
@@ -318,8 +266,7 @@ export function PrCheckRunSheet({
             <Button
               variant={canSuggestFix ? 'secondary' : 'primary'}
               size="lg"
-              leftIcon="GitHub"
-              rightIcon="ExternalLink"
+              leftIcon="ExternalLink"
               label={t('gitci.openOnGithub')}
               loading={openingGithub}
               disabled={safeLink === null}

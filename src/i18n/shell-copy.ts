@@ -84,7 +84,7 @@ const vi: ShellCopy = {
     close: 'Đóng',
     back: 'Quay lại',
     undo: 'Hoàn tác',
-    cancel: 'Huỷ',
+    cancel: 'Hủy',
     confirm: 'Xác nhận',
   },
   input: {

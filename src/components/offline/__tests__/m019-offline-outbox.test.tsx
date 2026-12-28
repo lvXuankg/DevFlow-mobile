@@ -235,6 +235,8 @@ describe('M-019 persisted query cache allowlist', () => {
       expect.objectContaining({ kind: 'myTasks', taskCount: 2 }),
     ]);
     expect(countCachedItems(null)).toBe(0);
+    // The My Tasks screen caches an infinite query.
+    expect(countCachedItems({ pages: [{ items: [{}, {}] }, { items: [{}] }], pageParams: [0, 1] })).toBe(3);
     client.clear();
   });
 });

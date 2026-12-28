@@ -58,7 +58,8 @@ export function resolveAuthGuardRedirect({
 
   if (!isAuthenticated) {
     if (rootSegment === '(auth)') {
-      return null;
+      // Nothing to unlock without a session; the screen would only show the last user's name.
+      return childSegment === 'biometric-lock' ? '/(auth)/login' : null;
     }
     if (isDev && rootSegment === 'dev-kit') {
       return null;

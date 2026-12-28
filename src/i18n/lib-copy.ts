@@ -15,7 +15,7 @@ const vi: LibCopy = {
   requestTimeout: 'Máy chủ phản hồi quá lâu. Vui lòng thử lại.',
   serverUnreachable: (baseUrl) =>
     `Không kết nối được máy chủ (${baseUrl}). Kiểm tra mạng hoặc EXPO_PUBLIC_API_URL.`,
-  cancel: 'Huỷ',
+  cancel: 'Hủy',
   defaultColumnNames: {
     TODO: 'Cần làm',
     IN_PROGRESS: 'Đang làm',

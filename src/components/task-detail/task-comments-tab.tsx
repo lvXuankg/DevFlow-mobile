@@ -40,6 +40,7 @@ import { AppText, Avatar, Button, Icon } from '@/components/ui';
 import { useDockedBottomPadding } from '@/hooks/use-keyboard-bottom-inset';
 import { useRestoredDraft } from '@/hooks/use-session-draft';
 import { formatElapsedTime } from '@/i18n';
+import { formatChangedFields } from '@/lib/changed-field-labels';
 import { getErrorMessage } from '@/lib/error-messages';
 import { ApiError } from '@/lib/problem-detail';
 import { queryKeys } from '@/lib/query-keys';
@@ -260,41 +261,8 @@ function formatActivityDescription(
     }
   }
   if (item.changedFields.length > 0) {
-    const activityFieldKeys: Record<string, string> = {
-      title: 'taskDetail.comments.activityFieldLabels.title',
-      description: 'taskDetail.comments.activityFieldLabels.description',
-      priority: 'taskDetail.comments.activityFieldLabels.priority',
-      comments: 'taskDetail.comments.activityFieldLabels.comments',
-      checklist: 'taskDetail.comments.activityFieldLabels.checklist',
-      dueDate: 'taskDetail.comments.activityFieldLabels.dueDate',
-      startDate: 'taskDetail.comments.activityFieldLabels.startDate',
-      storyPoints: 'taskDetail.comments.activityFieldLabels.storyPoints',
-      estimatedHours: 'taskDetail.comments.activityFieldLabels.estimatedHours',
-      assignees: 'taskDetail.comments.activityFieldLabels.assignees',
-      assignee: 'taskDetail.comments.activityFieldLabels.assignee',
-      assigneeId: 'taskDetail.comments.activityFieldLabels.assigneeId',
-      assigneeIds: 'taskDetail.comments.activityFieldLabels.assigneeIds',
-      labels: 'taskDetail.comments.activityFieldLabels.labels',
-      customFields: 'taskDetail.comments.activityFieldLabels.customFields',
-      columnId: 'taskDetail.comments.activityFieldLabels.columnId',
-      wipLimit: 'taskDetail.comments.activityFieldLabels.wipLimit',
-      archived: 'taskDetail.comments.activityFieldLabels.archived',
-      status: 'taskDetail.comments.activityFieldLabels.status',
-      attachments: 'taskDetail.comments.activityFieldLabels.attachments',
-      links: 'taskDetail.comments.activityFieldLabels.links',
-    };
-    const seen = new Set<string>();
-    const labels: string[] = [];
-    for (const field of item.changedFields) {
-      const key = activityFieldKeys[field];
-      const label = key ? t(key as never) : field;
-      if (!seen.has(label)) {
-        seen.add(label);
-        labels.push(label);
-      }
-    }
     return t('taskDetail.comments.activityUpdatedFields', {
-      fields: labels.join(', '),
+      fields: formatChangedFields(item.changedFields, t),
     });
   }
   if (item.resourceLabel && item.resourceLabel.trim().length > 0) {
