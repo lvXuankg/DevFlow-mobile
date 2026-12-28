@@ -110,11 +110,11 @@ Chạy bản web của app ở khung 375×812, nối với cùng backend:
   - Mở sheet chia nhỏ việc bằng AI (`MOD-37`, chưa bấm tạo) và tạm ẩn thông báo (`MOD-06`, chưa bấm áp dụng).
 - **Kiểm trên máy tính ngày 28/12, code cuối:** typecheck đạt, lint 0 lỗi, Jest 659/659, `expo export` đạt cho Android, web và iOS.
 - **Quét sáng và tối ngày 28/12 (cùng máy, tiếng Việt):**
-  - 28 màn sau đăng nhập và các màn chưa đăng nhập (đăng nhập, đăng ký, quên mật khẩu, đặt lại, xác minh email, lời mời, lỗi GitHub OAuth), cùng phần lớn hộp thoại `MOD-04..44`, mỗi nơi chụp cả hai giao diện và đo độ tương phản chữ. Chỗ tương phản thấp còn lại là nút đang tắt.
+  - 28 màn sau đăng nhập và các màn chưa đăng nhập (đăng nhập, đăng ký, quên mật khẩu, đặt lại, xác minh email, lời mời, lỗi GitHub OAuth), cùng phần lớn hộp thoại `MOD-01..44`, mỗi nơi chụp cả hai giao diện và đo độ tương phản chữ. Chỗ tương phản thấp còn lại là nút đang tắt.
   - Chẩn đoán rủi ro và lỗi CI (`MOD-04`, `MOD-05`). Chi tiết lượt kiểm tra PR (`MOD-27`) dùng **dữ liệu giả lập** qua proxy, chưa thử với PR thật có CI lỗi.
   - Màn chặn lỗi: tạm cho màn thẻ ném lỗi. **Thử lại** mở lại thẻ, **Về trang chính** về Hộp thư. Chưa chụp lại sau khi căn giữa nút.
   - Bàn phím không che ô nhập ở `MOD-24`, thêm mục checklist, tên nhãn mới, tên bảng và khung nhắc tên.
-- **Chưa kiểm trên máy:** mở khóa bằng vân tay (mới xem giao diện), Turnstile (`MOD-02`, cần khóa thật). `MOD-01`, `MOD-03` và `MOD-44` chưa chụp đủ cả sáng và tối trong đợt quét này.
+- **Chưa kiểm trên máy:** mở khóa bằng vân tay (mới xem giao diện), Turnstile (`MOD-02`, cần khóa thật).
 
 - **Đã kiểm trên máy thật HONOR LGN-LX2 (Android 15, API 35, `720x1610`, Expo Go SDK 58):** Đăng nhập sai/đúng, Inbox, Kanban, Danh sách, Tiến độ, Lịch, Kế hoạch, Báo cáo, Tự động hóa, Việc của tôi (`Bị chặn` + `timeZone`), Tìm kiếm, Chi tiết task (`<timeout> &`, `<script>literal</script>`, checklist, liên kết chặn), Nhãn, AI Chat STOMP live, Thành viên, Kết nối GitHub, Đồng bộ GitHub, Nhật ký hoạt động, Webhook chat, PAT & MCP, Thông báo, Hồ sơ & Giao diện (Light/Dark, VI/EN), Bảo mật và thiết bị, Đăng xuất trên PostgreSQL, banner `Đang kết nối lại...`, và `font_scale=1.3` (còn ellipsis nhẹ ở nhãn tab/KPI phụ khi phóng to `1.3x`).
 - **Đã kiểm trên APK debug native (`npx expo run:android`, `io.devflow.mobile`, HONOR LGN-LX2):**
