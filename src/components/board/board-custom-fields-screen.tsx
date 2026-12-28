@@ -19,6 +19,7 @@ import { Icon } from '@/components/ui/icon';
 import { InputField } from '@/components/ui/input-field';
 import { AppText } from '@/components/ui/text';
 import { ToggleSwitch } from '@/components/ui/toggle-switch';
+import { useBoardAdminCopy, type BoardAdminCopy } from '@/i18n/board-admin-copy';
 import { boardApi } from '@/lib/board-api';
 import { subscribeToBoardRealtime } from '@/lib/board-realtime';
 import { resolveErrorDescriptor } from '@/lib/error-messages';
@@ -69,41 +70,41 @@ function fieldTypeTone(fieldType: CustomFieldType): BadgeTone {
   }
 }
 
-function fieldTypeDescription(field: BoardCustomFieldResponse): string {
+function fieldTypeDescription(field: BoardCustomFieldResponse, copy: BoardAdminCopy): string {
   switch (field.fieldType) {
     case 'SELECT': {
       const count = field.options?.length ?? 0;
-      return `${count} lựa chọn`;
+      return copy.customFields.optionCount(count);
     }
     case 'NUMBER':
-      return 'Số (tối đa 4 số thập phân)';
+      return copy.customFields.numberDescription;
     case 'DATE':
-      return 'Ngày ISO-8601';
+      return copy.customFields.dateDescription;
     case 'TEXT':
-      return `Văn bản / URL · Tối đa ${BOARD_LIMITS.MAX_CUSTOM_FIELD_TEXT_LENGTH} ký tự`;
+      return copy.customFields.textDescription(BOARD_LIMITS.MAX_CUSTOM_FIELD_TEXT_LENGTH);
   }
 }
 
-function fieldTypeHint(fieldType: CustomFieldType): string {
+function fieldTypeHint(fieldType: CustomFieldType, copy: BoardAdminCopy): string {
   switch (fieldType) {
     case 'SELECT':
-      return `Nhập các lựa chọn không trùng lặp (tối đa ${BOARD_LIMITS.MAX_CUSTOM_FIELD_OPTIONS} mục).`;
+      return copy.customFields.selectHint(BOARD_LIMITS.MAX_CUSTOM_FIELD_OPTIONS);
     case 'NUMBER':
-      return 'Hỗ trợ số thực tối đa 4 chữ số thập phân (±999.999.999.999,9999).';
+      return copy.customFields.numberHint;
     case 'DATE':
-      return 'Lưu giá trị ngày theo định dạng YYYY-MM-DD.';
+      return copy.customFields.dateHint;
     case 'TEXT':
-      return `Hỗ trợ văn bản tự do hoặc URL (tối đa ${BOARD_LIMITS.MAX_CUSTOM_FIELD_TEXT_LENGTH} ký tự).`;
+      return copy.customFields.textHint(BOARD_LIMITS.MAX_CUSTOM_FIELD_TEXT_LENGTH);
   }
 }
 
-function formatCustomFieldError(error: unknown, fallback: string): string {
+function formatCustomFieldError(error: unknown, fallback: string, copy: BoardAdminCopy): string {
   if (error instanceof ApiError) {
     if (error.code === 'CUSTOM_FIELD_FORBIDDEN' || error.status === 403) {
-      return 'Chỉ quản trị viên hoặc chủ sở hữu mới có thể quản lý trường tùy chỉnh.';
+      return copy.customFields.forbidden;
     }
     if (error.code === 'CUSTOM_FIELD_LIMIT_REACHED') {
-      return 'Đã đạt giới hạn 20 trường tùy chỉnh.';
+      return copy.customFields.limitReached;
     }
   }
   return resolveErrorDescriptor(error)?.message ?? fallback;
@@ -115,6 +116,7 @@ export function BoardCustomFieldsScreen({
   onBack,
   testID = 'board-custom-fields-screen',
 }: BoardCustomFieldsScreenProps) {
+  const copy = useBoardAdminCopy();
   const { colors } = useDevFlowTheme();
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
@@ -210,7 +212,7 @@ export function BoardCustomFieldsScreen({
       void queryClient.invalidateQueries({ queryKey: queryKeys.boards.customFields(boardId) });
     },
     onError: (error) => {
-      setSheetError(formatCustomFieldError(error, 'Không thể tạo trường tùy chỉnh.'));
+      setSheetError(formatCustomFieldError(error, copy.customFields.createFailed, copy));
     },
   });
 
@@ -236,7 +238,7 @@ export function BoardCustomFieldsScreen({
       void queryClient.invalidateQueries({ queryKey: queryKeys.boards.customFields(boardId) });
     },
     onError: (error) => {
-      setSheetError(formatCustomFieldError(error, 'Không thể cập nhật trường tùy chỉnh.'));
+      setSheetError(formatCustomFieldError(error, copy.customFields.updateFailed, copy));
     },
   });
 
@@ -249,7 +251,7 @@ export function BoardCustomFieldsScreen({
     },
     onError: (error) => {
       setDeletingField(null);
-      setFeedbackError(formatCustomFieldError(error, 'Không thể xóa trường tùy chỉnh.'));
+      setFeedbackError(formatCustomFieldError(error, copy.customFields.deleteFailed, copy));
     },
   });
 
@@ -281,20 +283,20 @@ export function BoardCustomFieldsScreen({
   const handleAddOption = () => {
     const trimmed = optionInput.trim();
     if (trimmed.length === 0) {
-      setSheetError('Lựa chọn không được để trống.');
+      setSheetError(copy.customFields.optionRequired);
       return;
     }
     if (trimmed.length > BOARD_LIMITS.MAX_CUSTOM_FIELD_OPTION_LENGTH) {
-      setSheetError(`Mỗi lựa chọn tối đa ${BOARD_LIMITS.MAX_CUSTOM_FIELD_OPTION_LENGTH} ký tự.`);
+      setSheetError(copy.customFields.optionTooLong(BOARD_LIMITS.MAX_CUSTOM_FIELD_OPTION_LENGTH));
       return;
     }
     if (selectOptions.length >= BOARD_LIMITS.MAX_CUSTOM_FIELD_OPTIONS) {
-      setSheetError(`Tối đa ${BOARD_LIMITS.MAX_CUSTOM_FIELD_OPTIONS} lựa chọn.`);
+      setSheetError(copy.customFields.optionLimit(BOARD_LIMITS.MAX_CUSTOM_FIELD_OPTIONS));
       return;
     }
     const lower = trimmed.toLowerCase();
     if (selectOptions.some((opt) => opt.trim().toLowerCase() === lower)) {
-      setSheetError('Lựa chọn này đã tồn tại.');
+      setSheetError(copy.customFields.optionDuplicate);
       return;
     }
     setSheetError(null);
@@ -309,7 +311,7 @@ export function BoardCustomFieldsScreen({
   const handleSubmitSheet = () => {
     const trimmedName = fieldName.trim();
     if (trimmedName.length === 0) {
-      setSheetError('Vui lòng nhập tên trường.');
+      setSheetError(copy.customFields.nameRequired);
       return;
     }
 
@@ -329,7 +331,7 @@ export function BoardCustomFieldsScreen({
         }
       }
       if (deduped.length === 0) {
-        setSheetError('Trường SELECT cần ít nhất 1 lựa chọn hợp lệ.');
+        setSheetError(copy.customFields.selectNeedsOption);
         return;
       }
       cleanedOptions = deduped;
@@ -356,16 +358,16 @@ export function BoardCustomFieldsScreen({
   };
 
   const isSaving = createMutation.isPending || updateMutation.isPending;
-  const screenTitle = `Trường tùy chỉnh (${fields.length}/${BOARD_LIMITS.MAX_CUSTOM_FIELDS_PER_BOARD})`;
+  const screenTitle = copy.customFields.titleCount(fields.length, BOARD_LIMITS.MAX_CUSTOM_FIELDS_PER_BOARD);
   const loadError = fieldsQuery.error ? resolveErrorDescriptor(fieldsQuery.error) : null;
 
   if (!boardId) {
     return (
       <View style={[styles.screen, { backgroundColor: colors.bgCanvas }]} testID={testID}>
-        <TopAppBar variant="subpage" title="Trường tùy chỉnh (0/20)" onBack={onBack} />
+        <TopAppBar variant="subpage" title={copy.customFields.titleEmpty} onBack={onBack} />
         <View style={styles.centeredState}>
           <AppText variant="bodyMedium" tone="muted">
-            Không tìm thấy mã bảng hợp lệ.
+            {copy.common.invalidBoardId}
           </AppText>
         </View>
       </View>
@@ -398,7 +400,7 @@ export function BoardCustomFieldsScreen({
             ]}>
             <Icon name="Lock" size={16} color={colors.warningFg} />
             <AppText variant="bodySmall" color={colors.warningFg} style={styles.flexOne}>
-              Bạn chỉ có quyền xem trường tùy chỉnh. Liên hệ quản trị viên để thay đổi.
+              {copy.customFields.readOnly}
             </AppText>
           </View>
         ) : null}
@@ -412,7 +414,7 @@ export function BoardCustomFieldsScreen({
             ]}>
             <Icon name="AlertTriangle" size={16} color={colors.warningFg} />
             <AppText variant="bodySmall" color={colors.warningFg} style={styles.flexOne}>
-              Đã đạt giới hạn 20 trường tùy chỉnh.
+              {copy.customFields.limitReached}
             </AppText>
           </View>
         ) : null}
@@ -440,7 +442,7 @@ export function BoardCustomFieldsScreen({
           <View style={styles.centeredState}>
             <ActivityIndicator color={colors.brandPrimary} />
             <AppText variant="bodySmall" tone="muted">
-              Đang tải trường tùy chỉnh…
+              {copy.customFields.loading}
             </AppText>
           </View>
         ) : loadError ? (
@@ -462,7 +464,7 @@ export function BoardCustomFieldsScreen({
             <Button
               variant="secondary"
               size="sm"
-              label="Thử lại"
+              label={copy.common.retry}
               onPress={() => void fieldsQuery.refetch()}
             />
           </View>
@@ -474,7 +476,7 @@ export function BoardCustomFieldsScreen({
             ]}>
             <Icon name="CheckSquare" size={28} color={colors.textMuted} />
             <AppText variant="bodyMedium" tone="muted">
-              Chưa có trường tùy chỉnh nào.
+              {copy.customFields.empty}
             </AppText>
           </View>
         ) : (
@@ -498,13 +500,13 @@ export function BoardCustomFieldsScreen({
                       size="sm"
                     />
                     {field.required ? (
-                      <Badge label="Bắt buộc" tone="warning" size="sm" />
+                      <Badge label={copy.customFields.required} tone="warning" size="sm" />
                     ) : (
-                      <Badge label="Không bắt buộc" tone="neutral" size="sm" />
+                      <Badge label={copy.customFields.optional} tone="neutral" size="sm" />
                     )}
                   </View>
                   <AppText variant="microCaption" tone="muted">
-                    {fieldTypeDescription(field)}
+                    {fieldTypeDescription(field, copy)}
                   </AppText>
                 </View>
 
@@ -512,7 +514,7 @@ export function BoardCustomFieldsScreen({
                   <View style={styles.rowActions}>
                     <Pressable
                       accessibilityRole="button"
-                      accessibilityLabel={`Sửa trường ${field.name}`}
+                      accessibilityLabel={copy.customFields.editField(field.name)}
                       onPress={() => openEditSheet(field)}
                       testID={`${testID}-edit-${field.id}`}
                       style={({ pressed }) => [
@@ -523,7 +525,7 @@ export function BoardCustomFieldsScreen({
                     </Pressable>
                     <Pressable
                       accessibilityRole="button"
-                      accessibilityLabel={`Xóa trường ${field.name}`}
+                      accessibilityLabel={copy.customFields.deleteField(field.name)}
                       onPress={() => setDeletingField(field)}
                       testID={`${testID}-delete-${field.id}`}
                       style={({ pressed }) => [
@@ -555,7 +557,7 @@ export function BoardCustomFieldsScreen({
           size="lg"
           fullWidth
           leftIcon="Plus"
-          label="Thêm trường"
+          label={copy.customFields.addCta}
           disabled={isAtLimit || isReadOnly}
           onPress={openCreateSheet}
           testID={`${testID}-create-button`}
@@ -566,14 +568,14 @@ export function BoardCustomFieldsScreen({
       <BottomSheetShell
         visible={sheetVisible}
         onClose={() => setSheetVisible(false)}
-        title={editingField ? 'Sửa trường tùy chỉnh' : 'Thêm trường tùy chỉnh'}
+        title={editingField ? copy.customFields.editTitle : copy.customFields.addTitle}
         testID={`${testID}-sheet`}
         footer={
           <Button
             variant="primary"
             size="lg"
             fullWidth
-            label={editingField ? 'Lưu thay đổi' : 'Tạo trường'}
+            label={editingField ? copy.common.saveChanges : copy.customFields.createCta}
             loading={isSaving}
             disabled={isSaving}
             onPress={handleSubmitSheet}
@@ -596,8 +598,8 @@ export function BoardCustomFieldsScreen({
         ) : null}
 
         <InputField
-          label="Tên trường *"
-          placeholder="Ví dụ: Môi trường, Liên kết lỗi Sentry"
+          label={copy.customFields.nameLabel}
+          placeholder={copy.customFields.namePlaceholder}
           value={fieldName}
           onChangeText={setFieldName}
           surfaceVariant="surface"
@@ -606,7 +608,7 @@ export function BoardCustomFieldsScreen({
 
         <View style={styles.typeSection}>
           <AppText variant="labelSmall" tone="secondary">
-            Loại dữ liệu
+            {copy.customFields.typeLabel}
           </AppText>
           <View style={styles.typeChipRow}>
             {DISPLAY_FIELD_TYPES.map((typeOption) => {
@@ -642,19 +644,19 @@ export function BoardCustomFieldsScreen({
             })}
           </View>
           <AppText variant="microCaption" tone="muted">
-            {fieldTypeHint(fieldType)}
+            {fieldTypeHint(fieldType, copy)}
           </AppText>
         </View>
 
         {fieldType === 'SELECT' ? (
           <View style={styles.optionsSection}>
             <AppText variant="labelSmall" tone="secondary">
-              Danh sách lựa chọn ({selectOptions.length}/{BOARD_LIMITS.MAX_CUSTOM_FIELD_OPTIONS})
+              {copy.customFields.optionsHeading}{selectOptions.length}/{BOARD_LIMITS.MAX_CUSTOM_FIELD_OPTIONS})
             </AppText>
             <View style={styles.optionAddRow}>
               <View style={styles.flexOne}>
                 <InputField
-                  placeholder="Nhập lựa chọn mới…"
+                  placeholder={copy.customFields.optionPlaceholder}
                   value={optionInput}
                   onChangeText={setOptionInput}
                   maxLength={BOARD_LIMITS.MAX_CUSTOM_FIELD_OPTION_LENGTH}
@@ -667,7 +669,7 @@ export function BoardCustomFieldsScreen({
               <Button
                 variant="secondary"
                 size="md"
-                label="Thêm"
+                label={copy.common.add}
                 onPress={handleAddOption}
                 testID={`${testID}-option-add-button`}
                 style={styles.optionAddButton}
@@ -691,7 +693,7 @@ export function BoardCustomFieldsScreen({
                     </AppText>
                     <Pressable
                       accessibilityRole="button"
-                      accessibilityLabel={`Xóa lựa chọn ${opt}`}
+                      accessibilityLabel={copy.customFields.removeOption(opt)}
                       onPress={() => handleRemoveOption(idx)}
                       testID={`${testID}-option-remove-${idx}`}>
                       <Icon name="X" size={14} color={colors.textMuted} />
@@ -710,16 +712,16 @@ export function BoardCustomFieldsScreen({
           ]}>
           <View style={styles.flexOne}>
             <AppText variant="cardTitle" tone="primary">
-              Bắt buộc
+              {copy.customFields.required}
             </AppText>
             <AppText variant="microCaption" tone="muted">
-              Yêu cầu nhập giá trị khi cập nhật công việc.
+              {copy.customFields.requiredHint}
             </AppText>
           </View>
           <ToggleSwitch
             value={required}
             onValueChange={setRequired}
-            accessibilityLabel="Bắt buộc nhập trường này"
+            accessibilityLabel={copy.customFields.requiredToggleLabel}
             testID={`${testID}-required-toggle`}
           />
         </View>
@@ -728,15 +730,15 @@ export function BoardCustomFieldsScreen({
       {/* Delete Confirm Dialog */}
       <ModalDialogShell
         visible={deletingField !== null}
-        title="Xóa trường tùy chỉnh?"
+        title={copy.customFields.deleteTitle}
         body={
           deletingField
-            ? `Trường "${deletingField.name}" và toàn bộ dữ liệu liên quan sẽ bị xóa vĩnh viễn.`
+            ? copy.customFields.deleteBody(deletingField.name)
             : undefined
         }
         tone="danger"
-        cancelLabel="Hủy"
-        confirmLabel="Xóa trường"
+        cancelLabel={copy.common.cancel}
+        confirmLabel={copy.customFields.deleteCta}
         confirmLoading={deleteMutation.isPending}
         onCancel={() => setDeletingField(null)}
         onConfirm={() => {

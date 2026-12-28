@@ -22,7 +22,7 @@ import {
   type BadgeTone,
   type IconName,
 } from '@/components/ui';
-import { formatRelativeTime } from '@/i18n';
+import { formatElapsedTime } from '@/i18n';
 import { getErrorMessage } from '@/lib/error-messages';
 import { gitciApi } from '@/lib/gitci-api';
 import {
@@ -610,7 +610,7 @@ export function TaskGitCiTab({
                     ) : null}
                     {activityInfo?.updatedAt ? (
                       <AppText variant="microCaption" tone="muted">
-                        {formatRelativeTime(activityInfo.updatedAt, locale)}
+                        {formatElapsedTime(activityInfo.updatedAt, locale)}
                       </AppText>
                     ) : null}
                   </View>
@@ -884,7 +884,7 @@ export function TaskGitCiTab({
                           {commit.shortSha}
                         </AppText>
                         <AppText variant="microCaption" tone="muted">
-                          {formatRelativeTime(commit.committedAt, locale)}
+                          {formatElapsedTime(commit.committedAt, locale)}
                         </AppText>
                       </View>
                     </View>

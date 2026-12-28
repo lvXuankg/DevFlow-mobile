@@ -96,6 +96,7 @@ export interface ProblemDetailCardProps {
   body?: string;
   ctaLabel?: string;
   onPressCta?: () => void;
+  ctaTestID?: string;
   /** Seconds from `ApiError.retryAfterSeconds`; drives the live 429 countdown. */
   retryAfterSeconds?: number | null;
   /** Shortened and copyable for support (503 / 412); never a stack trace. */
@@ -114,6 +115,7 @@ export function ProblemDetailCard({
   body,
   ctaLabel,
   onPressCta,
+  ctaTestID,
   retryAfterSeconds,
   correlationId,
   testID,
@@ -128,6 +130,8 @@ export function ProblemDetailCard({
 
   const isCountingDown = kind === 'rateLimited' && remaining > 0;
   const resolvedCta = isCountingDown ? copy.problems.retryIn(remaining) : (ctaLabel ?? content.cta);
+  // The "create" look only fits the default copy; an overridden CTA is a plain action such as retry.
+  const isCreateCta = meta.primaryCta && ctaLabel === undefined;
   const baseId = testID ?? `problem-card-${kind}`;
 
   const handleCopy = async () => {
@@ -186,13 +190,13 @@ export function ProblemDetailCard({
       {onPressCta || isCountingDown ? (
         <Button
           label={resolvedCta}
-          variant={meta.primaryCta ? 'primary' : 'secondary'}
+          variant={isCreateCta ? 'primary' : 'secondary'}
           size="sm"
-          leftIcon={meta.primaryCta ? 'Plus' : undefined}
+          leftIcon={isCreateCta ? 'Plus' : undefined}
           disabled={isCountingDown}
           onPress={onPressCta}
           fullWidth
-          testID={`${baseId}-cta`}
+          testID={ctaTestID ?? `${baseId}-cta`}
         />
       ) : null}
     </View>

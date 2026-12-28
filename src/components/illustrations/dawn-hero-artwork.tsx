@@ -7,6 +7,8 @@ import {
 } from 'react-native';
 import Svg, { ClipPath, Defs, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
+import { useShellCopy } from '@/i18n/shell-copy';
+
 const VIEWBOX_WIDTH = 780;
 const VIEWBOX_HEIGHT = 360;
 const VIEWBOX = `0 0 ${VIEWBOX_WIDTH} ${VIEWBOX_HEIGHT}`;
@@ -36,16 +38,13 @@ export interface DawnHeroArtworkProps {
    * - `'bottom'`: vertical transparent -> `#161A20` fade along the bottom edge.
    */
   fade?: DawnHeroFade;
-  /** Screen-reader description. Defaults to Vietnamese description of DevFlow Dawn artwork. */
+  /** Screen-reader description. Defaults to a localized description of DevFlow Dawn artwork. */
   accessibilityLabel?: string;
   /** Optional test identifier applied to the outer container (`${testID}-svg` on the SVG node). */
   testID?: string;
   /** Optional additional styles for the outer container. */
   style?: StyleProp<ViewStyle>;
 }
-
-const DEFAULT_ACCESSIBILITY_LABEL =
-  'Minh họa bình minh DevFlow với mặt trời vàng và dòng sông chia nhánh qua dãy núi';
 
 function toDimensionValue(value: number | string): DimensionValue {
   if (typeof value === 'number') {
@@ -72,10 +71,12 @@ export function DawnHeroArtwork({
   borderRadius = 0,
   preserveAspectRatio = 'xMidYMid slice',
   fade = 'none',
-  accessibilityLabel = DEFAULT_ACCESSIBILITY_LABEL,
+  accessibilityLabel: accessibilityLabelProp,
   testID,
   style,
 }: DawnHeroArtworkProps) {
+  const copy = useShellCopy();
+  const accessibilityLabel = accessibilityLabelProp ?? copy.illustrations.hero;
   const rawId = useId();
   const safeId = rawId.replace(/[^a-zA-Z0-9_-]/g, '');
   const clipId = `dawn-hero-clip-${safeId}`;

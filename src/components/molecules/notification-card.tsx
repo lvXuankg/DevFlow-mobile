@@ -8,6 +8,7 @@ import {
 } from 'react-native';
 
 import { AppText, Icon, type IconName } from '@/components/ui';
+import { useShellCopy } from '@/i18n/shell-copy';
 import {
   RADIUS,
   SPACING,
@@ -94,6 +95,7 @@ export function NotificationCard({
   className,
   style,
 }: NotificationCardProps) {
+  const copy = useShellCopy();
   const { colors } = useDevFlowTheme();
   const typeMeta = NOTIFICATION_TYPE_META[type];
   const iconBgColor = colors[typeMeta.bgKey];
@@ -102,7 +104,7 @@ export function NotificationCard({
 
   const composedAccessibilityLabel =
     accessibilityLabel ??
-    [unread ? 'Chưa đọc' : null, title, body, meta]
+    [unread ? copy.common.unread : null, title, body, meta]
       .filter((part): part is string => Boolean(part))
       .join(', ');
 

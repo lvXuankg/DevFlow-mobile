@@ -16,6 +16,10 @@ export {
   type BottomTabKey,
 } from './bottom-tab-bar';
 export {
+  KeyboardAvoidingContent,
+  type KeyboardAvoidingContentProps,
+} from './keyboard-avoiding-content';
+export {
   ModalDialogShell,
   type ModalDialogShellProps,
   type ModalDialogTone,

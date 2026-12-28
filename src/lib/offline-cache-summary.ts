@@ -1,6 +1,6 @@
-import type { Query, QueryClient } from '@tanstack/react-query';
+import type { QueryClient } from '@tanstack/react-query';
 
-import { isPersistableQueryKey } from '@/lib/offline-cache';
+import { isPersistableQueryKey, shouldPersistQuery } from '@/lib/offline-cache';
 
 export interface OfflineCacheEntry {
   id: string;
@@ -40,10 +40,6 @@ function readName(data: unknown): string | null {
   return typeof name === 'string' && name.trim() ? name : null;
 }
 
-function isCachedSuccess(query: Query): boolean {
-  return query.state.status === 'success' && query.state.data !== undefined;
-}
-
 /**
  * Summarises the allowlisted (persistable) queries currently in the cache for SCR-34.
  * Board entries group detail + columns + column-tasks by board id; My Tasks is one entry.
@@ -54,7 +50,7 @@ export function summarizeOfflineCache(client: QueryClient): OfflineCacheEntry[] 
 
   for (const query of client.getQueryCache().getAll()) {
     const key = query.queryKey;
-    if (!isPersistableQueryKey(key) || !isCachedSuccess(query)) {
+    if (!shouldPersistQuery(query)) {
       continue;
     }
     const [root, second, third] = key;

@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 
 import { BottomSheetShell } from '@/components/molecules/bottom-sheet-shell';
 import { AppText, Avatar, Badge, Button, Icon, InputField } from '@/components/ui';
+import { useEnumLabels } from '@/i18n/enum-labels';
 import { getAvatarToneForId } from '@/lib/assignee-avatars';
 import { addAssigneeId, MAX_TASK_ASSIGNEES } from '@/lib/assignees';
 import { getErrorMessage } from '@/lib/error-messages';
@@ -70,6 +71,7 @@ function BulkActionSheetContent({
 }: BulkActionSheetProps) {
   const { colors } = useDevFlowTheme();
   const { t } = useTranslation();
+  const enumLabels = useEnumLabels();
 
   const [destinationColumnId, setDestinationColumnId] = useState<string | null>(
     columns[0]?.id ?? null,
@@ -443,7 +445,7 @@ function BulkActionSheetContent({
                       {member.fullName}
                     </AppText>
                     <AppText variant="microCaption" tone="muted" numberOfLines={1}>
-                      {member.role}
+                      {enumLabels.role(member.role)}
                     </AppText>
                   </View>
                 </View>

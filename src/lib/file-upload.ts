@@ -1,3 +1,4 @@
+import { getUploadCopy } from '@/i18n/upload-copy';
 import { apiClient } from '@/lib/api-client';
 import { ApiError, createAbortError } from '@/lib/problem-detail';
 import {
@@ -83,7 +84,7 @@ export function validateAttachmentCandidate(
     return {
       valid: false,
       code: 'INVALID_FILENAME',
-      message: 'Tên tệp không hợp lệ (tối đa 255 ký tự).',
+      message: getUploadCopy().invalidFilenameLength,
     };
   }
 
@@ -91,7 +92,7 @@ export function validateAttachmentCandidate(
     return {
       valid: false,
       code: 'EMPTY_FILE',
-      message: 'Tệp đính kèm không được rỗng.',
+      message: getUploadCopy().emptyFile,
     };
   }
 
@@ -100,7 +101,7 @@ export function validateAttachmentCandidate(
     return {
       valid: false,
       code: 'FILE_TOO_LARGE',
-      message: 'Tệp vượt quá dung lượng tối đa 10 MiB.',
+      message: getUploadCopy().fileTooLargeMax,
     };
   }
 
@@ -109,7 +110,7 @@ export function validateAttachmentCandidate(
     return {
       valid: false,
       code: 'UNSUPPORTED_FILE_TYPE',
-      message: `Định dạng tệp không được hỗ trợ (${candidate.contentType}).`,
+      message: getUploadCopy().unsupportedTypeNamed(candidate.contentType),
     };
   }
 
@@ -121,7 +122,7 @@ export function validateAttachmentCandidate(
     return {
       valid: false,
       code: 'TASK_ATTACHMENT_LIMIT_REACHED',
-      message: `Mỗi thẻ việc chỉ hỗ trợ tối đa ${maxAttachmentsPerTask} tệp đính kèm.`,
+      message: getUploadCopy().taskLimitDetail(maxAttachmentsPerTask),
     };
   }
 
@@ -133,7 +134,7 @@ export function validateAttachmentCandidate(
     return {
       valid: false,
       code: 'WORKSPACE_STORAGE_QUOTA_EXCEEDED',
-      message: 'Không gian làm việc đã vượt giới hạn lưu trữ 250 MiB.',
+      message: getUploadCopy().quotaDetail,
     };
   }
 
@@ -145,7 +146,7 @@ export function assertValidPresignedUploadUrl(uploadUrl: string): URL {
   try {
     parsed = new URL(uploadUrl);
   } catch {
-    throw new FileUploadError('URL tải lên không hợp lệ.', 400, 'INSECURE_UPLOAD_URL');
+    throw new FileUploadError(getUploadCopy().invalidUploadUrl, 400, 'INSECURE_UPLOAD_URL');
   }
 
   if (parsed.protocol === 'https:') {
@@ -157,7 +158,7 @@ export function assertValidPresignedUploadUrl(uploadUrl: string): URL {
   }
 
   throw new FileUploadError(
-    'URL tải tệp lên phải sử dụng giao thức HTTPS.',
+    getUploadCopy().uploadUrlNotHttps,
     400,
     'INSECURE_UPLOAD_URL',
   );
@@ -270,7 +271,7 @@ export function uploadToPresignedUrl(
       }
       finishReject(
         new FileUploadError(
-          `Tải tệp lên máy chủ lưu trữ thất bại (HTTP ${xhr.status}).`,
+          getUploadCopy().uploadFailedStatus(xhr.status),
           xhr.status,
           'STORAGE_UPLOAD_FAILED',
         ),
@@ -284,7 +285,7 @@ export function uploadToPresignedUrl(
       }
       finishReject(
         new FileUploadError(
-          'Không thể tải tệp lên máy chủ lưu trữ. Vui lòng kiểm tra kết nối mạng.',
+          getUploadCopy().uploadUnreachable,
           0,
           'NETWORK_ERROR',
         ),
@@ -294,7 +295,7 @@ export function uploadToPresignedUrl(
     xhr.ontimeout = () => {
       finishReject(
         new FileUploadError(
-          'Tải tệp lên vượt quá thời gian chờ. Vui lòng thử lại.',
+          getUploadCopy().uploadTimeout,
           408,
           'REQUEST_TIMEOUT',
         ),

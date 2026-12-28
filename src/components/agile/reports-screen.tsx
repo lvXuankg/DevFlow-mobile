@@ -282,7 +282,7 @@ export function ReportsScreen({ boardId }: ReportsScreenProps) {
                 <AppText
                   variant="microCaption"
                   color={active ? colors.brandPrimary : colors.textSecondary}>
-                  {days}d
+                  {copy.reports.windowDays(days)}
                 </AppText>
               </Pressable>
             );

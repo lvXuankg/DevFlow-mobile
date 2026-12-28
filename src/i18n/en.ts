@@ -525,6 +525,8 @@ export const en: TranslationDictionary = {
       clearSnooze: 'Clear snooze',
       muteHeading: 'Mute notifications',
       muteTaskRow: 'For task {{taskKey}}',
+      muteThisTaskRow: 'For this task',
+      thisTask: 'this task',
       muteWorkspaceRow: 'For {{workspaceName}}',
       snoozeApplied: 'Notifications snoozed until {{time}}.',
       muteApplied: 'Muted notifications for {{target}}.',
@@ -566,7 +568,7 @@ export const en: TranslationDictionary = {
     },
     switcher: {
       title: 'Switch board',
-      summary: '{{boards}} boards · {{members}} members',
+      summary: 'Boards: {{boards}} · Members: {{members}}',
       activeSection: 'Your boards',
       archivedSection: 'Archived',
       taskCount: '{{count}} cards',
@@ -632,7 +634,7 @@ export const en: TranslationDictionary = {
       moveLeft: 'Move left',
       moveRight: 'Move right',
       delete: 'Delete column',
-      save: 'Save column',
+      save: 'Save',
       deleteBlockedWithTasks: 'Move all cards out before deleting this column.',
     },
     bulk: {
@@ -850,6 +852,7 @@ export const en: TranslationDictionary = {
       limitReached: 'Each card supports at most 10 labels.',
       saveFailed: 'Unable to update task labels.',
       empty: 'No labels match your search.',
+      emptyCatalog: 'This board has no labels yet.',
       loadFailed: 'Unable to load board labels.',
     },
     schedulePicker: {

@@ -5,6 +5,7 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import { BottomSheetShell } from '@/components/molecules';
 import { AppText, Avatar, Badge, Button, Icon, InputField } from '@/components/ui';
+import { useEnumLabels } from '@/i18n/enum-labels';
 import { getAvatarToneForId } from '@/lib/assignee-avatars';
 import { addAssigneeId, MAX_TASK_ASSIGNEES } from '@/lib/assignees';
 import { getErrorMessage } from '@/lib/error-messages';
@@ -60,6 +61,7 @@ export function AssigneePickerSheet({
 }: AssigneePickerSheetProps) {
   const { colors } = useDevFlowTheme();
   const { t } = useTranslation();
+  const enumLabels = useEnumLabels();
 
   const [searchInput, setSearchInput] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
@@ -154,6 +156,7 @@ export function AssigneePickerSheet({
         <Button
           variant="primary"
           size="lg"
+          fullWidth
           label={t('common.done')}
           onPress={handleClose}
           testID={`${testID}-done`}
@@ -278,7 +281,7 @@ export function AssigneePickerSheet({
                 </View>
 
                 <Badge
-                  label={member.role}
+                  label={enumLabels.role(member.role)}
                   tone={member.role === 'OWNER' || member.role === 'ADMIN' ? 'violet' : 'neutral'}
                   size="sm"
                 />

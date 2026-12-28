@@ -123,7 +123,6 @@ function MyTasksFilterSheetContent({
       onClose={onClose}
       title={copy.filterSheet.title}
       subtitle={copy.filterSheet.subtitle}
-      closeAccessibilityLabel={copy.aiChat.closeA11y}
       testID={testID}
       footer={
         <View style={styles.footerRow}>

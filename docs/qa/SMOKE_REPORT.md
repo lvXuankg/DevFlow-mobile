@@ -1,9 +1,10 @@
 # Báo cáo Smoke Test — M-022
 
-- **Ngày chạy:** 2026-12-25 (bổ sung kiểm máy thật & backend hợp nhất ngày 2026-12-27)
+- **Ngày chạy:** 2026-12-25; bổ sung 2026-12-27 (máy thật, backend hợp nhất) và 2026-12-28 (chạy lại smoke, máy thật)
+- **Lần chạy mới nhất, 28/12 lúc 16:46:** **94/94 trong một lượt**, exit 0, backend `develop` cục bộ. Script tự chờ khi gặp giới hạn 5 đăng nhập/phút (dòng `WAIT`). Ba lần chạy trước trong ngày không đạt đủ: 93/94 (`T-51`, giới hạn đăng nhập), 93/94 (`T-36`, Gemini trả 503) và 35/65 (giới hạn 3 lượt đăng ký/10 phút). Cần cách nhau ít nhất 10 phút giữa hai lần chạy.
 - **Kết quả:** **95/95 bước tự động** ngày 25/12; chạy lại trên `develop` @ `17e229a` đạt **93/94** trong 1 lượt (`T-40..42` đạt với `NOTIFICATION_WEBHOOK_SECRET_KEY`) và **1/1 `T-51` MFA recovery code** đạt khi chạy độc lập sau cửa sổ rate limit 5 login/phút. Đã kiểm trực tiếp trên máy thật **HONOR LGN-LX2** (Android 15 / API 35, `720x1610`). Các mục cần development build / dịch vụ ngoài **chưa kiểm** (mục 5).
 - **Backend:** repo `DevFlow`, nhánh `develop` @ `17e229a` (đã merge PR #128 và #129), migration tới `V66`.
-- **Mobile:** nhánh `feature/M-022-feature-parity-verification`.
+- **Mobile:** 25/12 và 27/12 trên `feature/M-022-feature-parity-verification`; 28/12 trên `fix/M-022-i18n-and-device-qa`.
 
 Báo cáo trước (M-020) bị chặn vì volume `devflow_pgdata` lệch checksum migration `V43`. Lần này dùng PostgreSQL, Mailpit và MinIO tạm thời, không đụng tới volume đó.
 
@@ -76,8 +77,35 @@ Chạy bản web của app ở khung 375×812, nối với cùng backend:
 | Ô gợi ý checklist AI dùng 1 dòng khiến chữ bị cuộn ngang khó đọc | mobile (`ai-checklist-sheet.tsx`) |
 | Ngày sprint ở màn Kế hoạch hiển thị `MM/DD` cả khi dùng tiếng Việt | mobile (`planning-screen.tsx`) |
 | Chip mức ưu tiên trong Rule Builder và danh sách trường thay đổi ở feed Hoạt động còn tiếng Anh (`comments`, `assigneeId`, `assigneeIds`...) | mobile (`rule-builder-sheet.tsx`, `task-comments-tab.tsx`, `vi.ts`, `en.ts`) |
+| Mở app nguội: chữ được đo bằng font hệ thống rồi mới vẽ bằng Inter / Plus Jakarta Sans nên bị cắt. Đây là gốc của phần lớn lỗi cắt chữ ở trên | mobile (`src/app/_layout.tsx`: chỉ dựng màn hình khi font đã nạp) |
+| Nhãn nút bị cắt vì khoảng đệm 10px thêm vào để chữa lỗi trên (`Chuy...`, `Ưu ti...`, `Xác nhận chuy...`) | mobile (`button.tsx`, `board-list-view.tsx`) |
+| Tab Tiến độ và tệp không cuộn được, không tới được phần tệp khi checklist dài | mobile (`task-progress-files-tab.tsx`) |
+| Hộp thư ghi "sau 2 phút" cho thông báo vừa tới | mobile (`formatters.ts`, `triage-inbox-screen.tsx`, `notification-center-screen.tsx`) |
+| Bàn phím che ô nhập ở bình luận, chat AI, cài đặt board và các sheet | mobile (`keyboard-avoiding-content.tsx`, `bottom-sheet-shell.tsx`) |
+| Hết phiên làm mất bình luận, mô tả đang viết | mobile (`session-draft-store.ts`, chỉ trả lại nháp cho đúng tài khoản) |
+| Khoảng 385 dòng tiếng Việt viết cứng vẫn hiện khi dùng tiếng Anh; mã thô `TASK`, `MEDIUM`, `OWNER` hiện ra màn hình | mobile (`src/i18n/*-copy.ts`, `enum-labels.ts`; `i18n-hardcoded.test.ts` chặn tái phát) |
+| Nhắc tên hoặc PR tới trực tiếp làm tăng số trên chuông nhưng danh sách ở Hộp thư không tự tải lại | mobile (`notifications-realtime.ts`) |
+| Sheet tạm ẩn hiện mã UUID của thẻ (`Cho thẻ 122a4051-...`). Biểu thức nhận mã thẻ cũng không khớp dạng `T-001` nên thẻ rủi ro, CI, PR ở Hộp thư có thể thiếu mã | mobile (`task-key.ts`, `snooze-mute-sheet.tsx`, `notification-center-screen.tsx`, `triage-inbox-screen.tsx`) |
+| Không nối được máy chủ rồi mở lại app: các cột đã lưu bị xóa khỏi máy, `SCR-34` ghi "0 cột" | mobile (`offline-cache.ts`, `offline-cache-summary.ts`) |
+| Mở thẻ khi mất mạng chỉ thấy màn lỗi và mã `122a4051`, dù thẻ đã lưu trên máy | mobile (`task-detail-shell.tsx`) |
+| Banner mất mạng hiện ra thì thanh Lưu bị đẩy xuống sau bàn phím, không bấm được | mobile (`keyboard-avoiding-content.tsx`) |
 
 ## 5. Chưa kiểm & kết quả máy thật
+
+- **Kiểm ngày 28/12 (HONOR LGN-LX2, Expo Go SDK 58, backend `develop` cục bộ):**
+  - Đăng nhập MFA: mã ngắn, mã sai, TOTP và mã khôi phục. Đăng nhập bị giới hạn (429) hiện đếm ngược.
+  - Thẻ có 3 người phụ trách: sửa tiêu đề xong vẫn đủ 3 người.
+  - Xung đột 412 khi đang có mạng và khi gửi lại từ hàng đợi ngoại tuyến (`MOD-44`): đã chọn giữ bản của mình và, ở nền tối, tải bản mới từ máy chủ. Ngắt mạng bằng proxy đóng/mở được, thay cho `adb reverse --remove`.
+  - Mở lại app hai lần khi không nối được máy chủ: board còn đủ cột và thẻ, `SCR-34` ghi đúng số cột, thẻ `T-001` mở được, sửa được và vào hàng đợi.
+  - Mất mạng rồi có lại: màn lỗi tự tải lại. Hết phiên: đăng nhập lại thì nháp còn nguyên, tài khoản khác không thấy nháp đó.
+  - Sáu trạng thái lỗi `SCR-35` ở cả sáng và tối. Các màn chính ở tối (tiếng Anh) và sáng (tiếng Anh, tiếng Việt).
+  - 12 màn mẫu sáng `DS-02..04` đã so từng màn với Figma. Khác biệt giữ lại: vị trí thanh Bảng / Kế hoạch / Báo cáo / Tự động hóa.
+  - Mở khoảng 45 sheet và hộp thoại, trong đó có sửa/bắt đầu/hoàn thành Sprint, bốn thao tác hàng loạt, sửa cột, thao tác nhanh, chuyển quyền, xóa thành viên, thu hồi lời mời, xóa thẻ, xóa bình luận, xem ảnh đính kèm, xóa tài khoản. Các thao tác phá hủy chỉ mở để xem, không xác nhận.
+  - Nhắc tên từ tài khoản khác hiện ngay ở Hộp thư.
+  - Thời gian tương đối ("Vừa xong", "8 phút trước"), chip `7 ngày / 14 ngày / 21 ngày` ở form Sprint, nhãn loại và ưu tiên trong sheet mẫu, sheet lặp lại.
+  - Mở sheet chia nhỏ việc bằng AI (`MOD-37`, chưa bấm tạo) và tạm ẩn thông báo (`MOD-06`, chưa bấm áp dụng).
+- **Kiểm trên máy tính ngày 28/12, code cuối:** typecheck đạt, lint 0 lỗi, Jest 659/659, `expo export` đạt cho Android, web và iOS.
+- **Chưa mở trên máy:** khóa sinh trắc học, chẩn đoán rủi ro và lỗi CI (`MOD-04`, `MOD-05`), chi tiết lượt kiểm tra PR (`MOD-27`), màn chặn lỗi (error boundary).
 
 - **Đã kiểm trên máy thật HONOR LGN-LX2 (Android 15, API 35, `720x1610`, Expo Go SDK 58):** Đăng nhập sai/đúng, Inbox, Kanban, Danh sách, Tiến độ, Lịch, Kế hoạch, Báo cáo, Tự động hóa, Việc của tôi (`Bị chặn` + `timeZone`), Tìm kiếm, Chi tiết task (`<timeout> &`, `<script>literal</script>`, checklist, liên kết chặn), Nhãn, AI Chat STOMP live, Thành viên, Kết nối GitHub, Đồng bộ GitHub, Nhật ký hoạt động, Webhook chat, PAT & MCP, Thông báo, Hồ sơ & Giao diện (Light/Dark, VI/EN), Bảo mật và thiết bị, Đăng xuất trên PostgreSQL, banner `Đang kết nối lại...`, và `font_scale=1.3` (còn ellipsis nhẹ ở nhãn tab/KPI phụ khi phóng to `1.3x`).
 - **Đã kiểm trên APK debug native (`npx expo run:android`, `io.devflow.mobile`, HONOR LGN-LX2):**
@@ -106,8 +134,10 @@ Chạy bản web của app ở khung 375×812, nối với cùng backend:
 
 ## 6. Tồn đọng đã biết
 
-- **Chưa diễn được xung đột 412 trên giao diện app do hạn chế USB reverse:** `adb reverse --remove tcp:8080` không ngắt socket keep-alive cũ của OkHttp (nên lưu online thẳng lên server), còn cold-start offline vào thẳng deep link `T-004` chưa thấy cache đĩa nạp trước (đã sửa phần tự retry khi có mạng lại ở `task-detail-shell.tsx`; kịch bản 412/outbox đã pass ở unit test `m019-offline-outbox.test.tsx` và API `412` thật).
-- **Lỗi tràn chữ ở thẻ Burndown (`burndownZeroPointsHint`) trên web 390px:** đã sửa trong `agile-charts.tsx`.
-- Khoảng 385 dòng chuỗi cứng tiếng Việt ngoài `dev-kit-preview.tsx` (tập trung ở `task-progress-files-tab.tsx`, `board-insights-screen.tsx`, `board-custom-fields-screen.tsx`, `board-labels-screen.tsx`, `board-settings-screen.tsx`, `board-export-screen.tsx`).
+- Chưa có thiết bị iOS để kiểm; bản iOS mới dừng ở `expo export`.
+- Mở liên kết tới thẻ khi chưa đăng nhập: đăng nhập xong vào Hộp thư, không vào thẻ đó.
+- Tiêu đề và nội dung thông báo do backend gửi bằng tiếng Anh (`Comment mention`), web cũng hiển thị như vậy.
+- Màn cài đặt thông báo ghi push đang bật dù quyền thông báo của hệ thống bị từ chối.
+- `expo-doctor` báo 8 gói lệch phiên bản nhỏ so với Expo SDK 58 (19/20 mục đạt).
 - `AppendixDRouteMatrix.java` bên repo `DevFlow` (`T-085`) vẫn còn thiếu 3 route M-022 ở chế độ split gateway (monolith `:8080` phục vụ bình thường).
 - Ngắt kết nối repository không xóa webhook phía GitHub; chủ repository phải tự xóa.

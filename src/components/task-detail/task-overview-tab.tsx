@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -14,6 +13,9 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { AiRiskDiagnosisTarget } from '@/components/inbox/ai-risk-diagnosis-sheet';
+import { ApiErrorCard, hasMutationProblemCard } from '@/components/error/api-error-card';
+import { resolveProblemCardKind } from '@/components/error/problem-detail-card';
+import { KeyboardAvoidingContent } from '@/components/molecules/keyboard-avoiding-content';
 import { AiTaskSummarySheet } from '@/components/task-detail/ai-task-summary-sheet';
 import { AssigneePickerSheet } from '@/components/task-detail/assignee-picker-sheet';
 import {
@@ -24,6 +26,8 @@ import {
 import { ScheduleEstimationSheet } from '@/components/task-detail/schedule-estimation-sheet';
 import { TaskLabelsPickerSheet } from '@/components/task-detail/task-labels-picker-sheet';
 import { AppText, AvatarGroup, Badge, Button, Icon, InputField } from '@/components/ui';
+import { useDockedBottomPadding } from '@/hooks/use-keyboard-bottom-inset';
+import { useRestoredDraft } from '@/hooks/use-session-draft';
 import { formatShortDate } from '@/i18n';
 import { useAiToolsCopy } from '@/i18n/ai-tools-copy';
 import { getAvatarToneForId } from '@/lib/assignee-avatars';
@@ -41,6 +45,7 @@ import {
 import { taskApi } from '@/lib/task-api';
 import { useAuthStore } from '@/stores/auth-store';
 import { useLocaleStore } from '@/stores/locale-store';
+import { setLiveDraft } from '@/stores/session-draft-store';
 import { COMPONENT_RADIUS, FONT_FAMILIES, RADIUS, SPACING, useDevFlowTheme } from '@/theme';
 import {
   BOARD_LIMITS,
@@ -194,6 +199,16 @@ export interface TaskOverviewTabProps {
   testID?: string;
 }
 
+interface OverviewDraft {
+  title: string;
+  description: string;
+  priority: TaskPriority;
+  assigneeIds: string[];
+  customDrafts: Record<string, string>;
+  /** Version the draft was based on, so newer changes still surface as a 412 conflict. */
+  etag: string;
+}
+
 /**
  * `SCR-17` Task Overview tab with inline title editing, summary pickers (`MOD-21..23`),
  * AI risk strip (`MOD-04`), Markdown edit/preview (`SafeMarkdownPreview`),
@@ -221,13 +236,23 @@ export function TaskOverviewTab({
   const aiCopy = useAiToolsCopy();
   const locale = useLocaleStore((state) => state.locale);
   const insets = useSafeAreaInsets();
+  const footerPaddingBottom = useDockedBottomPadding(SPACING.md);
   const queryClient = useQueryClient();
   const currentUser = useAuthStore((state) => state.user);
 
-  const [draftTitle, setDraftTitle] = useState(task.title);
-  const [draftDescription, setDraftDescription] = useState(task.description ?? '');
-  const [draftPriority, setDraftPriority] = useState<TaskPriority>(task.priority);
-  const [draftAssigneeIds, setDraftAssigneeIds] = useState<string[]>(() => readAssigneeIds(task));
+  const draftKey = `task:${task.id}:overview`;
+  const restoredDraft = useRestoredDraft<OverviewDraft>(draftKey);
+
+  const [draftTitle, setDraftTitle] = useState(restoredDraft?.title ?? task.title);
+  const [draftDescription, setDraftDescription] = useState(
+    restoredDraft?.description ?? task.description ?? '',
+  );
+  const [draftPriority, setDraftPriority] = useState<TaskPriority>(
+    restoredDraft?.priority ?? task.priority,
+  );
+  const [draftAssigneeIds, setDraftAssigneeIds] = useState<string[]>(
+    () => restoredDraft?.assigneeIds ?? readAssigneeIds(task),
+  );
   // Profiles picked from search results that may not be on the first members page.
   const [pickedMembers, setPickedMembers] = useState<readonly WorkspaceMemberSummary[]>([]);
 
@@ -238,18 +263,27 @@ export function TaskOverviewTab({
   const [scheduleSheetOpen, setScheduleSheetOpen] = useState(false);
   const [aiSummaryOpen, setAiSummaryOpen] = useState(false);
 
-  const [customDrafts, setCustomDrafts] = useState<Record<string, string>>({});
+  const [customDrafts, setCustomDrafts] = useState<Record<string, string>>(
+    restoredDraft?.customDrafts ?? {},
+  );
   const [customFieldErrors, setCustomFieldErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  /** 429 / 5xx / unknown outcome while saving: shown as an SCR-35 card instead of a text line. */
+  const [saveProblem, setSaveProblem] = useState<ApiError | null>(null);
 
-  const currentEtagRef = useRef(etag);
+  const currentEtagRef = useRef(restoredDraft?.etag ?? etag);
+  const lastEtagPropRef = useRef(etag);
   const lastSyncedTaskIdRef = useRef(task.id);
   const lastSyncedVersionRef = useRef(task.version);
   const lastReloadRevisionRef = useRef(reloadRevision);
 
   useEffect(() => {
-    currentEtagRef.current = etag;
+    // Skips the first run, which would replace the ETag of a restored draft.
+    if (lastEtagPropRef.current !== etag) {
+      lastEtagPropRef.current = etag;
+      currentEtagRef.current = etag;
+    }
   }, [etag]);
 
   const membersQuery = useQuery({
@@ -298,7 +332,34 @@ export function TaskOverviewTab({
 
   const isDirty = !readOnly && (coreDirty || customFieldsDirty);
 
+  // Hands the unsaved input over to the session draft store in case the session expires (M-019).
+  useEffect(() => {
+    const draft: OverviewDraft = {
+      title: draftTitle,
+      description: draftDescription,
+      priority: draftPriority,
+      assigneeIds: draftAssigneeIds,
+      customDrafts,
+      etag: currentEtagRef.current,
+    };
+    const href = `/tasks/${encodeURIComponent(task.id)}?tab=overview`;
+    setLiveDraft(draftKey, isDirty ? { href, value: draft } : null);
+  }, [
+    customDrafts,
+    draftAssigneeIds,
+    draftDescription,
+    draftKey,
+    draftPriority,
+    draftTitle,
+    etag,
+    isDirty,
+    task.id,
+  ]);
+
+  useEffect(() => () => setLiveDraft(draftKey, null), [draftKey]);
+
   const discardDraft = useCallback(() => {
+    currentEtagRef.current = etag;
     setDraftTitle(task.title);
     setDraftDescription(task.description ?? '');
     setDraftPriority(task.priority);
@@ -306,8 +367,9 @@ export function TaskOverviewTab({
     setCustomDrafts({});
     setCustomFieldErrors({});
     setSaveError(null);
+    setSaveProblem(null);
     setPriorityPickerOpen(false);
-  }, [task]);
+  }, [etag, task]);
 
   const draftSnapshotText = useMemo(
     () => buildDraftSnapshotText(draftTitle, draftDescription),
@@ -324,6 +386,7 @@ export function TaskOverviewTab({
       lastSyncedTaskIdRef.current = task.id;
       lastSyncedVersionRef.current = task.version;
       lastReloadRevisionRef.current = reloadRevision;
+      currentEtagRef.current = etag;
       setDraftTitle(task.title);
       setDraftDescription(task.description ?? '');
       setDraftPriority(task.priority);
@@ -331,6 +394,7 @@ export function TaskOverviewTab({
       setCustomDrafts({});
       setCustomFieldErrors({});
       setSaveError(null);
+      setSaveProblem(null);
       setPriorityPickerOpen(false);
       return;
     }
@@ -342,7 +406,7 @@ export function TaskOverviewTab({
       setDraftPriority(task.priority);
       setDraftAssigneeIds(readAssigneeIds(task));
     }
-  }, [isDirty, reloadRevision, task]);
+  }, [etag, isDirty, reloadRevision, task]);
 
   useEffect(() => {
     onDirtyChange?.(isDirty, draftSnapshotText);
@@ -377,6 +441,12 @@ export function TaskOverviewTab({
       }),
     [currentUser, draftAssigneeIds, membersQuery.data?.items, pickedMembers],
   );
+  const assigneeSummary =
+    resolvedAssignees.length === 0
+      ? t('board.filters.unassigned')
+      : resolvedAssignees.length === 1
+        ? resolvedAssignees[0].fullName
+        : t('taskDetail.assigneePicker.peopleCount', { count: resolvedAssignees.length });
 
   const [mountNowMs] = useState(() => Date.now());
   const overdue = isTaskOverdue(task, new Date(mountNowMs));
@@ -409,6 +479,7 @@ export function TaskOverviewTab({
 
   const handleAssigneesChange = (nextAssignees: WorkspaceMemberSummary[]) => {
     setSaveError(null);
+    setSaveProblem(null);
     setPickedMembers(nextAssignees);
     setDraftAssigneeIds(nextAssignees.map((member) => member.userId));
   };
@@ -443,6 +514,7 @@ export function TaskOverviewTab({
 
   const handleCustomFieldChange = (fieldId: string, nextValue: string) => {
     setSaveError(null);
+    setSaveProblem(null);
     setCustomFieldErrors((prev) => {
       if (!(fieldId in prev)) {
         return prev;
@@ -452,6 +524,18 @@ export function TaskOverviewTab({
       return next;
     });
     setCustomDrafts((prev) => ({ ...prev, [fieldId]: nextValue }));
+  };
+
+  const handleSaveProblemAction = async () => {
+    if (saveProblem && resolveProblemCardKind(saveProblem) === 'uncertainMutation') {
+      // The write may have landed: compare with the server instead of sending it twice.
+      const { isSuccess } = await customFieldsQuery.refetch();
+      if (isSuccess) {
+        setSaveProblem(null);
+      }
+      return;
+    }
+    await handleSave();
   };
 
   const handleSave = async () => {
@@ -497,6 +581,7 @@ export function TaskOverviewTab({
 
     setSaving(true);
     setSaveError(null);
+    setSaveProblem(null);
     setCustomFieldErrors({});
 
     try {
@@ -568,6 +653,10 @@ export function TaskOverviewTab({
         setSaveError(getOutboxFullMessage());
         return;
       }
+      if (error instanceof ApiError && hasMutationProblemCard(error)) {
+        setSaveProblem(error);
+        return;
+      }
       setSaveError(
         getErrorMessage(error) ?? t('taskDetail.errors.saveFailed'),
       );
@@ -577,9 +666,7 @@ export function TaskOverviewTab({
   };
 
   return (
-    <KeyboardAvoidingView
-      behavior={process.env.EXPO_OS === 'ios' ? 'padding' : 'height'}
-      style={styles.flexOne}>
+    <KeyboardAvoidingContent style={styles.flexOne}>
       <ScrollView
         style={styles.flexOne}
         keyboardShouldPersistTaps="handled"
@@ -620,6 +707,15 @@ export function TaskOverviewTab({
           </View>
         ) : null}
 
+        {saveProblem ? (
+          <ApiErrorCard
+            error={saveProblem}
+            context="mutation"
+            onRetry={() => void handleSaveProblemAction()}
+            testID={`${testID}-save-problem`}
+          />
+        ) : null}
+
         {saveError ? (
           <View
             accessibilityRole="alert"
@@ -642,6 +738,7 @@ export function TaskOverviewTab({
           value={draftTitle}
           onChangeText={(text) => {
             setSaveError(null);
+            setSaveProblem(null);
             setDraftTitle(text);
           }}
           editable={!readOnly}
@@ -756,6 +853,7 @@ export function TaskOverviewTab({
                     accessibilityState={{ selected }}
                     onPress={() => {
                       setSaveError(null);
+                      setSaveProblem(null);
                       setDraftPriority(option);
                       setPriorityPickerOpen(false);
                     }}
@@ -784,6 +882,7 @@ export function TaskOverviewTab({
           <View style={styles.metaSplitRow}>
             <Pressable
               accessibilityRole="button"
+              accessibilityLabel={assigneeSummary}
               disabled={readOnly}
               onPress={() => setAssigneeSheetOpen(true)}
               testID={`${testID}-assignee-trigger`}
@@ -812,13 +911,8 @@ export function TaskOverviewTab({
                 tone={resolvedAssignees.length > 0 ? 'primary' : 'muted'}
                 numberOfLines={1}
                 style={styles.flexOne}>
-                {resolvedAssignees.length === 0
-                  ? t('board.filters.unassigned')
-                  : resolvedAssignees.length === 1
-                    ? resolvedAssignees[0].fullName
-                    : t('taskDetail.assigneePicker.peopleCount', {
-                        count: resolvedAssignees.length,
-                      })}
+                {/* From three people on, the avatar group already shows "+N" and the tile has no room left. */}
+                {resolvedAssignees.length > 2 ? '' : assigneeSummary}
               </AppText>
               <Icon name="ChevronDown" size={14} color={colors.textMuted} />
             </Pressable>
@@ -1010,6 +1104,7 @@ export function TaskOverviewTab({
               value={draftDescription}
               onChangeText={(text) => {
                 setSaveError(null);
+                setSaveProblem(null);
                 setDraftDescription(text);
               }}
               multiline
@@ -1199,7 +1294,7 @@ export function TaskOverviewTab({
             {
               backgroundColor: colors.bgSurfaceElevated,
               borderTopColor: colors.borderStrong,
-              paddingBottom: Math.max(insets.bottom, SPACING.md),
+              paddingBottom: footerPaddingBottom,
             },
           ]}>
           <View style={styles.unsavedIndicator}>
@@ -1276,7 +1371,7 @@ export function TaskOverviewTab({
         }}
         testID={`${testID}-schedule-sheet`}
       />
-    </KeyboardAvoidingView>
+    </KeyboardAvoidingContent>
   );
 }
 

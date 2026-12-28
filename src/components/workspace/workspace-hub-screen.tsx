@@ -244,7 +244,11 @@ export function WorkspaceHubScreen({ onOpenDevKit }: WorkspaceHubScreenProps) {
               <AppText variant="bodyMedium" tone="primary" numberOfLines={1}>
                 {row.label}
               </AppText>
-              <AppText variant="microCaption" tone="muted" numberOfLines={1}>
+              <AppText
+                variant="microCaption"
+                tone="muted"
+                numberOfLines={1}
+                style={styles.navSubtitle}>
                 {row.subtitle}
               </AppText>
             </View>
@@ -330,18 +334,21 @@ export function WorkspaceHubScreen({ onOpenDevKit }: WorkspaceHubScreenProps) {
                 </AppText>
               </View>
               {activeWorkspace ? (
-                <Badge
-                  label={
-                    activeRole === 'OWNER'
-                      ? copy.common.owner
-                      : activeRole === 'ADMIN'
-                        ? copy.common.admin
-                        : copy.common.member
-                  }
-                  tone={activeRole === 'OWNER' ? 'brand' : activeRole === 'ADMIN' ? 'info' : 'neutral'}
-                  size="sm"
-                  testID="hub-workspace-role-badge"
-                />
+                // Role tints are translucent; without a solid backing the artwork shows through the label.
+                <View style={[styles.heroRoleBacking, { backgroundColor: colors.bgSurface }]}>
+                  <Badge
+                    label={
+                      activeRole === 'OWNER'
+                        ? copy.common.owner
+                        : activeRole === 'ADMIN'
+                          ? copy.common.admin
+                          : copy.common.member
+                    }
+                    tone={activeRole === 'OWNER' ? 'brand' : activeRole === 'ADMIN' ? 'info' : 'neutral'}
+                    size="sm"
+                    testID="hub-workspace-role-badge"
+                  />
+                </View>
               ) : null}
             </View>
 
@@ -383,7 +390,12 @@ export function WorkspaceHubScreen({ onOpenDevKit }: WorkspaceHubScreenProps) {
               },
             ]}>
             <Icon name="Refresh" size={18} color={colors.brandPrimary} />
-            <AppText variant="labelSmall" tone="primary" numberOfLines={1}>
+            <AppText
+              variant="labelSmall"
+              tone="primary"
+              align="center"
+              numberOfLines={1}
+              style={styles.quickActionLabel}>
               {copy.hub.actionSwitch}
             </AppText>
           </Pressable>
@@ -404,7 +416,12 @@ export function WorkspaceHubScreen({ onOpenDevKit }: WorkspaceHubScreenProps) {
               },
             ]}>
             <Icon name="Settings" size={18} color={colors.brandPrimary} />
-            <AppText variant="labelSmall" tone="primary" numberOfLines={1}>
+            <AppText
+              variant="labelSmall"
+              tone="primary"
+              align="center"
+              numberOfLines={1}
+              style={styles.quickActionLabel}>
               {copy.hub.actionEdit}
             </AppText>
           </Pressable>
@@ -423,7 +440,12 @@ export function WorkspaceHubScreen({ onOpenDevKit }: WorkspaceHubScreenProps) {
               },
             ]}>
             <Icon name="Plus" size={18} color={colors.brandPrimary} />
-            <AppText variant="labelSmall" tone="primary" numberOfLines={1}>
+            <AppText
+              variant="labelSmall"
+              tone="primary"
+              align="center"
+              numberOfLines={1}
+              style={styles.quickActionLabel}>
               {copy.hub.actionCreate}
             </AppText>
           </Pressable>
@@ -524,6 +546,9 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     gap: SPACING.sm,
   },
+  heroRoleBacking: {
+    borderRadius: RADIUS.micro,
+  },
   heroCountsRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -543,6 +568,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
     paddingHorizontal: SPACING.xs,
+  },
+  // Glyph overhang is not part of the measured width, so
+  // these labels need spare width or the last glyph is cut off.
+  quickActionLabel: {
+    width: '100%',
+  },
+  navSubtitle: {
+    paddingRight: 8,
   },
   sectionBlock: {
     gap: SPACING.xs,

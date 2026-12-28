@@ -16,9 +16,11 @@ import { AuthAlertModal } from '@/components/auth/auth-alert-modal';
 import { BotChallengeModal } from '@/components/auth/bot-challenge-modal';
 import { BotChallengeRow } from '@/components/auth/bot-challenge-row';
 import { ResendVerificationSheet } from '@/components/auth/resend-verification-sheet';
+import { ProblemDetailCard } from '@/components/error/problem-detail-card';
 import { DawnHeroArtwork } from '@/components/illustrations';
 import { AppStatusBar } from '@/components/molecules';
 import { AppText, BrandMark, Button, Icon, InputField } from '@/components/ui';
+import { useOfflineCopy } from '@/i18n/offline-copy';
 import { authFlowApi } from '@/lib/auth-api';
 import * as env from '@/lib/env';
 import { getErrorMessage } from '@/lib/error-messages';
@@ -32,6 +34,7 @@ import { ApiError } from '@/lib/problem-detail';
 import { queryKeys } from '@/lib/query-keys';
 import { useAuthStore } from '@/stores/auth-store';
 import { usePendingAuthFlowStore } from '@/stores/pending-auth-flow-store';
+import { useSessionDraftStore } from '@/stores/session-draft-store';
 import { selectIsGlobalSyncBannerVisible, useSyncStore } from '@/stores/sync-store';
 import { DAWN_ARTWORK_PALETTE, RADIUS, SPACING, useDevFlowTheme } from '@/theme';
 
@@ -58,6 +61,9 @@ export default function LoginScreen() {
   const effectiveTopInset = isGlobalSyncBannerVisible ? 0 : insets.top;
 
   const signIn = useAuthStore((state) => state.signIn);
+  const { problems } = useOfflineCopy();
+  const sessionExpired = useSessionDraftStore((state) => state.expired);
+  const hasSavedDraft = useSessionDraftStore((state) => state.saved !== null);
 
   const [email, setEmail] = useState(() => {
     const storePrefill = usePendingAuthFlowStore.getState().prefillEmail?.trim() ?? '';
@@ -239,6 +245,14 @@ export default function LoginScreen() {
             <AppText variant="displayLarge" tone="primary" style={styles.heading}>
               {t('auth.login.title')}
             </AppText>
+
+            {sessionExpired ? (
+              <ProblemDetailCard
+                kind="unauthorized"
+                body={hasSavedDraft ? undefined : problems.sessionExpiredNoDraft}
+                testID="login-session-expired"
+              />
+            ) : null}
 
             <InputField
               label={t('auth.login.emailLabel')}

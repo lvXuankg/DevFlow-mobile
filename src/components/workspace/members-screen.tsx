@@ -145,6 +145,7 @@ export function MembersScreen() {
         }
         tone={role === 'OWNER' ? 'brand' : role === 'ADMIN' ? 'info' : 'neutral'}
         size="sm"
+        style={styles.roleBadge}
       />
     );
   };
@@ -429,6 +430,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.xs,
+  },
+  roleBadge: {
+    alignSelf: 'center',
   },
   moreButton: {
     width: 36,

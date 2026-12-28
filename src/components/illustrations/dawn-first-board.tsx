@@ -7,6 +7,8 @@ import {
 } from 'react-native';
 import Svg, { ClipPath, Defs, G, Path, Rect } from 'react-native-svg';
 
+import { useShellCopy } from '@/i18n/shell-copy';
+
 const VIEWBOX_WIDTH = 465;
 const VIEWBOX_HEIGHT = 240;
 const VIEWBOX = `0 0 ${VIEWBOX_WIDTH} ${VIEWBOX_HEIGHT}`;
@@ -28,16 +30,13 @@ export interface DawnFirstBoardProps {
   borderRadius?: number;
   /** SVG `preserveAspectRatio` attribute. Defaults to `'xMidYMid slice'`. */
   preserveAspectRatio?: string;
-  /** Screen-reader description. Defaults to Vietnamese description of First Board illustration. */
+  /** Screen-reader description. Defaults to a localized description of First Board illustration. */
   accessibilityLabel?: string;
   /** Optional test identifier applied to the outer container (`${testID}-svg` on the SVG node). */
   testID?: string;
   /** Optional additional styles for the outer container. */
   style?: StyleProp<ViewStyle>;
 }
-
-const DEFAULT_ACCESSIBILITY_LABEL =
-  'Minh họa bảng việc đầu tiên với lá cờ vàng trên đỉnh núi và đường leo rực sáng';
 
 function toDimensionValue(value: number | string): DimensionValue {
   if (typeof value === 'number') {
@@ -63,10 +62,12 @@ export function DawnFirstBoard({
   height,
   borderRadius = 18,
   preserveAspectRatio = 'xMidYMid slice',
-  accessibilityLabel = DEFAULT_ACCESSIBILITY_LABEL,
+  accessibilityLabel: accessibilityLabelProp,
   testID,
   style,
 }: DawnFirstBoardProps) {
+  const copy = useShellCopy();
+  const accessibilityLabel = accessibilityLabelProp ?? copy.illustrations.firstBoard;
   const rawId = useId();
   const safeId = rawId.replace(/[^a-zA-Z0-9_-]/g, '');
   const clipId = `dawn-first-board-clip-${safeId}`;

@@ -14,6 +14,8 @@ import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { AppText } from '@/components/ui/text';
 import { ToggleSwitch } from '@/components/ui/toggle-switch';
+import { useBoardAdminCopy } from '@/i18n/board-admin-copy';
+import { getIntlLocale } from '@/i18n/formatters';
 import { boardExportPath } from '@/lib/board-api';
 import { subscribeToBoardRealtime } from '@/lib/board-realtime';
 import {
@@ -24,6 +26,7 @@ import {
 } from '@/lib/csv-export';
 import { resolveErrorDescriptor } from '@/lib/error-messages';
 import { ApiError, isAbortError } from '@/lib/problem-detail';
+import { useLocaleStore } from '@/stores/locale-store';
 import { useDevFlowTheme } from '@/theme/theme-provider';
 import { COMPONENT_RADIUS, RADIUS, SPACING } from '@/theme/tokens';
 
@@ -43,6 +46,8 @@ export function BoardExportScreen({
   onBack,
   testID = 'board-export-screen',
 }: BoardExportScreenProps) {
+  const copy = useBoardAdminCopy();
+  const locale = useLocaleStore((state) => state.locale);
   const { colors } = useDevFlowTheme();
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
@@ -82,7 +87,7 @@ export function BoardExportScreen({
     abortControllerRef.current = null;
     setActiveFormat(null);
     setErrorMessage(null);
-    setNoticeMessage('Đã hủy xuất báo cáo.');
+    setNoticeMessage(copy.export.cancelledNotice);
   };
 
   const handleExport = async (format: ExportFileFormat) => {
@@ -107,22 +112,22 @@ export function BoardExportScreen({
         path: boardExportPath(boardId, format, { days, includeArchived }),
         format,
         fallbackFilename,
-        dialogTitle: format === 'csv' ? 'Xuất báo cáo CSV' : 'Xuất báo cáo PDF',
+        dialogTitle: format === 'csv' ? copy.export.dialogTitleCsv : copy.export.dialogTitlePdf,
         signal: controller.signal,
         timeoutMs: EXPORT_TIMEOUT_MS,
       });
 
       if (!result.shared && result.platform === 'native') {
         setNoticeMessage(
-          `Đã tạo tệp ${result.filename}, nhưng thiết bị không hỗ trợ hộp thoại chia sẻ.`,
+          copy.export.shareUnavailable(result.filename),
         );
       } else {
-        setSuccessMessage(`Đã xuất tệp ${result.filename}.`);
+        setSuccessMessage(copy.export.exportedNotice(result.filename));
       }
     } catch (error) {
       if (isAbortError(error)) {
         if (!userCancelledRef.current) {
-          setErrorMessage('Xuất báo cáo vượt quá 60 giây. Hãy thu hẹp khoảng thời gian.');
+          setErrorMessage(copy.export.timeoutError);
         }
         return;
       }
@@ -131,7 +136,7 @@ export function BoardExportScreen({
         error instanceof Error &&
         error.name === 'TimeoutError'
       ) {
-        setErrorMessage('Xuất báo cáo vượt quá 60 giây. Hãy thu hẹp khoảng thời gian.');
+        setErrorMessage(copy.export.timeoutError);
         return;
       }
 
@@ -139,19 +144,19 @@ export function BoardExportScreen({
         const retrySec = error.retryAfterSeconds;
         setErrorMessage(
           retrySec !== undefined
-            ? `Bạn thao tác quá nhanh (429). Vui lòng thử lại sau ${retrySec} giây.`
-            : 'Bạn thao tác quá nhanh (429). Vui lòng thử lại sau ít phút.',
+            ? copy.export.rateLimitedSeconds(retrySec)
+            : copy.export.rateLimited,
         );
         return;
       }
 
       if (error instanceof ApiError && (error.status === 408 || error.status === 504)) {
-        setErrorMessage('Xuất báo cáo vượt quá 60 giây. Hãy thu hẹp khoảng thời gian.');
+        setErrorMessage(copy.export.timeoutError);
         return;
       }
 
       const descriptor = resolveErrorDescriptor(error);
-      setErrorMessage(descriptor?.message ?? 'Không thể xuất báo cáo. Vui lòng thử lại.');
+      setErrorMessage(descriptor?.message ?? copy.export.failed);
     } finally {
       if (abortControllerRef.current === controller) {
         abortControllerRef.current = null;
@@ -165,10 +170,10 @@ export function BoardExportScreen({
   if (!boardId) {
     return (
       <View style={[styles.screen, { backgroundColor: colors.bgCanvas }]} testID={testID}>
-        <TopAppBar variant="subpage" title="Xuất báo cáo" onBack={onBack} />
+        <TopAppBar variant="subpage" title={copy.export.title} onBack={onBack} />
         <View style={styles.centeredState}>
           <AppText variant="bodyMedium" tone="muted">
-            Không tìm thấy mã bảng hợp lệ.
+            {copy.common.invalidBoardId}
           </AppText>
         </View>
       </View>
@@ -177,7 +182,7 @@ export function BoardExportScreen({
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.bgCanvas }]} testID={testID}>
-      <TopAppBar variant="subpage" title="Xuất báo cáo" onBack={onBack} />
+      <TopAppBar variant="subpage" title={copy.export.title} onBack={onBack} />
 
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -192,7 +197,7 @@ export function BoardExportScreen({
             { backgroundColor: colors.bgSurface, borderColor: colors.borderSubtle },
           ]}>
           <AppText variant="headingSmall" tone="primary">
-            Thời gian
+            {copy.export.rangeLabel}
           </AppText>
           <View style={styles.rangeRow}>
             {EXPORT_RANGE_OPTIONS.map((option) => {
@@ -221,7 +226,7 @@ export function BoardExportScreen({
                     variant="labelSmall"
                     color={selected ? colors.brandPrimary : colors.textSecondary}
                     style={styles.tabular}>
-                    {option} ngày
+                    {option} {copy.common.daysUnit}
                   </AppText>
                 </Pressable>
               );
@@ -238,17 +243,17 @@ export function BoardExportScreen({
           <View style={styles.toggleRow}>
             <View style={styles.flexOne}>
               <AppText variant="cardTitle" tone="primary">
-                Gồm cả thẻ đã lưu trữ
+                {copy.export.includeArchived}
               </AppText>
               <AppText variant="microCaption" tone="muted">
-                Bao gồm dữ liệu các thẻ đã đưa vào kho lưu trữ.
+                {copy.export.includeArchivedHint}
               </AppText>
             </View>
             <ToggleSwitch
               value={includeArchived}
               onValueChange={setIncludeArchived}
               disabled={isExporting}
-              accessibilityLabel="Gồm cả thẻ đã lưu trữ"
+              accessibilityLabel={copy.export.includeArchived}
               testID={`${testID}-include-archived-toggle`}
             />
           </View>
@@ -264,12 +269,10 @@ export function BoardExportScreen({
           <Icon name="ShieldCheck" size={18} color={colors.infoFg} />
           <View style={styles.flexOne}>
             <AppText variant="labelSmall" color={colors.infoFg}>
-              Giới hạn & bảo mật xuất tệp
+              {copy.export.limitsTitle}
             </AppText>
             <AppText variant="microCaption" color={colors.textSecondary} style={styles.tabular}>
-              Tối đa {MAX_EXPORT_TASKS.toLocaleString('vi-VN')} thẻ (thêm dòng Notice nếu vượt ngưỡng) ·
-              Thời gian chờ tối đa {Math.round(EXPORT_TIMEOUT_MS / 1000)} giây ·
-              CSV tự động gắn UTF-8 BOM và chống chèn công thức (=, +, -, @).
+              {copy.export.limitsPrefix} {MAX_EXPORT_TASKS.toLocaleString(getIntlLocale(locale))} {copy.export.limitsCards} {Math.round(EXPORT_TIMEOUT_MS / 1000)} {copy.export.limitsSeconds}
             </AppText>
           </View>
         </View>
@@ -284,12 +287,12 @@ export function BoardExportScreen({
             ]}>
             <ActivityIndicator size="small" color={colors.brandPrimary} />
             <AppText variant="bodySmall" color={colors.brandPrimary} style={styles.flexOne}>
-              Đang tạo tệp báo cáo {activeFormat.toUpperCase()}…
+              {copy.export.generating} {activeFormat.toUpperCase()}…
             </AppText>
             <Button
               variant="secondary"
               size="sm"
-              label="Hủy xuất"
+              label={copy.export.cancel}
               onPress={handleCancelExport}
               testID={`${testID}-cancel-button`}
             />
@@ -350,7 +353,7 @@ export function BoardExportScreen({
             size="lg"
             fullWidth
             leftIcon="Download"
-            label="Xuất CSV"
+            label={copy.export.exportCsv}
             loading={activeFormat === 'csv'}
             disabled={isExporting}
             onPress={() => void handleExport('csv')}
@@ -361,7 +364,7 @@ export function BoardExportScreen({
             size="lg"
             fullWidth
             leftIcon="Download"
-            label="Xuất PDF"
+            label={copy.export.exportPdf}
             loading={activeFormat === 'pdf'}
             disabled={isExporting}
             onPress={() => void handleExport('pdf')}

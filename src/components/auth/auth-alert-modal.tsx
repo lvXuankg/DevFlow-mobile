@@ -235,12 +235,15 @@ const styles = StyleSheet.create({
   actionsRow: {
     width: '100%',
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: SPACING.md,
     marginTop: SPACING.xs,
   },
+  // Sized by its label, so the countdown is never cut; long labels drop to their own row.
   actionButton: {
-    flex: 1,
+    flexGrow: 1,
+    flexBasis: 'auto',
     minHeight: 48,
     borderRadius: RADIUS.lg,
   },

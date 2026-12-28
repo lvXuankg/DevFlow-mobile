@@ -61,13 +61,12 @@ export const BOARD_LIMITS = {
 } as const;
 
 export const DEFAULT_BOARD_COLUMNS: readonly {
-  readonly name: string;
   readonly statusCategory: ColumnStatusCategory;
 }[] = [
-  { name: 'Cần làm', statusCategory: 'TODO' },
-  { name: 'Đang làm', statusCategory: 'IN_PROGRESS' },
-  { name: 'Chờ duyệt', statusCategory: 'IN_REVIEW' },
-  { name: 'Hoàn thành', statusCategory: 'DONE' },
+  { statusCategory: 'TODO' },
+  { statusCategory: 'IN_PROGRESS' },
+  { statusCategory: 'IN_REVIEW' },
+  { statusCategory: 'DONE' },
 ] as const;
 
 export interface BoardSummary {

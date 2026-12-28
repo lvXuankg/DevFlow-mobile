@@ -225,7 +225,7 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
   },
   androidLabel: {
-    // Gives Android OEM font engines room for trailing custom-TTF glyph overhangs.
-    paddingHorizontal: 10,
+    // Room for glyph overhang at the edges. Keep it small: it is taken from the label.
+    paddingHorizontal: 4,
   },
 });

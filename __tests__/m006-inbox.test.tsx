@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 import { Linking } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -746,6 +746,30 @@ describe('M-006 SCR-10 Notification Center & Swipe + STOMP dedupe', () => {
     expect(getByTestId('notif-row-notif-merged')).toBeTruthy();
   });
 
+  it.each([
+    ['the task key', 'You were mentioned in a comment on T-001: check SHA-256', 'Cho thẻ T-001'],
+    ['a generic label', 'Đổi sang SHA-256 nhé', 'Cho thẻ này'],
+  ])('shows %s, never the task UUID, in the snooze sheet', async (_label, content, expected) => {
+    mockApi.getNotifications.mockResolvedValue({
+      ...samplePage,
+      content: [
+        createNotification({
+          id: 'notif-key',
+          type: 'task.comment_mentioned',
+          title: 'Comment mention',
+          content,
+          referenceId: TASK_RISK_ID,
+        }),
+      ],
+    });
+    const { findByTestId, getByTestId } = await renderWithProviders(<NotificationCenterScreen />);
+
+    await fireEvent.press(await findByTestId('notif-swipe-snooze-notif-key'));
+    const row = getByTestId('notifications-snooze-modal-mute-task');
+    expect(row.props.accessibilityLabel).toBe(expected);
+    expect(within(row).getByText(expected)).toBeTruthy();
+  });
+
   it('triggers mark read, snooze (MOD-06), delayed delete with Undo cancel, and rollback on delete failure', async () => {
     jest.useFakeTimers();
     try {
@@ -881,6 +905,37 @@ describe('M-006 SCR-10 Notification Center & Swipe + STOMP dedupe', () => {
         count: 2,
       });
     });
+  });
+});
+
+describe('Realtime notifications refresh the triage inbox', () => {
+  it.each([
+    ['ci.task_failed', true],
+    ['risk.deadline_flagged', true],
+    ['git.pr_opened', true],
+    ['task.comment_mentioned', true],
+    ['task.status_changed', false],
+  ])('%s marks the triage feed stale: %s', (type, stale) => {
+    const client = createTestQueryClient();
+    const feedKey = queryKeys.triage.feed(undefined, { section: 'notifications' });
+    client.setQueryData(feedKey, { content: [] });
+
+    applyRealtimeNotificationToCache(client, {
+      id: `n-${type}`,
+      eventId: `e-${type}`,
+      workspaceId: 'ws-1',
+      type,
+      title: 'title',
+      content: 'content',
+      referenceId: 'task-1',
+      isRead: false,
+      createdAt: '2026-12-28T11:45:42Z',
+      readAt: null,
+    } as Parameters<typeof applyRealtimeNotificationToCache>[1]);
+
+    const isInvalidated = client.getQueryState(feedKey)?.isInvalidated;
+    client.clear();
+    expect(isInvalidated).toBe(stale);
   });
 });
 

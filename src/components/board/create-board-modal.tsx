@@ -10,6 +10,7 @@ import { Icon } from '@/components/ui/icon';
 import { InputField } from '@/components/ui/input-field';
 import { AppText } from '@/components/ui/text';
 import { useAiToolsCopy } from '@/i18n/ai-tools-copy';
+import { useBoardAdminCopy } from '@/i18n/board-admin-copy';
 import { boardApi } from '@/lib/board-api';
 import { resolveErrorDescriptor } from '@/lib/error-messages';
 import { isAbortError } from '@/lib/problem-detail';
@@ -29,6 +30,7 @@ export function CreateBoardModal({
   onCreated,
   testID = 'create-board-modal',
 }: CreateBoardModalProps) {
+  const copy = useBoardAdminCopy();
   const { colors } = useDevFlowTheme();
   const queryClient = useQueryClient();
 
@@ -79,17 +81,17 @@ export function CreateBoardModal({
 
   const handleSubmit = async () => {
     if (trimmedName.length === 0) {
-      setNameError('Vui lòng nhập tên bảng.');
+      setNameError(copy.common.boardNameRequired);
       return;
     }
     if (trimmedName.length > BOARD_LIMITS.MAX_BOARD_NAME_LENGTH) {
-      setNameError(`Tên bảng tối đa ${BOARD_LIMITS.MAX_BOARD_NAME_LENGTH} ký tự.`);
+      setNameError(copy.common.boardNameTooLong(BOARD_LIMITS.MAX_BOARD_NAME_LENGTH));
       return;
     }
     const trimmedDescription = description.trim();
     if (trimmedDescription.length > BOARD_LIMITS.MAX_BOARD_DESCRIPTION_LENGTH) {
       setSubmitError(
-        `Mô tả bảng tối đa ${BOARD_LIMITS.MAX_BOARD_DESCRIPTION_LENGTH} ký tự.`,
+        copy.createBoard.descriptionTooLong(BOARD_LIMITS.MAX_BOARD_DESCRIPTION_LENGTH),
       );
       return;
     }
@@ -126,7 +128,7 @@ export function CreateBoardModal({
         return;
       }
       const descriptor = resolveErrorDescriptor(error);
-      setSubmitError(descriptor?.message ?? 'Không thể tạo bảng mới. Vui lòng thử lại.');
+      setSubmitError(descriptor?.message ?? copy.createBoard.failed);
     } finally {
       if (abortRef.current === controller) {
         abortRef.current = null;
@@ -152,7 +154,7 @@ export function CreateBoardModal({
     <BottomSheetShell
       visible={visible}
       onClose={handleClose}
-      title="Tạo bảng"
+      title={copy.createBoard.title}
       surfaceVariant="elevated"
       dismissOnBackdropPress={!isSubmitting}
       testID={testID}
@@ -161,7 +163,7 @@ export function CreateBoardModal({
           variant="primary"
           size="lg"
           fullWidth
-          label="Tạo bảng"
+          label={copy.createBoard.title}
           loading={isSubmitting}
           disabled={!isNameValid || !workspaceId || isSubmitting}
           onPress={() => void handleSubmit()}
@@ -206,8 +208,8 @@ export function CreateBoardModal({
       ) : null}
 
       <InputField
-        label="Tên bảng *"
-        placeholder="Ví dụ: Sprint 15 · Thanh toán"
+        label={copy.common.boardNameLabel}
+        placeholder={copy.createBoard.namePlaceholder}
         value={name}
         onChangeText={(value) => {
           setName(value);
@@ -216,7 +218,7 @@ export function CreateBoardModal({
           }
         }}
         maxLength={BOARD_LIMITS.MAX_BOARD_NAME_LENGTH}
-        helperText={`${trimmedName.length}/${BOARD_LIMITS.MAX_BOARD_NAME_LENGTH} ký tự`}
+        helperText={copy.createBoard.nameCounter(trimmedName.length, BOARD_LIMITS.MAX_BOARD_NAME_LENGTH)}
         errorText={nameError ?? undefined}
         surfaceVariant="surface"
         disabled={isSubmitting}
@@ -225,8 +227,8 @@ export function CreateBoardModal({
       />
 
       <InputField
-        label="Mô tả"
-        placeholder="Mục tiêu hoặc phạm vi công việc của bảng…"
+        label={copy.common.descriptionLabel}
+        placeholder={copy.createBoard.descriptionPlaceholder}
         value={description}
         onChangeText={setDescription}
         maxLength={BOARD_LIMITS.MAX_BOARD_DESCRIPTION_LENGTH}
@@ -241,14 +243,14 @@ export function CreateBoardModal({
 
       <View style={styles.layoutSection}>
         <AppText variant="labelSmall" tone="secondary">
-          Bố cục
+          {copy.createBoard.layoutLabel}
         </AppText>
 
         <View accessibilityRole="radiogroup" style={styles.radioList}>
           <Pressable
             accessibilityRole="radio"
             accessibilityState={{ checked: layout === 'four-columns', disabled: isSubmitting }}
-            accessibilityLabel="Tạo sẵn 4 cột"
+            accessibilityLabel={copy.createBoard.layoutFourColumns}
             disabled={isSubmitting}
             onPress={() => setLayout('four-columns')}
             testID={`${testID}-layout-four-columns`}
@@ -276,10 +278,10 @@ export function CreateBoardModal({
             </View>
             <View style={styles.radioTextGroup}>
               <AppText variant="cardTitle" tone="primary">
-                Tạo sẵn 4 cột
+                {copy.createBoard.layoutFourColumns}
               </AppText>
               <AppText variant="microCaption" tone="muted">
-                Cần làm · Đang làm · Chờ duyệt · Hoàn thành
+                {copy.createBoard.layoutFourColumnsHint}
               </AppText>
             </View>
             {layout === 'four-columns' ? (
@@ -290,7 +292,7 @@ export function CreateBoardModal({
           <Pressable
             accessibilityRole="radio"
             accessibilityState={{ checked: layout === 'empty', disabled: isSubmitting }}
-            accessibilityLabel="Bảng trống"
+            accessibilityLabel={copy.createBoard.layoutEmpty}
             disabled={isSubmitting}
             onPress={() => setLayout('empty')}
             testID={`${testID}-layout-empty`}
@@ -316,10 +318,10 @@ export function CreateBoardModal({
             </View>
             <View style={styles.radioTextGroup}>
               <AppText variant="cardTitle" tone="primary">
-                Bảng trống
+                {copy.createBoard.layoutEmpty}
               </AppText>
               <AppText variant="microCaption" tone="muted">
-                Tự thêm cột theo quy trình của đội ngũ.
+                {copy.createBoard.layoutEmptyHint}
               </AppText>
             </View>
             {layout === 'empty' ? (

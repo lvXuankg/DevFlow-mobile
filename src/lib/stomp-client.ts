@@ -576,7 +576,8 @@ export class DevFlowStompClient {
     }
     this.isHandlingAuthRefresh = true;
     try {
-      const refreshedToken = await refreshAccessTokenSingleFlight();
+      // A transient refresh failure keeps the session, so just try the socket again later.
+      const refreshedToken = await refreshAccessTokenSingleFlight().catch(() => null);
       if (!refreshedToken) {
         this.recordFailureAndScheduleReconnect('stomp-error');
       }
@@ -692,11 +693,16 @@ export class DevFlowStompClient {
     const expMs = activeToken ? parseJwtExpiryMs(activeToken) : null;
     if (expMs !== null && expMs - Date.now() <= this.proactiveRefreshLeadMs) {
       const wasActive = this.shouldBeConnected;
-      const refreshed = await refreshAccessTokenSingleFlight();
-      if (!refreshed) {
-        return;
+      let refreshed: string | null = null;
+      try {
+        refreshed = await refreshAccessTokenSingleFlight();
+        if (!refreshed) {
+          return;
+        }
+      } catch {
+        await this.reconnectNow();
       }
-      if (!wasActive) {
+      if (refreshed && !wasActive) {
         await this.connect(refreshed);
       }
     } else {
@@ -720,7 +726,7 @@ export class DevFlowStompClient {
       if (!this.shouldBeConnected) {
         return;
       }
-      void refreshAccessTokenSingleFlight();
+      refreshAccessTokenSingleFlight().catch(() => {});
     }, delayMs);
   }
 

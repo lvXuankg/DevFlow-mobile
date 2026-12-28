@@ -27,6 +27,7 @@ import {
 } from '@/components/molecules';
 import { AppText, Badge, Button, Icon } from '@/components/ui';
 import { resolveAgileErrorMessage, useAgileCopy } from '@/i18n/agile-copy';
+import { useEnumLabels } from '@/i18n/enum-labels';
 import { agileApi } from '@/lib/agile-api';
 import { agileQueryKeys } from '@/lib/agile-query-keys';
 import { ApiError } from '@/lib/problem-detail';
@@ -92,6 +93,7 @@ export function PlanningScreen({ boardId }: PlanningScreenProps) {
   const queryClient = useQueryClient();
   const locale = useLocaleStore((s) => s.locale);
   const copy = useAgileCopy();
+  const enumLabels = useEnumLabels();
 
   const ctx = useAgileBoardContext(boardId, { invalidateReportsOnRealtime: false });
   const effectiveBoardId = ctx.effectiveBoardId;
@@ -606,7 +608,7 @@ export function PlanningScreen({ boardId }: PlanningScreenProps) {
                               {task.taskKey}
                             </AppText>
                             <Badge
-                              label={task.statusCategory}
+                              label={enumLabels.status(task.statusCategory)}
                               tone={task.statusCategory === 'DONE' ? 'success' : 'info'}
                               size="sm"
                             />
@@ -848,7 +850,7 @@ export function PlanningScreen({ boardId }: PlanningScreenProps) {
         subtitle={moveTaskTarget ? `${moveTaskTarget.taskKey} · ${moveTaskTarget.title}` : undefined}
         testID="move-to-sprint-sheet">
         {availableTargetSprints.length === 0 ? (
-          <View style={styles.emptyCard}>
+          <View style={[styles.emptyCard, { borderColor: colors.borderSubtle }]}>
             <AppText variant="bodySmall" tone="muted">
               {copy.planning.emptySprints}
             </AppText>

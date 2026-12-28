@@ -3,9 +3,12 @@ import * as DocumentPicker from 'expo-document-picker';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ProblemDetailCard, resolveProblemCardKind } from '@/components/error/problem-detail-card';
 import { BottomSheetShell } from '@/components/molecules/bottom-sheet-shell';
+import { KeyboardAvoidingContent } from '@/components/molecules/keyboard-avoiding-content';
 import { AddDependencySheet } from '@/components/task-detail/add-dependency-sheet';
 import { AiChecklistSheet } from '@/components/task-detail/ai-checklist-sheet';
 import { AttachmentLightboxModal } from '@/components/task-detail/attachment-lightbox-modal';
@@ -32,6 +35,7 @@ import { AppText, Badge, Button, Icon, InputField, type BadgeTone } from '@/comp
 import { formatBytes } from '@/i18n/formatters';
 import { translate } from '@/i18n';
 import { useAiToolsCopy } from '@/i18n/ai-tools-copy';
+import { useTaskFilesCopy, type TaskFilesCopy } from '@/i18n/task-files-copy';
 import { getErrorMessage } from '@/lib/error-messages';
 import { isAbortError } from '@/lib/problem-detail';
 import { queryKeys } from '@/lib/query-keys';
@@ -83,11 +87,11 @@ interface CachedDownloadEntry {
   expiresAt: string;
 }
 
-const STATUS_META: Record<ColumnStatusCategory, { label: string; tone: BadgeTone }> = {
-  TODO: { label: 'Cần làm', tone: 'neutral' },
-  IN_PROGRESS: { label: 'Đang làm', tone: 'info' },
-  IN_REVIEW: { label: 'Chờ duyệt', tone: 'violet' },
-  DONE: { label: 'Hoàn thành', tone: 'success' },
+const STATUS_TONE: Record<ColumnStatusCategory, BadgeTone> = {
+  TODO: 'neutral',
+  IN_PROGRESS: 'info',
+  IN_REVIEW: 'violet',
+  DONE: 'success',
 };
 
 const QUOTA_WARNING_THRESHOLD = 0.85;
@@ -99,16 +103,16 @@ function mapChecklistErrorMessage(error: unknown): string {
   return getErrorMessage(error) ?? translate('taskDetail.errors.checklistFailed');
 }
 
-function phaseLabel(phase: AttachmentUploadPhase): string {
+function phaseLabel(phase: AttachmentUploadPhase, copy: TaskFilesCopy): string {
   switch (phase) {
     case 'presigning':
-      return 'Đang chuẩn bị liên kết tải lên…';
+      return copy.progress.phase.presigning;
     case 'uploading':
-      return 'Đang tải tệp lên…';
+      return copy.progress.phase.uploading;
     case 'confirming':
-      return 'Đang xác nhận tệp…';
+      return copy.progress.phase.confirming;
     case 'done':
-      return 'Đã tải tệp lên';
+      return copy.progress.phase.done;
   }
 }
 
@@ -120,7 +124,9 @@ export function TaskProgressFilesTab({
   onOpenTask,
   testID = 'scr-18-task-progress-tab',
 }: TaskProgressFilesTabProps) {
+  const copy = useTaskFilesCopy();
   const { colors, shadows } = useDevFlowTheme();
+  const insets = useSafeAreaInsets();
   const locale = useLocaleStore((state) => state.locale);
   const queryClient = useQueryClient();
 
@@ -142,6 +148,7 @@ export function TaskProgressFilesTab({
   // Attachments & Lightbox UI state
   const [sourceSheetOpen, setSourceSheetOpen] = useState(false);
   const [attachmentError, setAttachmentError] = useState<string | null>(null);
+  const [attachmentTooLarge, setAttachmentTooLarge] = useState(false);
   const [uploadState, setUploadState] = useState<UploadTaskState>({
     status: 'idle',
     phase: 'presigning',
@@ -458,11 +465,11 @@ export function TaskProgressFilesTab({
   const handleSubmitChecklist = () => {
     const trimmed = newChecklistTitle.trim();
     if (trimmed.length === 0) {
-      setChecklistError('Vui lòng nhập nội dung mục cần làm.');
+      setChecklistError(copy.progress.itemRequired);
       return;
     }
     if (trimmed.length > TASK_LIMITS.MAX_CHECKLIST_TITLE_LENGTH) {
-      setChecklistError(`Nội dung tối đa ${TASK_LIMITS.MAX_CHECKLIST_TITLE_LENGTH} ký tự.`);
+      setChecklistError(copy.progress.itemTooLong(TASK_LIMITS.MAX_CHECKLIST_TITLE_LENGTH));
       return;
     }
     createChecklistMutation.mutate(trimmed);
@@ -474,11 +481,11 @@ export function TaskProgressFilesTab({
     }
     const trimmed = editingItemTitle.trim();
     if (trimmed.length === 0) {
-      setChecklistError('Nội dung mục kiểm tra không được để trống.');
+      setChecklistError(copy.progress.itemEmpty);
       return;
     }
     if (trimmed.length > TASK_LIMITS.MAX_CHECKLIST_TITLE_LENGTH) {
-      setChecklistError(`Nội dung tối đa ${TASK_LIMITS.MAX_CHECKLIST_TITLE_LENGTH} ký tự.`);
+      setChecklistError(copy.progress.itemTooLong(TASK_LIMITS.MAX_CHECKLIST_TITLE_LENGTH));
       return;
     }
     updateChecklistMutation.mutate({ itemId: editingItemId, title: trimmed });
@@ -487,6 +494,7 @@ export function TaskProgressFilesTab({
   const startUploadCandidate = useCallback(
     async (candidate: PendingUploadCandidate) => {
       setAttachmentError(null);
+      setAttachmentTooLarge(false);
 
       // Strict client pre-checks BEFORE calling `/presign`.
       const precheck = precheckAttachmentUpload({
@@ -501,7 +509,11 @@ export function TaskProgressFilesTab({
       });
 
       if (!precheck.valid) {
-        setAttachmentError(precheck.message);
+        if (precheck.code === 'FILE_TOO_LARGE') {
+          setAttachmentTooLarge(true);
+        } else {
+          setAttachmentError(precheck.message);
+        }
         setUploadState({
           status: 'idle',
           phase: 'presigning',
@@ -568,6 +580,18 @@ export function TaskProgressFilesTab({
           });
           return;
         }
+        if (resolveProblemCardKind(error) === 'payloadTooLarge') {
+          // Sending the same file again cannot work, so offer another one instead of a retry.
+          setAttachmentTooLarge(true);
+          setUploadState({
+            status: 'idle',
+            phase: 'presigning',
+            progress: 0,
+            candidate: null,
+            errorMessage: null,
+          });
+          return;
+        }
         const message = mapAttachmentErrorMessage(error);
         setAttachmentError(message);
         setUploadState({
@@ -624,7 +648,7 @@ export function TaskProgressFilesTab({
     try {
       const permission = await ImagePicker.requestCameraPermissionsAsync();
       if (!permission.granted) {
-        setAttachmentError('Vui lòng cấp quyền máy ảnh để chụp ảnh đính kèm.');
+        setAttachmentError(copy.progress.cameraPermission);
         return;
       }
       const result = await ImagePicker.launchCameraAsync({
@@ -778,14 +802,14 @@ export function TaskProgressFilesTab({
               <Button
                 variant="secondary"
                 size="sm"
-                label="Hủy"
+                label={copy.common.cancel}
                 onPress={() => setEditingItemId(null)}
                 testID={`${testID}-checklist-edit-cancel-${item.id}`}
               />
               <Button
                 variant="primary"
                 size="sm"
-                label="Lưu"
+                label={copy.common.save}
                 loading={updateChecklistMutation.isPending}
                 onPress={handleSaveEditChecklist}
                 testID={`${testID}-checklist-edit-save-${item.id}`}
@@ -795,7 +819,7 @@ export function TaskProgressFilesTab({
         ) : (
           <Pressable
             accessibilityRole="button"
-            accessibilityHint={readOnly ? undefined : 'Chạm để sửa tên mục'}
+            accessibilityHint={readOnly ? undefined : copy.progress.editItemHint}
             disabled={readOnly || isOptimistic}
             onPress={() => {
               setEditingItemId(item.id);
@@ -815,7 +839,7 @@ export function TaskProgressFilesTab({
         {!readOnly && !isEditing && !isOptimistic ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`Xóa mục ${item.title}`}
+            accessibilityLabel={copy.progress.deleteItem(item.title)}
             onPress={() => deleteChecklistMutation.mutate(item.id)}
             hitSlop={6}
             testID={`${testID}-checklist-delete-${item.id}`}
@@ -831,7 +855,7 @@ export function TaskProgressFilesTab({
   };
 
   const renderLinkRow = (item: TaskLinkItemResponse, kind: 'BLOCKED_BY' | 'BLOCKS') => {
-    const statusMeta = STATUS_META[item.statusCategory] ?? STATUS_META.TODO;
+    const status = item.statusCategory in STATUS_TONE ? item.statusCategory : 'TODO';
     const isBlockedBy = kind === 'BLOCKED_BY';
     const isRemoving = removingLinkId === item.linkId && deleteLinkMutation.isPending;
 
@@ -848,7 +872,7 @@ export function TaskProgressFilesTab({
         ]}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`${isBlockedBy ? 'Chờ' : 'Chặn'} ${item.taskKey} ${item.title}`}
+          accessibilityLabel={`${isBlockedBy ? copy.progress.waitingOn : copy.progress.blocking} ${item.taskKey} ${item.title}`}
           onPress={() => onOpenTask?.(item.taskId)}
           style={styles.linkPressable}>
           <View style={styles.linkHeader}>
@@ -860,12 +884,12 @@ export function TaskProgressFilesTab({
             <AppText
               variant="microCaption"
               color={isBlockedBy ? colors.warningFg : colors.infoFg}>
-              {isBlockedBy ? 'Chờ' : 'Chặn'}
+              {isBlockedBy ? copy.progress.waitingOn : copy.progress.blocking}
             </AppText>
             <AppText variant="monoKey" tone="brand" selectable>
               {item.taskKey}
             </AppText>
-            <Badge label={statusMeta.label} tone={statusMeta.tone} size="sm" />
+            <Badge label={copy.status[status]} tone={STATUS_TONE[status]} size="sm" />
           </View>
           <AppText variant="bodySmall" tone="primary" numberOfLines={2}>
             {item.title}
@@ -875,7 +899,7 @@ export function TaskProgressFilesTab({
         {!readOnly ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`Gỡ liên kết ${item.taskKey}`}
+            accessibilityLabel={copy.progress.removeLink(item.taskKey)}
             disabled={deleteLinkMutation.isPending}
             onPress={() =>
               deleteLinkMutation.mutate({ linkId: item.linkId, targetTaskId: item.taskId })
@@ -907,7 +931,16 @@ export function TaskProgressFilesTab({
       : colors.brandPrimary;
 
   return (
-    <View testID={testID} style={styles.root}>
+    <KeyboardAvoidingContent style={styles.flexOne}>
+      <ScrollView
+        testID={testID}
+        style={styles.flexOne}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={[
+          styles.root,
+          { paddingBottom: Math.max(insets.bottom, SPACING.lg) + SPACING.lg },
+        ]}>
       {/* Card 1: Checklist */}
       <View
         testID={`${testID}-checklist-card`}
@@ -927,7 +960,7 @@ export function TaskProgressFilesTab({
               tone="primary"
               style={styles.tabular}
               testID={`${testID}-checklist-progress-text`}>
-              {`Đã xong ${checklistDone}/${checklistTotal} mục`}
+              {copy.progress.checklistProgress(checklistDone, checklistTotal)}
             </AppText>
           </View>
 
@@ -935,7 +968,7 @@ export function TaskProgressFilesTab({
             <Button
               variant="secondary"
               size="sm"
-              label="+ Thêm mục"
+              label={copy.progress.addItem}
               onPress={() => {
                 setShowAddChecklist((prev) => !prev);
                 setChecklistError(null);
@@ -997,7 +1030,7 @@ export function TaskProgressFilesTab({
             <InputField
               value={newChecklistTitle}
               onChangeText={setNewChecklistTitle}
-              placeholder="Nhập mục cần làm…"
+              placeholder={copy.progress.itemPlaceholder}
               maxLength={TASK_LIMITS.MAX_CHECKLIST_TITLE_LENGTH}
               surfaceVariant="surface"
               autoFocus
@@ -1009,7 +1042,7 @@ export function TaskProgressFilesTab({
               <Button
                 variant="ghost"
                 size="sm"
-                label="Hủy"
+                label={copy.common.cancel}
                 onPress={() => {
                   setShowAddChecklist(false);
                   setNewChecklistTitle('');
@@ -1019,7 +1052,7 @@ export function TaskProgressFilesTab({
               <Button
                 variant="primary"
                 size="sm"
-                label="Thêm"
+                label={copy.common.add}
                 loading={createChecklistMutation.isPending}
                 onPress={handleSubmitChecklist}
                 testID={`${testID}-checklist-submit`}
@@ -1032,24 +1065,24 @@ export function TaskProgressFilesTab({
           <View style={styles.loadingRow}>
             <ActivityIndicator size="small" color={colors.brandPrimary} />
             <AppText variant="bodySmall" tone="muted">
-              Đang tải danh sách kiểm tra…
+              {copy.progress.checklistLoading}
             </AppText>
           </View>
         ) : checklistQuery.isError ? (
           <View style={styles.inlineErrorState}>
             <AppText variant="bodySmall" tone="danger">
-              Không thể tải danh sách kiểm tra.
+              {copy.progress.checklistLoadFailed}
             </AppText>
             <Button
               variant="secondary"
               size="sm"
-              label="Thử lại"
+              label={copy.common.retry}
               onPress={() => void checklistQuery.refetch()}
             />
           </View>
         ) : checklistTotal === 0 ? (
           <AppText variant="bodySmall" tone="muted">
-            Chưa có mục kiểm tra nào. Chia nhỏ công việc để dễ theo dõi tiến độ.
+            {copy.progress.checklistEmpty}
           </AppText>
         ) : (
           <View style={styles.listStack}>
@@ -1075,8 +1108,8 @@ export function TaskProgressFilesTab({
                   />
                   <AppText variant="labelSmall" tone="muted" style={styles.tabular}>
                     {showCompletedItems
-                      ? `Ẩn ${completedItems.length} mục đã xong`
-                      : `Hiện ${completedItems.length} mục đã xong`}
+                      ? copy.progress.hideCompleted(completedItems.length)
+                      : copy.progress.showCompleted(completedItems.length)}
                   </AppText>
                 </Pressable>
 
@@ -1104,7 +1137,7 @@ export function TaskProgressFilesTab({
           <View style={styles.cardTitleGroup}>
             <Icon name="Ban" size={18} color={colors.warningFg} />
             <AppText variant="cardTitle" tone="primary">
-              Liên kết phụ thuộc
+              {copy.progress.linksHeading}
             </AppText>
           </View>
 
@@ -1112,7 +1145,7 @@ export function TaskProgressFilesTab({
             <Button
               variant="secondary"
               size="sm"
-              label="+ Thêm liên kết"
+              label={copy.progress.addLink}
               onPress={() => {
                 setLinkError(null);
                 setDependencySheetOpen(true);
@@ -1141,31 +1174,31 @@ export function TaskProgressFilesTab({
           <View style={styles.loadingRow}>
             <ActivityIndicator size="small" color={colors.brandPrimary} />
             <AppText variant="bodySmall" tone="muted">
-              Đang tải liên kết phụ thuộc…
+              {copy.progress.linksLoading}
             </AppText>
           </View>
         ) : linksQuery.isError ? (
           <View style={styles.inlineErrorState}>
             <AppText variant="bodySmall" tone="danger">
-              Không thể tải liên kết phụ thuộc.
+              {copy.progress.linksLoadFailed}
             </AppText>
             <Button
               variant="secondary"
               size="sm"
-              label="Thử lại"
+              label={copy.common.retry}
               onPress={() => void linksQuery.refetch()}
             />
           </View>
         ) : !hasAnyLinks ? (
           <AppText variant="bodySmall" tone="muted">
-            Chưa có thẻ phụ thuộc nào.
+            {copy.progress.linksEmpty}
           </AppText>
         ) : (
           <View style={styles.listStack}>
             {blockedByLinks.length > 0 ? (
               <View testID={`${testID}-links-blocked-by-group`} style={styles.listStack}>
                 <AppText variant="eyebrow" tone="muted">
-                  {`Chờ hoàn thành (${blockedByLinks.length})`}
+                  {copy.progress.blockedByCount(blockedByLinks.length)}
                 </AppText>
                 {blockedByLinks.map((item) => renderLinkRow(item, 'BLOCKED_BY'))}
               </View>
@@ -1174,7 +1207,7 @@ export function TaskProgressFilesTab({
             {blocksLinks.length > 0 ? (
               <View testID={`${testID}-links-blocks-group`} style={styles.listStack}>
                 <AppText variant="eyebrow" tone="muted">
-                  {`Đang chặn (${blocksLinks.length})`}
+                  {copy.progress.blocksCount(blocksLinks.length)}
                 </AppText>
                 {blocksLinks.map((item) => renderLinkRow(item, 'BLOCKS'))}
               </View>
@@ -1202,7 +1235,7 @@ export function TaskProgressFilesTab({
               tone="primary"
               style={styles.tabular}
               testID={`${testID}-attachments-count`}>
-              {`Tệp đính kèm (${attachments.length}/${maxAttachmentsPerTask})`}
+              {copy.progress.attachmentsTitle(attachments.length, maxAttachmentsPerTask)}
             </AppText>
           </View>
 
@@ -1235,6 +1268,17 @@ export function TaskProgressFilesTab({
           />
         </View>
 
+        {attachmentTooLarge ? (
+          <ProblemDetailCard
+            kind="payloadTooLarge"
+            onPressCta={() => {
+              setAttachmentTooLarge(false);
+              setSourceSheetOpen(true);
+            }}
+            testID={`${testID}-attachments-too-large`}
+          />
+        ) : null}
+
         {attachmentError ? (
           <View
             accessibilityRole="alert"
@@ -1249,7 +1293,7 @@ export function TaskProgressFilesTab({
             </AppText>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Đóng thông báo lỗi"
+              accessibilityLabel={copy.progress.dismissError}
               onPress={() => setAttachmentError(null)}
               hitSlop={6}>
               <Icon name="X" size={14} color={colors.dangerFg} />
@@ -1275,7 +1319,7 @@ export function TaskProgressFilesTab({
               <AppText variant="microCaption" tone="muted" style={styles.tabular}>
                 {uploadState.status === 'uploading'
                   ? `${Math.round(uploadState.progress * 100)}%`
-                  : 'Lỗi'}
+                  : copy.progress.errorShort}
               </AppText>
             </View>
 
@@ -1283,8 +1327,8 @@ export function TaskProgressFilesTab({
               variant="microCaption"
               color={uploadState.status === 'error' ? colors.dangerFg : colors.textMuted}>
               {uploadState.status === 'error'
-                ? uploadState.errorMessage ?? 'Tải tệp lên thất bại.'
-                : phaseLabel(uploadState.phase)}
+                ? uploadState.errorMessage ?? copy.progress.uploadFailed
+                : phaseLabel(uploadState.phase, copy)}
             </AppText>
 
             {uploadState.status === 'uploading' ? (
@@ -1306,7 +1350,7 @@ export function TaskProgressFilesTab({
                 <Button
                   variant="ghost"
                   size="sm"
-                  label="Hủy tải"
+                  label={copy.progress.cancelUpload}
                   onPress={() => uploadAbortRef.current?.abort()}
                   testID={`${testID}-upload-cancel`}
                 />
@@ -1315,7 +1359,7 @@ export function TaskProgressFilesTab({
                   <Button
                     variant="ghost"
                     size="sm"
-                    label="Đóng"
+                    label={copy.common.close}
                     onPress={() =>
                       setUploadState({
                         status: 'idle',
@@ -1330,7 +1374,7 @@ export function TaskProgressFilesTab({
                   <Button
                     variant="primary"
                     size="sm"
-                    label="Thử lại"
+                    label={copy.common.retry}
                     onPress={() => {
                       if (uploadState.candidate) {
                         void startUploadCandidate(uploadState.candidate);
@@ -1348,24 +1392,24 @@ export function TaskProgressFilesTab({
           <View style={styles.loadingRow}>
             <ActivityIndicator size="small" color={colors.brandPrimary} />
             <AppText variant="bodySmall" tone="muted">
-              Đang tải tệp đính kèm…
+              {copy.progress.attachmentsLoading}
             </AppText>
           </View>
         ) : attachmentsQuery.isError ? (
           <View style={styles.inlineErrorState}>
             <AppText variant="bodySmall" tone="danger">
-              Không thể tải danh sách tệp đính kèm.
+              {copy.progress.attachmentsLoadFailed}
             </AppText>
             <Button
               variant="secondary"
               size="sm"
-              label="Thử lại"
+              label={copy.common.retry}
               onPress={() => void attachmentsQuery.refetch()}
             />
           </View>
         ) : attachments.length === 0 ? (
           <AppText variant="bodySmall" tone="muted">
-            Chưa có tệp đính kèm. Hỗ trợ ảnh, PDF, ZIP, văn bản (tối đa 10 MB/tệp).
+            {copy.progress.attachmentsEmpty}
           </AppText>
         ) : (
           <View style={styles.listStack}>
@@ -1439,7 +1483,7 @@ export function TaskProgressFilesTab({
 
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel={`Tải xuống ${item.filename}`}
+                    accessibilityLabel={copy.progress.downloadFile(item.filename)}
                     disabled={isDownloading}
                     onPress={() => void handleDownloadShare(item)}
                     hitSlop={6}
@@ -1464,7 +1508,7 @@ export function TaskProgressFilesTab({
           variant="primary"
           size="md"
           fullWidth
-          label="Tải tệp lên"
+          label={copy.progress.uploadCta}
           leftIcon="Paperclip"
           disabled={readOnly || isAttachmentCapReached || uploadState.status === 'uploading'}
           onPress={() => {
@@ -1476,7 +1520,7 @@ export function TaskProgressFilesTab({
 
         {isAttachmentCapReached ? (
           <AppText variant="microCaption" tone="warning" align="center">
-            {`Đạt giới hạn ${maxAttachmentsPerTask} tệp/thẻ`}
+            {copy.progress.limitReached(maxAttachmentsPerTask)}
           </AppText>
         ) : null}
       </View>
@@ -1485,8 +1529,8 @@ export function TaskProgressFilesTab({
       <BottomSheetShell
         visible={sourceSheetOpen}
         onClose={() => setSourceSheetOpen(false)}
-        title="Chọn nguồn tệp"
-        subtitle="Tối đa 10 MB/tệp · 20 tệp/thẻ · Hạn mức 250 MiB/workspace"
+        title={copy.progress.sourceTitle}
+        subtitle={copy.progress.sourceSubtitle}
         testID={`${testID}-upload-source-sheet`}>
         <View style={styles.listStack}>
           <Pressable
@@ -1505,7 +1549,7 @@ export function TaskProgressFilesTab({
             </View>
             <View style={styles.flexOne}>
               <AppText variant="cardTitle" tone="primary">
-                Ảnh từ thư viện
+                {copy.progress.sourceLibrary}
               </AppText>
               <AppText variant="microCaption" tone="muted">
                 PNG, JPEG, GIF, WEBP
@@ -1530,10 +1574,10 @@ export function TaskProgressFilesTab({
             </View>
             <View style={styles.flexOne}>
               <AppText variant="cardTitle" tone="primary">
-                Chụp ảnh bằng máy ảnh
+                {copy.progress.sourceCamera}
               </AppText>
               <AppText variant="microCaption" tone="muted">
-                Chụp trực tiếp ảnh màn hình hoặc tài liệu
+                {copy.progress.sourceCameraHint}
               </AppText>
             </View>
             <Icon name="ChevronRight" size={18} color={colors.textMuted} />
@@ -1555,7 +1599,7 @@ export function TaskProgressFilesTab({
             </View>
             <View style={styles.flexOne}>
               <AppText variant="cardTitle" tone="primary">
-                Chọn tài liệu
+                {copy.progress.sourceDocument}
               </AppText>
               <AppText variant="microCaption" tone="muted">
                 PDF, ZIP, DOCX, XLSX, TXT, CSV, MD, JSON
@@ -1616,12 +1660,14 @@ export function TaskProgressFilesTab({
         }}
         testID={`${testID}-mod-26`}
       />
-    </View>
+      </ScrollView>
+    </KeyboardAvoidingContent>
   );
 }
 
 const styles = StyleSheet.create({
   root: {
+    padding: SPACING.lg,
     gap: 14,
   },
   card: {

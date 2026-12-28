@@ -325,6 +325,25 @@ describe('api-client & problem-detail', () => {
     });
   });
 
+  it.each([
+    ['network failure', () => Promise.reject(new TypeError('Network request failed'))],
+    ['HTTP 503', () => Promise.resolve(makeJsonResponse({ status: 503 }, { status: 503 }))],
+    ['HTTP 429', () => Promise.resolve(makeJsonResponse({ status: 429 }, { status: 429 }))],
+  ])('keeps the session when the refresh itself hits a %s', async (_label, respond) => {
+    await tokenStorage.saveTokens('expired-access', 'refresh-1');
+    const onUnauthorized = jest.fn();
+    setUnauthorizedHandler(onUnauthorized);
+    fetchMock.mockImplementation(respond);
+
+    await expect(refreshAccessTokenSingleFlight()).rejects.toBeInstanceOf(ApiError);
+
+    expect(onUnauthorized).not.toHaveBeenCalled();
+    await expect(tokenStorage.getTokens()).resolves.toEqual({
+      accessToken: 'expired-access',
+      refreshToken: 'refresh-1',
+    });
+  });
+
   it('identifies HTTP 412 Precondition Failed and 428 Precondition Required accurately', async () => {
     await tokenStorage.saveTokens('access-1', 'refresh-1');
 

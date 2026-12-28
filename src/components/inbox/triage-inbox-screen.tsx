@@ -17,6 +17,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ApiErrorCard } from '@/components/error/api-error-card';
 import {
   AiRiskDiagnosisSheet,
   type AiRiskDiagnosisTarget,
@@ -32,12 +33,13 @@ import {
 import { TopAppBar } from '@/components/molecules';
 import { useDefaultWorkspace } from '@/components/shell/use-default-workspace';
 import { AppText, Badge, Button, Icon } from '@/components/ui';
-import { formatRelativeTime } from '@/i18n';
+import { formatElapsedTime, formatRelativeTime } from '@/i18n';
 import { discoveryApi } from '@/lib/discovery-api';
 import { gitciApi } from '@/lib/gitci-api';
 import { notificationApi } from '@/lib/notification-api';
 import { queryKeys } from '@/lib/query-keys';
 import { getTaskWithEtag } from '@/lib/task-api';
+import { extractTaskKey } from '@/lib/task-key';
 import type { TaskWithEtag } from '@/types/task';
 import { useLocaleStore } from '@/stores/locale-store';
 import { useNotificationSnoozeStore } from '@/stores/notification-snooze-store';
@@ -77,13 +79,7 @@ const MAX_ACTIVE_REPOS_FANOUT = 3;
 const MAX_RISK_TASK_LOOKUPS = 10;
 const DUE_SOON_WINDOW_MS = 48 * 60 * 60_000;
 const TICKET_DASH_COUNT = 34;
-const TASK_KEY_REGEX = /\b([A-Z][A-Z0-9]+-\d+)\b/;
 const RUN_NUMBER_REGEX = /#(\d+)/;
-
-function extractTaskKey(text: string): string | null {
-  const match = TASK_KEY_REGEX.exec(text);
-  return match ? match[1] : null;
-}
 
 function extractRunNumber(text: string): string | null {
   const match = RUN_NUMBER_REGEX.exec(text);
@@ -217,7 +213,7 @@ export function TriageInboxScreen({
 
   const [scopeFilter, setScopeFilter] = useState<TriageScopeFilter>('all');
   const [selectedSection, setSelectedSection] = useState<TriageSectionKey | null>(null);
-  const [referenceNowMs, setReferenceNowMs] = useState(() => Date.now());
+  const [clockMs, setClockMs] = useState(() => Date.now());
   const [refreshing, setRefreshing] = useState(false);
 
   const [riskModalTarget, setRiskModalTarget] = useState<AiRiskDiagnosisTarget | null>(null);
@@ -276,6 +272,8 @@ export function TriageInboxScreen({
       },
     ],
   });
+  // The feed can refresh by itself (realtime), so "now" is never older than its data.
+  const referenceNowMs = Math.max(clockMs, notificationsQuery.dataUpdatedAt);
 
   const activeRepositories = useMemo<GitCiRepository[]>(() => {
     const raw = reposQuery.data?.repositories ?? [];
@@ -435,7 +433,7 @@ export function TriageInboxScreen({
       items.push({
         taskId: lookup?.isError ? null : refId,
         taskKey:
-          task?.taskKey ?? extractTaskKey(notif.title) ?? extractTaskKey(notif.content),
+          task?.taskKey ?? extractTaskKey(notif.title, notif.content),
         title: task?.title ?? notif.title,
         status: task?.statusCategory ?? null,
         dueDate: task?.dueDate ?? null,
@@ -484,15 +482,13 @@ export function TriageInboxScreen({
         extractRunNumber(notif.title) ??
         extractRunNumber(notif.content);
       const repoName = matchedSummary?.ci?.repositoryName ?? null;
-      const relative = formatRelativeTime(notif.createdAt, locale, referenceNowMs);
+      const relative = formatElapsedTime(notif.createdAt, locale, referenceNowMs);
 
       items.push({
         id: notif.id,
         taskId: notif.referenceId,
         taskKey:
-          matchedTask?.taskKey ??
-          extractTaskKey(notif.title) ??
-          extractTaskKey(notif.content),
+          matchedTask?.taskKey ?? extractTaskKey(notif.title, notif.content),
         repositoryName: repoName,
         runNumber,
         commitSha: matchedSummary?.ci?.commitSha ?? null,
@@ -526,7 +522,7 @@ export function TriageInboxScreen({
         seenKeys.add(key);
 
         const latestAttempt = cluster.attempts[0];
-        const relative = formatRelativeTime(cluster.latestAt, locale, referenceNowMs);
+        const relative = formatElapsedTime(cluster.latestAt, locale, referenceNowMs);
         const attemptLines = cluster.attempts.map(
           (attempt) =>
             `run #${attempt.runId} · attempt ${attempt.runAttempt} · ${attempt.method}`,
@@ -623,13 +619,11 @@ export function TriageInboxScreen({
         id: notif.id,
         taskId: notif.referenceId,
         taskKey:
-          matchedTask?.taskKey ??
-          extractTaskKey(notif.title) ??
-          extractTaskKey(notif.content),
+          matchedTask?.taskKey ?? extractTaskKey(notif.title, notif.content),
         prNumber,
         title: notif.title,
         meta: notif.content,
-        dueLabel: formatRelativeTime(notif.createdAt, locale, referenceNowMs),
+        dueLabel: formatElapsedTime(notif.createdAt, locale, referenceNowMs),
       });
     }
 
@@ -710,7 +704,7 @@ export function TriageInboxScreen({
 
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
-    setReferenceNowMs(Date.now());
+    setClockMs(Date.now());
     try {
       await Promise.allSettled([
         queryClient.invalidateQueries({ queryKey: queryKeys.triage.all }),
@@ -887,24 +881,12 @@ export function TriageInboxScreen({
             <SkeletonPulseBlock height={88} borderRadius={14} />
           </View>
         ) : hasCoreError ? (
-          <View
+          <ApiErrorCard
+            error={notificationsQuery.error}
+            onRetry={() => void handleRefresh()}
+            retryTestID="triage-retry-button"
             testID="triage-error-state"
-            style={[
-              styles.stateCard,
-              { backgroundColor: colors.bgSurface, borderColor: colors.borderSubtle },
-            ]}>
-            <Icon name="AlertTriangle" size={24} color={colors.dangerFg} />
-            <AppText variant="cardTitle" tone="primary" align="center">
-              {t('inbox.triage.errorTitle')}
-            </AppText>
-            <Button
-              label={t('common.retry')}
-              variant="secondary"
-              size="sm"
-              onPress={() => void handleRefresh()}
-              testID="triage-retry-button"
-            />
-          </View>
+          />
         ) : (
           <>
             {!activeWorkspaceId ? (
@@ -1280,7 +1262,7 @@ export function TriageInboxScreen({
                               label={t('inbox.triage.kpiMentions')}
                             />
                             <AppText variant="microCaption" tone="muted">
-                              {formatRelativeTime(notif.createdAt, locale, referenceNowMs)}
+                              {formatElapsedTime(notif.createdAt, locale, referenceNowMs)}
                             </AppText>
                           </View>
                           <AppText variant="cardTitle" tone="primary" numberOfLines={1}>

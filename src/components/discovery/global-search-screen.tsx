@@ -433,6 +433,8 @@ export function GlobalSearchScreen({
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          style={styles.wsPicker}
           contentContainerStyle={styles.wsPickerScroll}
           testID="search-workspace-picker">
           {workspaces.map((ws) => {
@@ -706,6 +708,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+  },
+  // A horizontal ScrollView grows vertically by default and stretches its chips.
+  wsPicker: {
+    flexGrow: 0,
+    flexShrink: 0,
   },
   wsPickerScroll: {
     paddingHorizontal: SPACING.lg,

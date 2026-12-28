@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { BottomSheetShell } from '@/components/molecules';
 import { AppText, Badge, Button, Icon, InputField } from '@/components/ui';
 import { useAgileCopy } from '@/i18n/agile-copy';
+import { useEnumLabels } from '@/i18n/enum-labels';
 import { useDevFlowTheme } from '@/theme';
 import { RADIUS, SPACING } from '@/theme/tokens';
 import { AUTOMATION_LIMITS, type TaskTemplateResponse } from '@/types/automation';
@@ -59,6 +60,7 @@ function TaskTemplateEditorSheetContent({
 }: TaskTemplateEditorSheetProps) {
   const { colors } = useDevFlowTheme();
   const copy = useAgileCopy();
+  const enumLabels = useEnumLabels();
 
   const [name, setName] = useState(template?.name ?? '');
   const [description, setDescription] = useState(template?.descriptionTemplate ?? '');
@@ -232,7 +234,7 @@ function TaskTemplateEditorSheetContent({
                 <AppText
                   variant="microCaption"
                   color={active ? colors.brandPrimary : colors.textSecondary}>
-                  {t}
+                  {enumLabels.issueType(t)}
                 </AppText>
               </Pressable>
             );
@@ -265,7 +267,7 @@ function TaskTemplateEditorSheetContent({
                 <AppText
                   variant="microCaption"
                   color={active ? colors.brandPrimary : colors.textSecondary}>
-                  {p}
+                  {enumLabels.priority(p)}
                 </AppText>
               </Pressable>
             );

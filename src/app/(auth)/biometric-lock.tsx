@@ -9,6 +9,7 @@ import '@/i18n';
 import { DawnHeroArtwork } from '@/components/illustrations';
 import { AppStatusBar } from '@/components/molecules';
 import { AppText, Avatar, Button, Icon } from '@/components/ui';
+import { consumePostLoginHref } from '@/lib/post-login-redirect';
 import {
   useAuthStore,
   type BiometricUnlockFailureReason,
@@ -113,7 +114,7 @@ export default function BiometricLockScreen() {
     try {
       const result = await unlockWithBiometric();
       if (result.ok) {
-        router.replace('/(tabs)/inbox');
+        router.replace(consumePostLoginHref());
         return;
       }
 

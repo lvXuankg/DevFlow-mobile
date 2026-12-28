@@ -624,7 +624,10 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   bulkActionButton: {
-    flex: 1,
+    // Grow from the label's own width so "Chuyển cột" is not cut to match "Giao".
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 'auto',
     minHeight: 36,
     paddingHorizontal: 6,
     alignSelf: 'stretch',

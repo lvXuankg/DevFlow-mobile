@@ -10,6 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from '@/components/ui/icon';
 import { AppText } from '@/components/ui/text';
+import { useShellCopy } from '@/i18n/shell-copy';
 import { useDevFlowTheme } from '@/theme/theme-provider';
 import { COMPONENT_RADIUS, RADIUS, SPACING } from '@/theme/tokens';
 
@@ -54,6 +55,7 @@ export function BottomTabBar({
   testID,
   style,
 }: BottomTabBarProps) {
+  const copy = useShellCopy();
   const { colors } = useDevFlowTheme();
   const insets = useSafeAreaInsets();
   const resolvedBottomPadding = Math.max(
@@ -97,7 +99,7 @@ export function BottomTabBar({
           const foregroundColor = isActive ? colors.textOnBrand : colors.textMuted;
           const baseLabel = item.accessibilityLabel ?? item.label;
           const tabAccessibilityLabel = hasUnread
-            ? `${baseLabel}, ${item.unreadAccessibilityLabel ?? `${itemUnread} chưa đọc`}`
+            ? `${baseLabel}, ${item.unreadAccessibilityLabel ?? copy.common.unreadCount(itemUnread)}`
             : baseLabel;
 
           return (

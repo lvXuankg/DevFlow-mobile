@@ -614,7 +614,7 @@ const EN_COPY: DiscoveryAiCopy = {
       openBreakdown: 'Task breakdown',
       confirmNotice: 'Tasks are only created when you confirm.',
       createFailed: 'Could not create task. Please try again.',
-      checklistCount: (count) => `${count} checklist items`,
+      checklistCount: (count) => `${count} checklist item${count === 1 ? '' : 's'}`,
       checklistFailed: (count) =>
         count === 1
           ? 'Task created, but 1 checklist item was not saved.'
@@ -630,7 +630,7 @@ const EN_COPY: DiscoveryAiCopy = {
       columnLabel: 'Target column',
       analyzeCta: 'Analyze & Suggest',
       analyzing: 'Analyzing…',
-      proposalsHeading: (count) => `${count} proposed tasks`,
+      proposalsHeading: (count) => `${count} proposed task${count === 1 ? '' : 's'}`,
       taskTitleLabel: 'Task title',
       priorityLabel: 'Priority',
       pointsLabel: 'Points (SP)',

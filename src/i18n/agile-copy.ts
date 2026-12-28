@@ -129,6 +129,10 @@ export interface AgileCopy {
     maxTasksLabel: string;
     maxPointsLabel: string;
     thresholdValidationError: string;
+    windowDays: (days: number) => string;
+    axisMax: (value: number) => string;
+    durationInHours: (value: string) => string;
+    durationInDays: (value: string) => string;
   };
   automation: {
     title: string;
@@ -199,6 +203,7 @@ export interface AgileCopy {
     storyPointsLabel: string;
     checklistLabel: (count: number, max: number) => string;
     checklistPlaceholder: string;
+    checklistCount: (count: number) => string;
     checklistAdd: string;
     checklistMaxReached: string;
     recurringCreateTitle: string;
@@ -292,7 +297,7 @@ const VI_COPY: AgileCopy = {
       `${doneTasks}/${totalTasks} việc · ${donePts}/${totalPts} điểm`,
     emptyBacklog: 'Không còn việc nào trong Product Backlog.',
     emptySprints: 'Bảng chưa có Sprint nào. Tạo Sprint đầu tiên để bắt đầu lập kế hoạch.',
-    emptySprintTasks: 'Sprint chưa có task nào.',
+    emptySprintTasks: 'Sprint chưa có việc nào.',
     reorderFailed: 'Không thể cập nhật thứ tự Backlog. Đã hoàn tác.',
     activeSprintExistsBanner: 'Hãy kết thúc Sprint hiện tại trước.',
     createSprintModalTitle: 'Tạo Sprint mới',
@@ -335,6 +340,10 @@ const VI_COPY: AgileCopy = {
   },
   reports: {
     title: 'Báo cáo',
+    windowDays: (days) => `${days} ngày`,
+    axisMax: (value) => `Tối đa ${value}`,
+    durationInHours: (value) => `${value} giờ`,
+    durationInDays: (value) => `${value} ngày`,
     filterChipThresholds: (maxTasks, maxPoints) => `Ngưỡng: ${maxTasks}v / ${maxPoints}đ`,
     burndownTitle: 'Việc còn lại (Burndown)',
     burndownSubtitle: 'So sánh đường lý tưởng và tiến độ thực tế',
@@ -443,6 +452,7 @@ const VI_COPY: AgileCopy = {
     storyPointsLabel: 'Story Points',
     checklistLabel: (count, max) => `Việc cần làm (${count}/${max})`,
     checklistPlaceholder: 'Thêm mục kiểm tra…',
+    checklistCount: (count) => `${count} việc cần làm`,
     checklistAdd: 'Thêm',
     checklistMaxReached: 'Đã đạt giới hạn 20 mục kiểm tra.',
     recurringCreateTitle: 'Tạo lịch lặp mới',
@@ -592,6 +602,10 @@ const EN_COPY: AgileCopy = {
   },
   reports: {
     title: 'Reports',
+    windowDays: (days) => `${days}d`,
+    axisMax: (value) => `Max: ${value}`,
+    durationInHours: (value) => `${value}h`,
+    durationInDays: (value) => `${value}d`,
     filterChipThresholds: (maxTasks, maxPoints) => `Limits: ${maxTasks}t / ${maxPoints}p`,
     burndownTitle: 'Burndown',
     burndownSubtitle: 'Ideal vs actual remaining work',
@@ -699,6 +713,7 @@ const EN_COPY: AgileCopy = {
     priorityLabel: 'Priority',
     storyPointsLabel: 'Story Points',
     checklistLabel: (count, max) => `Checklist (${count}/${max})`,
+    checklistCount: (count) => `${count} checklist ${count === 1 ? 'item' : 'items'}`,
     checklistPlaceholder: 'Add checklist item…',
     checklistAdd: 'Add',
     checklistMaxReached: 'Maximum of 20 checklist items reached.',

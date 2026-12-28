@@ -15,6 +15,7 @@ import {
   type AvatarGroupPerson,
   type BadgeTone,
 } from '@/components/ui';
+import { useShellCopy } from '@/i18n/shell-copy';
 import { RADIUS, SPACING, useDevFlowTheme } from '@/theme';
 
 export interface TaskListRowProps {
@@ -65,6 +66,7 @@ export function TaskListRow({
   className,
   style,
 }: TaskListRowProps) {
+  const copy = useShellCopy();
   const { colors } = useDevFlowTheme();
 
   const hasRowAction = Boolean(onPress || onLongPress || (selectable && onToggleSelect));
@@ -126,7 +128,7 @@ export function TaskListRow({
       {selectable ? (
         <Pressable
           accessibilityRole="checkbox"
-          accessibilityLabel={`Chọn ${taskKey}`}
+          accessibilityLabel={copy.task.select(taskKey)}
           accessibilityState={{ checked: selected, disabled }}
           disabled={disabled || !onToggleSelect}
           hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}

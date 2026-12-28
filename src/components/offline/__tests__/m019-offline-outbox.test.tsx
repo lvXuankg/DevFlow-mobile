@@ -1,5 +1,11 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { QueryClient, QueryClientProvider, onlineManager, type Query } from '@tanstack/react-query';
+import {
+  dehydrate,
+  QueryClient,
+  QueryClientProvider,
+  onlineManager,
+  type Query,
+} from '@tanstack/react-query';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
@@ -13,6 +19,7 @@ import {
   OFFLINE_QUERY_CACHE_STORAGE_KEY,
   isPersistableQueryKey,
   shouldPersistQuery,
+  withoutRefetchErrors,
 } from '@/lib/offline-cache';
 import { countCachedItems, summarizeOfflineCache } from '@/lib/offline-cache-summary';
 import { isOfflineQueueable, resolveOutboxRoute } from '@/lib/offline-outbox-policy';
@@ -184,6 +191,36 @@ describe('M-019 persisted query cache allowlist', () => {
     const persisted = queries.filter((query) => shouldPersistQuery(query)).map((q) => q.queryKey[0]);
     expect(persisted).toEqual(['tasks']);
     client.clear();
+  });
+
+  it.each([
+    ['no network', 0, true],
+    ['a server fault', 503, true],
+    ['a rate limit', 429, true],
+    ['access refused', 403, false],
+    ['a deleted board', 404, false],
+  ])('after a refetch fails with %s (%i), keeps saved data: %s', async (_label, status, kept) => {
+    const client = new QueryClient({
+      defaultOptions: { queries: { gcTime: Infinity, retry: false } },
+    });
+    const queryKey = queryKeys.boards.columns('b-1');
+    client.setQueryData(queryKey, [{ id: 'c-1' }, { id: 'c-2' }]);
+    await client
+      .fetchQuery({ queryKey, queryFn: () => Promise.reject(new ApiError('failed', status)) })
+      .catch(() => undefined);
+
+    const shown = summarizeOfflineCache(client);
+    const saved = withoutRefetchErrors({
+      buster: '',
+      timestamp: 0,
+      clientState: dehydrate(client, { shouldDehydrateQuery: shouldPersistQuery }),
+    }).clientState.queries;
+    client.clear();
+
+    expect(shown.map((entry) => entry.columnCount)).toEqual(kept ? [2] : []);
+    expect(saved.map(({ state }) => [state.status, state.error, state.data])).toEqual(
+      kept ? [['success', null, [{ id: 'c-1' }, { id: 'c-2' }]]] : [],
+    );
   });
 
   it('summarises cached boards and my-tasks for SCR-34', () => {

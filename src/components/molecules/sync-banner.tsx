@@ -8,6 +8,7 @@ import {
 } from 'react-native';
 
 import { AppText, Icon, type IconName } from '@/components/ui';
+import { useShellCopy, type ShellCopy } from '@/i18n/shell-copy';
 import { SPACING, useDevFlowTheme, type DevFlowColors } from '@/theme';
 
 export type SyncBannerState = 'online' | 'offline' | 'error';
@@ -63,6 +64,7 @@ function resolveBannerMessage(
   message: string | undefined,
   pendingCount: number | undefined,
   lastSyncedAt: string | undefined,
+  copy: ShellCopy,
 ): string {
   if (message) {
     return message;
@@ -70,22 +72,22 @@ function resolveBannerMessage(
 
   switch (state) {
     case 'online':
-      return 'Đã đồng bộ';
+      return copy.sync.synced;
     case 'offline': {
       const hasPending = typeof pendingCount === 'number' && pendingCount > 0;
       if (hasPending && lastSyncedAt) {
-        return `Mất mạng · ${pendingCount} mục chờ đồng bộ · ${lastSyncedAt}`;
+        return copy.sync.offlinePendingAt(pendingCount, lastSyncedAt);
       }
       if (hasPending) {
-        return `Mất mạng · ${pendingCount} mục chờ đồng bộ`;
+        return copy.sync.offlinePending(pendingCount);
       }
       if (lastSyncedAt) {
-        return `Mất mạng · Dữ liệu lúc ${lastSyncedAt}`;
+        return copy.sync.offlineDataAt(lastSyncedAt);
       }
-      return 'Mất mạng · Đang hiển thị dữ liệu đã lưu';
+      return copy.sync.offlineCached;
     }
     case 'error':
-      return 'Đang kết nối lại…';
+      return copy.sync.reconnecting;
   }
 }
 
@@ -95,7 +97,7 @@ export function SyncBanner({
   message,
   pendingCount,
   lastSyncedAt,
-  retryLabel = 'Thử lại',
+  retryLabel: retryLabelProp,
   onRetry,
   onPress,
   pressHint,
@@ -104,6 +106,8 @@ export function SyncBanner({
   style,
 }: SyncBannerProps) {
   const { colors } = useDevFlowTheme();
+  const copy = useShellCopy();
+  const retryLabel = retryLabelProp ?? copy.common.retry;
 
   if (state === 'online' && hideWhenOnline) {
     return null;
@@ -117,6 +121,7 @@ export function SyncBanner({
     message,
     pendingCount,
     lastSyncedAt,
+    copy,
   );
   const showRetryAction = state !== 'online' && Boolean(onRetry);
 

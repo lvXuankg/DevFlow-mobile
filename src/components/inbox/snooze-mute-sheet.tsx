@@ -164,6 +164,10 @@ function SnoozeMuteSheetBody({
   );
 
   const canMuteTask = Boolean(target?.workspaceId && target?.taskId);
+  // Never fall back to the task UUID: it means nothing to the user.
+  const muteTaskLabel = target?.taskKey
+    ? t('inbox.snoozeModal.muteTaskRow', { taskKey: target.taskKey })
+    : t('inbox.snoozeModal.muteThisTaskRow');
   const canMuteContainer = Boolean(target?.workspaceId);
   const containerScope: MuteScope =
     target?.boardId && !target?.workspaceName && target?.boardName ? 'BOARD' : 'WORKSPACE';
@@ -367,16 +371,14 @@ function SnoozeMuteSheetBody({
             {canMuteTask && target?.taskId ? (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={t('inbox.snoozeModal.muteTaskRow', {
-                  taskKey: target.taskKey ?? target.taskId,
-                })}
+                accessibilityLabel={muteTaskLabel}
                 disabled={isBusy}
                 onPress={() =>
                   void handleMute(
                     'mute-task',
                     'TASK',
                     target.taskId!,
-                    target.taskKey ?? target.taskId!,
+                    target.taskKey ?? t('inbox.snoozeModal.thisTask'),
                   )
                 }
                 testID={`${testID}-mute-task`}
@@ -388,9 +390,7 @@ function SnoozeMuteSheetBody({
                   },
                 ]}>
                 <AppText variant="bodyMedium" tone="primary" style={styles.flexOne}>
-                  {t('inbox.snoozeModal.muteTaskRow', {
-                    taskKey: target.taskKey ?? target.taskId,
-                  })}
+                  {muteTaskLabel}
                 </AppText>
                 {pendingAction === 'mute-task' ? (
                   <ActivityIndicator size="small" color={colors.brandPrimary} />

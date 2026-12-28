@@ -8,10 +8,13 @@ import type {
 } from '@/types/notifications';
 import type { RealtimeNotificationMessage } from '@/types/realtime';
 
+/** Every type that has its own section in the triage inbox. */
 const TRIAGE_INVALIDATING_TYPES: ReadonlySet<string> = new Set([
   'ci.task_failed',
   'ci.failure_summarized',
   'risk.deadline_flagged',
+  'git.pr_opened',
+  'task.comment_mentioned',
 ]);
 
 const MAX_SEEN_CACHE_SIZE = 200;
@@ -211,7 +214,7 @@ export interface ApplyRealtimeNotificationResult {
 /**
  * Idempotently merges a STOMP `/user/queue/notifications` message into all cached
  * notification lists (`NotificationPage` and `InfiniteData<NotificationPage>`),
- * updates unread count without double-counting, and invalidates triage on CI/risk events.
+ * updates unread count without double-counting, and invalidates triage for types shown there.
  */
 export function applyRealtimeNotificationToCache(
   queryClient: QueryClient,

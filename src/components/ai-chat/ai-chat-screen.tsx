@@ -3,7 +3,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
-  KeyboardAvoidingView,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -16,6 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AiTaskBreakdownSheet } from '@/components/ai-chat/ai-task-breakdown-sheet';
 import { TaskProposalCard } from '@/components/ai-chat/task-proposal-card';
+import { KeyboardAvoidingContent } from '@/components/molecules/keyboard-avoiding-content';
 import { SafeMarkdownPreview } from '@/components/task-detail/safe-markdown-preview';
 import {
   AppText,
@@ -24,6 +24,7 @@ import {
   Button,
   Icon,
 } from '@/components/ui';
+import { useDockedBottomPadding } from '@/hooks/use-keyboard-bottom-inset';
 import { useDiscoveryAiCopy } from '@/i18n/discovery-ai-copy';
 import {
   createConfirmedProposalTask,
@@ -82,6 +83,7 @@ export function AiChatScreen({
   const copy = useDiscoveryAiCopy();
   const locale = useLocaleStore((state) => state.locale);
   const insets = useSafeAreaInsets();
+  const composerPaddingBottom = useDockedBottomPadding(SPACING.md);
   const queryClient = useQueryClient();
   const isGlobalBannerVisible = useSyncStore(selectIsGlobalSyncBannerVisible);
 
@@ -960,10 +962,8 @@ export function AiChatScreen({
         </View>
       ) : null}
 
-      {/* Message list + composer with KeyboardAvoidingView */}
-      <KeyboardAvoidingView
-        behavior={process.env.EXPO_OS === 'ios' ? 'padding' : 'height'}
-        style={styles.flexOne}>
+      {/* Message list + composer that stays above the keyboard */}
+      <KeyboardAvoidingContent style={styles.flexOne}>
         <FlatList
           ref={flatListRef}
           data={messages}
@@ -1030,7 +1030,7 @@ export function AiChatScreen({
             {
               backgroundColor: colors.bgSurface,
               borderTopColor: colors.borderSubtle,
-              paddingBottom: Math.max(insets.bottom, SPACING.md),
+              paddingBottom: composerPaddingBottom,
             },
           ]}>
           <View style={styles.composerInputRow}>
@@ -1117,7 +1117,7 @@ export function AiChatScreen({
             ) : null}
           </View>
         </View>
-      </KeyboardAvoidingView>
+      </KeyboardAvoidingContent>
 
       <AiTaskBreakdownSheet
         visible={breakdownOpen}

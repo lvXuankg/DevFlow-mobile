@@ -16,13 +16,15 @@ import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { InputField } from '@/components/ui/input-field';
 import { AppText } from '@/components/ui/text';
-import { formatRelativeTime } from '@/i18n/formatters';
+import { useBoardAdminCopy } from '@/i18n/board-admin-copy';
+import { formatElapsedTime } from '@/i18n/formatters';
 import { boardApi } from '@/lib/board-api';
 import { subscribeToBoardRealtime } from '@/lib/board-realtime';
 import { resolveErrorDescriptor } from '@/lib/error-messages';
 import { ApiError } from '@/lib/problem-detail';
 import { queryKeys } from '@/lib/query-keys';
 import { formatTaskEtag, taskApi } from '@/lib/task-api';
+import { useLocaleStore } from '@/stores/locale-store';
 import { useDevFlowTheme } from '@/theme/theme-provider';
 import { RADIUS, SPACING } from '@/theme/tokens';
 import type { ArchivedTaskItem } from '@/types/board';
@@ -42,6 +44,8 @@ export function ArchivedCardsScreen({
   onOpenTask,
   testID = 'archived-cards-screen',
 }: ArchivedCardsScreenProps) {
+  const copy = useBoardAdminCopy();
+  const locale = useLocaleStore((state) => state.locale);
   const { colors } = useDevFlowTheme();
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
@@ -87,7 +91,7 @@ export function ArchivedCardsScreen({
       setFeedbackSuccess(null);
     },
     onSuccess: (_result, task) => {
-      setFeedbackSuccess(`Đã khôi phục ${task.taskKey}.`);
+      setFeedbackSuccess(copy.archived.restoredNotice(task.taskKey));
       void queryClient.invalidateQueries({ queryKey: queryKeys.boards.archived(boardId) });
       void queryClient.invalidateQueries({ queryKey: queryKeys.boards.columnTasksRoot(boardId) });
       void queryClient.invalidateQueries({ queryKey: queryKeys.boards.progressRoot(boardId) });
@@ -95,12 +99,12 @@ export function ArchivedCardsScreen({
     },
     onError: (error) => {
       if (error instanceof ApiError && error.isPreconditionFailed) {
-        setFeedbackError('Thẻ đã thay đổi phiên bản (HTTP 412). Danh sách đang được tải lại.');
+        setFeedbackError(copy.archived.versionConflict);
         void archivedQuery.refetch();
         return;
       }
       const descriptor = resolveErrorDescriptor(error);
-      setFeedbackError(descriptor?.message ?? 'Không thể khôi phục thẻ.');
+      setFeedbackError(descriptor?.message ?? copy.archived.restoreFailed);
     },
     onSettled: () => {
       setRestoringId(null);
@@ -129,15 +133,15 @@ export function ArchivedCardsScreen({
   }, [allItems, searchTerm]);
 
   const loadError = archivedQuery.error ? resolveErrorDescriptor(archivedQuery.error) : null;
-  const screenTitle = `Thẻ đã lưu trữ (${totalElements})`;
+  const screenTitle = copy.archived.titleCount(totalElements);
 
   if (!boardId) {
     return (
       <View style={[styles.screen, { backgroundColor: colors.bgCanvas }]} testID={testID}>
-        <TopAppBar variant="subpage" title="Thẻ đã lưu trữ (0)" onBack={onBack} />
+        <TopAppBar variant="subpage" title={copy.archived.titleEmpty} onBack={onBack} />
         <View style={styles.centeredState}>
           <AppText variant="bodyMedium" tone="muted">
-            Không tìm thấy mã bảng hợp lệ.
+            {copy.common.invalidBoardId}
           </AppText>
         </View>
       </View>
@@ -163,11 +167,11 @@ export function ArchivedCardsScreen({
           { paddingBottom: Math.max(insets.bottom, SPACING['2xl']) },
         ]}>
         <InputField
-          placeholder="Tìm thẻ đã lưu trữ…"
+          placeholder={copy.archived.searchPlaceholder}
           leftIcon="Search"
           value={searchTerm}
           onChangeText={setSearchTerm}
-          accessibilityLabel="Tìm thẻ đã lưu trữ"
+          accessibilityLabel={copy.archived.searchLabel}
           testID={`${testID}-search-input`}
         />
 
@@ -180,7 +184,7 @@ export function ArchivedCardsScreen({
             ]}>
             <Icon name="Archive" size={16} color={colors.infoFg} />
             <AppText variant="bodySmall" color={colors.infoFg} style={styles.flexOne}>
-              Bảng đang lưu trữ hoặc bạn chưa có quyền khôi phục thẻ.
+              {copy.archived.readOnly}
             </AppText>
           </View>
         ) : null}
@@ -222,7 +226,7 @@ export function ArchivedCardsScreen({
           <View style={styles.centeredState}>
             <ActivityIndicator color={colors.brandPrimary} />
             <AppText variant="bodySmall" tone="muted">
-              Đang tải thẻ đã lưu trữ…
+              {copy.archived.loading}
             </AppText>
           </View>
         ) : loadError ? (
@@ -244,7 +248,7 @@ export function ArchivedCardsScreen({
             <Button
               variant="secondary"
               size="sm"
-              label="Thử lại"
+              label={copy.common.retry}
               onPress={() => void archivedQuery.refetch()}
             />
           </View>
@@ -257,8 +261,8 @@ export function ArchivedCardsScreen({
             <Icon name="Archive" size={28} color={colors.textMuted} />
             <AppText variant="bodyMedium" tone="muted">
               {searchTerm.trim().length > 0
-                ? 'Không tìm thấy thẻ lưu trữ phù hợp.'
-                : 'Không có thẻ nào đang lưu trữ.'}
+                ? copy.archived.noMatch
+                : copy.archived.empty}
             </AppText>
           </View>
         ) : (
@@ -279,7 +283,7 @@ export function ArchivedCardsScreen({
                       variant="secondary"
                       size="sm"
                       leftIcon="RotateCcw"
-                      label="Khôi phục"
+                      label={copy.archived.restoreCta}
                       loading={isRestoring}
                       disabled={!restoreAllowed || isRestoring || restoreMutation.isPending}
                       onPress={() => restoreMutation.mutate(item)}
@@ -295,7 +299,7 @@ export function ArchivedCardsScreen({
                       {item.title}
                     </AppText>
                     <AppText variant="microCaption" tone="muted">
-                      Lưu trữ lúc {formatRelativeTime(item.archivedAt, 'vi')} · v{item.version}
+                      {copy.archived.archivedAt} {formatElapsedTime(item.archivedAt, locale)} · v{item.version}
                     </AppText>
                   </Pressable>
                 </View>
@@ -309,7 +313,7 @@ export function ArchivedCardsScreen({
             variant="secondary"
             size="md"
             fullWidth
-            label="Xem thêm"
+            label={copy.archived.loadMore}
             loading={archivedQuery.isFetchingNextPage}
             onPress={() => void archivedQuery.fetchNextPage()}
             testID={`${testID}-load-more`}

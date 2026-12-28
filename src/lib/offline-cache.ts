@@ -1,8 +1,13 @@
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
 import type { Query, QueryKey } from '@tanstack/react-query';
-import type { PersistQueryClientOptions } from '@tanstack/react-query-persist-client';
+import type {
+  PersistedClient,
+  Persister,
+  PersistQueryClientOptions,
+} from '@tanstack/react-query-persist-client';
 
 import { persistentStorage } from '@/lib/persistent-storage';
+import { ApiError } from '@/lib/problem-detail';
 
 /** AsyncStorage key holding the dehydrated, allowlisted TanStack Query read cache. */
 export const OFFLINE_QUERY_CACHE_STORAGE_KEY = 'devflow-query-cache-v1';
@@ -46,20 +51,64 @@ export function isPersistableQueryKey(queryKey: QueryKey): boolean {
   return false;
 }
 
-/** Dehydrate filter: allowlisted key AND a successful, non-empty result. */
-export function shouldPersistQuery(query: Query): boolean {
+/** Network loss, timeout, rate limit or server fault: the data loaded earlier is still valid. */
+export function isTransientError(error: unknown): boolean {
   return (
-    query.state.status === 'success' &&
-    query.state.data !== undefined &&
-    isPersistableQueryKey(query.queryKey)
+    error instanceof ApiError &&
+    (error.status === 0 || error.status === 408 || error.status === 429 || error.status >= 500)
   );
 }
 
-export const offlineQueryPersister = createAsyncStoragePersister({
+/**
+ * TanStack Query marks a query `error` when a refetch fails but keeps the data loaded earlier.
+ * That data must survive losing the server. A refusal (401/403/404) still drops it.
+ */
+export function hasUsableData({ state }: Query): boolean {
+  return (
+    state.data !== undefined &&
+    (state.status === 'success' || (state.status === 'error' && isTransientError(state.error)))
+  );
+}
+
+/** Dehydrate filter: allowlisted key AND usable data. */
+export function shouldPersistQuery(query: Query): boolean {
+  return hasUsableData(query) && isPersistableQueryKey(query.queryKey);
+}
+
+/** Stores kept data as a plain success, so a restart does not restore a stale error with it. */
+export function withoutRefetchErrors(client: PersistedClient): PersistedClient {
+  return {
+    ...client,
+    clientState: {
+      ...client.clientState,
+      queries: client.clientState.queries.map((query) =>
+        query.state.status === 'error'
+          ? {
+              ...query,
+              state: {
+                ...query.state,
+                status: 'success' as const,
+                error: null,
+                fetchFailureCount: 0,
+                fetchFailureReason: null,
+              },
+            }
+          : query,
+      ),
+    },
+  };
+}
+
+const storagePersister = createAsyncStoragePersister({
   storage: persistentStorage,
   key: OFFLINE_QUERY_CACHE_STORAGE_KEY,
   throttleTime: 1_000,
 });
+
+export const offlineQueryPersister: Persister = {
+  ...storagePersister,
+  persistClient: (client) => storagePersister.persistClient(withoutRefetchErrors(client)),
+};
 
 export const offlinePersistOptions: Omit<PersistQueryClientOptions, 'queryClient'> = {
   persister: offlineQueryPersister,

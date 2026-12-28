@@ -101,6 +101,23 @@ export function formatDateTime(date: DateInput, locale: AppLocale = 'vi'): strin
   return `${formatShortDate(parsed, locale, { includeYear: true })} ${time}`;
 }
 
+/**
+ * Relative time for something that already happened. A server clock slightly ahead of
+ * the phone must read "Just now", never "in 2m".
+ */
+export function formatElapsedTime(
+  date: DateInput,
+  locale: AppLocale = 'vi',
+  now: DateInput = Date.now(),
+): string {
+  const target = toDate(date);
+  const reference = toDate(now);
+  if (!target || !reference) {
+    return '';
+  }
+  return formatRelativeTime(target, locale, Math.max(target.getTime(), reference.getTime()));
+}
+
 export function formatRelativeTime(
   date: DateInput,
   locale: AppLocale = 'vi',

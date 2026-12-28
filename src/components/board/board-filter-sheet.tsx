@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { BottomSheetShell } from '@/components/molecules';
 import { AppText, Avatar, Badge, Button, Icon, InputField } from '@/components/ui';
+import { useShellCopy } from '@/i18n/shell-copy';
 import {
   countActiveBoardFilters,
   normalizeBoardFilters,
@@ -128,6 +129,7 @@ function BoardFilterSheetContent({
   onDeletePreset,
   testID,
 }: BoardFilterSheetProps) {
+  const copy = useShellCopy();
   const { colors } = useDevFlowTheme();
   const { t } = useTranslation();
 
@@ -418,7 +420,7 @@ function BoardFilterSheetContent({
                   color={isSelected ? colors.brandPrimary : colors.textSecondary}
                   numberOfLines={1}>
                   {member.userId === currentUserId
-                    ? `${member.fullName} (Tôi)`
+                    ? copy.task.memberIsMe(member.fullName)
                     : member.fullName}
                 </AppText>
               </Pressable>
