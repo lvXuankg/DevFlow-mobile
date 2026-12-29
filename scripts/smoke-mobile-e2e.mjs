@@ -36,7 +36,7 @@ function record(id, name, ok, detail = '') {
   process.stdout.write(`${ok ? 'PASS' : 'FAIL'}  ${id.padEnd(7)} ${name}${detail ? `  (${detail})` : ''}\n`);
 }
 
-async function call(method, path, { token, body, headers = {} } = {}) {
+async function call(method, path, { token, body, headers = {}, retries = 1 } = {}) {
   const response = await fetch(`${API}${path}`, {
     method,
     headers: {
@@ -49,6 +49,13 @@ async function call(method, path, { token, body, headers = {} } = {}) {
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
   const text = await response.text();
+  // Sign-in allows 5 tries a minute per IP and this run makes more than that, so wait like a real client.
+  const wait = Number(response.headers.get('retry-after'));
+  if (path === '/api/v1/auth/login' && response.status === 429 && wait > 0 && wait <= 90 && retries > 0) {
+    console.log(`WAIT  login rate limit, retrying in ${wait}s`);
+    await new Promise((resolve) => setTimeout(resolve, (wait + 1) * 1000));
+    return call(method, path, { token, body, headers, retries: retries - 1 });
+  }
   let json = null;
   try {
     json = text ? JSON.parse(text) : null;

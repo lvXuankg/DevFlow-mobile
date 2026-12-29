@@ -4,6 +4,7 @@ import { BottomSheetShell } from '@/components/molecules/bottom-sheet-shell';
 import { Badge } from '@/components/ui/badge';
 import { Icon, type IconName } from '@/components/ui/icon';
 import { AppText } from '@/components/ui/text';
+import { useBoardAdminCopy, type BoardAdminCopy } from '@/i18n/board-admin-copy';
 import { useDevFlowTheme } from '@/theme/theme-provider';
 import { RADIUS, SPACING } from '@/theme/tokens';
 import type {
@@ -33,6 +34,10 @@ export const BOARD_MORE_MENU_ITEMS: readonly BoardMoreMenuItem[] = [
   { key: 'settings', label: 'Cài đặt bảng', icon: 'Settings' },
 ] as const;
 
+function menuItemLabel(key: BoardMoreMenuDestination, copy: BoardAdminCopy): string {
+  return copy.menu[key === 'custom-fields' ? 'customFields' : key];
+}
+
 export function BoardMoreMenuSheet({
   visible,
   onClose,
@@ -42,6 +47,7 @@ export function BoardMoreMenuSheet({
   onSelectDestination,
   testID = 'board-more-menu-sheet',
 }: BoardMoreMenuSheetProps) {
+  const copy = useBoardAdminCopy();
   const { colors } = useDevFlowTheme();
 
   const handleSelect = (destination: BoardMoreMenuDestination) => {
@@ -53,7 +59,7 @@ export function BoardMoreMenuSheet({
     <BottomSheetShell
       visible={visible}
       onClose={onClose}
-      title="Tùy chọn bảng"
+      title={copy.menu.title}
       subtitle={boardName}
       surfaceVariant="elevated"
       framedContent={false}
@@ -61,7 +67,7 @@ export function BoardMoreMenuSheet({
       {archived ? (
         <View style={styles.archivedBadgeRow}>
           <Badge
-            label="Bảng đã lưu trữ"
+            label={copy.menu.archivedBadge}
             tone="warning"
             size="md"
             icon="Archive"
@@ -72,7 +78,7 @@ export function BoardMoreMenuSheet({
 
       <View
         testID={`${testID}-list`}
-        accessibilityLabel={`Tùy chọn bảng ${boardName ?? boardId}`}
+        accessibilityLabel={copy.menu.listLabel(boardName ?? boardId)}
         style={[
           styles.menuCard,
           {
@@ -86,7 +92,7 @@ export function BoardMoreMenuSheet({
             <Pressable
               key={item.key}
               accessibilityRole="button"
-              accessibilityLabel={item.label}
+              accessibilityLabel={menuItemLabel(item.key, copy)}
               testID={`${testID}-item-${item.key}`}
               onPress={() => handleSelect(item.key)}
               style={({ pressed }) => [
@@ -116,7 +122,7 @@ export function BoardMoreMenuSheet({
                 tone="primary"
                 numberOfLines={1}
                 style={styles.rowLabel}>
-                {item.label}
+                {menuItemLabel(item.key, copy)}
               </AppText>
 
               <Icon

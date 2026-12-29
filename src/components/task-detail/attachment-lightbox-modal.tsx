@@ -21,6 +21,7 @@ import { ModalDialogShell } from '@/components/molecules/modal-dialog-shell';
 import { getAttachmentKindLabel, isImageAttachment } from '@/components/task-detail/s3-attachment-uploader';
 import { AppText, Badge, Button, Icon } from '@/components/ui';
 import { formatBytes, formatShortDate } from '@/i18n/formatters';
+import { useTaskFilesCopy } from '@/i18n/task-files-copy';
 import { useLocaleStore } from '@/stores/locale-store';
 import { useDevFlowTheme } from '@/theme/theme-provider';
 import { RADIUS, SPACING } from '@/theme/tokens';
@@ -128,6 +129,7 @@ function AttachmentLightboxBody({
   onClose,
   testID = 'mod-26-attachment-lightbox',
 }: Omit<AttachmentLightboxModalProps, 'attachment'> & { attachment: TaskAttachmentResponse }) {
+  const copy = useTaskFilesCopy();
   const { colors } = useDevFlowTheme();
   const locale = useLocaleStore((state) => state.locale);
   const insets = useSafeAreaInsets();
@@ -209,7 +211,7 @@ function AttachmentLightboxBody({
     <Pressable
       accessibilityRole="imagebutton"
       accessibilityLabel={attachment.filename}
-      accessibilityHint="Chạm đúp để phóng to hoặc thu nhỏ"
+      accessibilityHint={copy.lightbox.zoomHint}
       onPress={handleImagePress}
       testID={`${testID}-image-surface`}
       style={[styles.imageSurface, { width: previewWidth, height: previewHeight }]}>
@@ -271,13 +273,14 @@ function AttachmentLightboxBody({
                 label={`${zoomPercent}%`}
                 tone={zoomPercent > 100 ? 'brand' : 'neutral'}
                 size="sm"
+                style={styles.zoomBadge}
                 testID={`${testID}-zoom-badge`}
               />
             ) : null}
 
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Đóng"
+              accessibilityLabel={copy.common.close}
               onPress={onClose}
               testID={`${testID}-header-close`}
               style={({ pressed }) => [
@@ -311,7 +314,7 @@ function AttachmentLightboxBody({
               {onDismissError ? (
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel="Ẩn thông báo lỗi"
+                  accessibilityLabel={copy.lightbox.hideError}
                   onPress={onDismissError}
                   hitSlop={8}>
                   <Icon name="X" size={16} color={colors.dangerFg} />
@@ -334,7 +337,7 @@ function AttachmentLightboxBody({
                   ]}>
                   <ActivityIndicator size="large" color={colors.brandPrimary} />
                   <AppText variant="bodySmall" tone="muted">
-                    Đang tải bản xem trước…
+                    {copy.lightbox.loading}
                   </AppText>
                 </View>
               ) : downloadUrl && !imageFailed ? (
@@ -356,7 +359,7 @@ function AttachmentLightboxBody({
                       variant="ghost"
                       size="sm"
                       label="−"
-                      accessibilityLabel="Thu nhỏ"
+                      accessibilityLabel={copy.lightbox.zoomOut}
                       disabled={zoomPercent <= 100}
                       onPress={() => applyZoom(zoomScale - 0.5)}
                       testID={`${testID}-zoom-out`}
@@ -371,7 +374,7 @@ function AttachmentLightboxBody({
                       variant="ghost"
                       size="sm"
                       label="+"
-                      accessibilityLabel="Phóng to"
+                      accessibilityLabel={copy.lightbox.zoomIn}
                       disabled={zoomPercent >= 400}
                       onPress={() => applyZoom(zoomScale + 0.5)}
                       testID={`${testID}-zoom-in`}
@@ -397,7 +400,7 @@ function AttachmentLightboxBody({
                     {attachment.filename}
                   </AppText>
                   <AppText variant="bodySmall" tone="muted" align="center">
-                    Không thể hiển thị trực tiếp ảnh. Bạn có thể tải xuống để mở.
+                    {copy.lightbox.previewFailed}
                   </AppText>
                 </View>
               )
@@ -436,7 +439,7 @@ function AttachmentLightboxBody({
                   <Button
                     variant="primary"
                     size="md"
-                    label="Tải xuống / Chia sẻ"
+                    label={copy.lightbox.downloadShare}
                     leftIcon="Download"
                     loading={downloading}
                     onPress={() => onDownloadShare(attachment)}
@@ -471,7 +474,7 @@ function AttachmentLightboxBody({
                 <Button
                   variant="primary"
                   size="md"
-                  label="Tải xuống / Chia sẻ"
+                  label={copy.lightbox.downloadShare}
                   leftIcon="Download"
                   loading={downloading}
                   onPress={() => onDownloadShare(attachment)}
@@ -484,7 +487,7 @@ function AttachmentLightboxBody({
                 <Button
                   variant="danger"
                   size="md"
-                  label="Xóa tệp"
+                  label={copy.lightbox.deleteCta}
                   leftIcon="Trash"
                   loading={deleting}
                   onPress={() => setConfirmDeleteOpen(true)}
@@ -495,7 +498,7 @@ function AttachmentLightboxBody({
               <Button
                 variant="secondary"
                 size="md"
-                label="Đóng"
+                label={copy.common.close}
                 onPress={onClose}
                 testID={`${testID}-close`}
               />
@@ -511,11 +514,11 @@ function AttachmentLightboxBody({
           setConfirmDeleteOpen(false);
           onDelete?.(attachment);
         }}
-        title="Xóa tệp đính kèm?"
-        body={`Tệp "${attachment.filename}" sẽ bị xóa khỏi thẻ này.`}
+        title={copy.lightbox.deleteTitle}
+        body={copy.lightbox.deleteBody(attachment.filename)}
         tone="danger"
-        cancelLabel="Giữ lại"
-        confirmLabel="Xóa tệp"
+        cancelLabel={copy.lightbox.keep}
+        confirmLabel={copy.lightbox.deleteCta}
         confirmLoading={deleting}
         testID={`${testID}-delete-confirm`}
       />
@@ -569,6 +572,9 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  zoomBadge: {
+    alignSelf: 'center',
   },
   zoomContainer: {
     alignItems: 'center',

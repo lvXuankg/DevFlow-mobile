@@ -2,16 +2,15 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
   Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
   View,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BottomSheetShell } from '@/components/molecules/bottom-sheet-shell';
+import { KeyboardAvoidingContent } from '@/components/molecules/keyboard-avoiding-content';
 import { ModalDialogShell } from '@/components/molecules/modal-dialog-shell';
 import { TopAppBar } from '@/components/molecules/top-app-bar';
 import { Badge } from '@/components/ui/badge';
@@ -19,6 +18,8 @@ import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { InputField } from '@/components/ui/input-field';
 import { AppText } from '@/components/ui/text';
+import { useDockedBottomPadding } from '@/hooks/use-keyboard-bottom-inset';
+import { useBoardAdminCopy, type BoardAdminCopy } from '@/i18n/board-admin-copy';
 import { boardApi } from '@/lib/board-api';
 import { subscribeToBoardRealtime } from '@/lib/board-realtime';
 import { resolveErrorDescriptor } from '@/lib/error-messages';
@@ -69,16 +70,16 @@ function getSwatchCheckColor(hex: string): string {
   return luminance > 0.6 ? DARK_COLORS.bgCanvas : DARK_COLORS.textPrimary;
 }
 
-function formatLabelMutationError(error: unknown, fallback: string): string {
+function formatLabelMutationError(error: unknown, fallback: string, copy: BoardAdminCopy): string {
   if (error instanceof ApiError) {
     if (error.code === 'LABEL_NAME_TAKEN') {
-      return 'Tên nhãn này đã tồn tại trên bảng.';
+      return copy.labels.nameTaken;
     }
     if (error.code === 'LABEL_LIMIT_REACHED') {
-      return 'Đã đạt giới hạn 50 nhãn trên mỗi bảng.';
+      return copy.labels.limitReached;
     }
     if (error.status === 403) {
-      return 'Bạn không có quyền quản lý nhãn trên bảng này.';
+      return copy.labels.forbidden;
     }
   }
   return resolveErrorDescriptor(error)?.message ?? fallback;
@@ -90,8 +91,9 @@ export function BoardLabelsScreen({
   onBack,
   testID = 'board-labels-screen',
 }: BoardLabelsScreenProps) {
+  const copy = useBoardAdminCopy();
   const { colors } = useDevFlowTheme();
-  const insets = useSafeAreaInsets();
+  const scrollPaddingBottom = useDockedBottomPadding(SPACING['2xl']);
   const queryClient = useQueryClient();
   const currentUserId = useAuthStore((state) => state.user?.id ?? null);
 
@@ -229,7 +231,7 @@ export function BoardLabelsScreen({
       void queryClient.invalidateQueries({ queryKey: queryKeys.boards.labels(boardId) });
     },
     onError: (error) => {
-      setFeedbackError(formatLabelMutationError(error, 'Không thể tạo nhãn mới.'));
+      setFeedbackError(formatLabelMutationError(error, copy.labels.createFailed, copy));
     },
   });
 
@@ -248,7 +250,7 @@ export function BoardLabelsScreen({
       });
     },
     onError: (error) => {
-      setEditError(formatLabelMutationError(error, 'Không thể cập nhật nhãn.'));
+      setEditError(formatLabelMutationError(error, copy.labels.updateFailed, copy));
     },
   });
 
@@ -264,7 +266,7 @@ export function BoardLabelsScreen({
     },
     onError: (error) => {
       setDeletingLabel(null);
-      setFeedbackError(formatLabelMutationError(error, 'Không thể xóa nhãn.'));
+      setFeedbackError(formatLabelMutationError(error, copy.labels.deleteFailed, copy));
     },
   });
 
@@ -274,16 +276,16 @@ export function BoardLabelsScreen({
     }
     const trimmed = newName.trim();
     if (trimmed.length === 0) {
-      setFeedbackError('Vui lòng nhập tên nhãn.');
+      setFeedbackError(copy.labels.nameRequired);
       return;
     }
     if (trimmed.length > BOARD_LIMITS.MAX_LABEL_NAME_LENGTH) {
-      setFeedbackError(`Tên nhãn tối đa ${BOARD_LIMITS.MAX_LABEL_NAME_LENGTH} ký tự.`);
+      setFeedbackError(copy.labels.nameTooLong(BOARD_LIMITS.MAX_LABEL_NAME_LENGTH));
       return;
     }
     const normalizedColor = normalizeHex(newColor);
     if (!HEX_COLOR_RE.test(normalizedColor)) {
-      setFeedbackError('Mã màu nhãn phải theo định dạng #RRGGBB.');
+      setFeedbackError(copy.labels.invalidColor);
       return;
     }
     setFeedbackError(null);
@@ -303,16 +305,16 @@ export function BoardLabelsScreen({
     }
     const trimmed = editName.trim();
     if (trimmed.length === 0) {
-      setEditError('Vui lòng nhập tên nhãn.');
+      setEditError(copy.labels.nameRequired);
       return;
     }
     if (trimmed.length > BOARD_LIMITS.MAX_LABEL_NAME_LENGTH) {
-      setEditError(`Tên nhãn tối đa ${BOARD_LIMITS.MAX_LABEL_NAME_LENGTH} ký tự.`);
+      setEditError(copy.labels.nameTooLong(BOARD_LIMITS.MAX_LABEL_NAME_LENGTH));
       return;
     }
     const normalizedColor = normalizeHex(editColor);
     if (!HEX_COLOR_RE.test(normalizedColor)) {
-      setEditError('Mã màu nhãn phải theo định dạng #RRGGBB.');
+      setEditError(copy.labels.invalidColor);
       return;
     }
     setEditError(null);
@@ -323,16 +325,16 @@ export function BoardLabelsScreen({
     });
   };
 
-  const screenTitle = `Nhãn (${labels.length}/${BOARD_LIMITS.MAX_LABELS_PER_BOARD})`;
+  const screenTitle = copy.labels.titleCount(labels.length, BOARD_LIMITS.MAX_LABELS_PER_BOARD);
   const loadError = labelsQuery.error ? resolveErrorDescriptor(labelsQuery.error) : null;
 
   if (!boardId) {
     return (
       <View style={[styles.screen, { backgroundColor: colors.bgCanvas }]} testID={testID}>
-        <TopAppBar variant="subpage" title="Nhãn (0/50)" onBack={onBack} />
+        <TopAppBar variant="subpage" title={copy.labels.titleEmpty} onBack={onBack} />
         <View style={styles.centeredState}>
           <AppText variant="bodyMedium" tone="muted">
-            Không tìm thấy mã bảng hợp lệ.
+            {copy.common.invalidBoardId}
           </AppText>
         </View>
       </View>
@@ -343,9 +345,7 @@ export function BoardLabelsScreen({
     <View style={[styles.screen, { backgroundColor: colors.bgCanvas }]} testID={testID}>
       <TopAppBar variant="subpage" title={screenTitle} onBack={onBack} />
 
-      <KeyboardAvoidingView
-        behavior={process.env.EXPO_OS === 'ios' ? 'padding' : 'height'}
-        style={styles.flexOne}>
+      <KeyboardAvoidingContent style={styles.flexOne}>
         <ScrollView
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
@@ -361,7 +361,7 @@ export function BoardLabelsScreen({
           }
           contentContainerStyle={[
             styles.content,
-            { paddingBottom: Math.max(insets.bottom, SPACING['2xl']) },
+            { paddingBottom: scrollPaddingBottom },
           ]}>
           {isReadOnly ? (
             <View
@@ -372,7 +372,7 @@ export function BoardLabelsScreen({
               ]}>
               <Icon name="Lock" size={16} color={colors.warningFg} />
               <AppText variant="bodySmall" color={colors.warningFg} style={styles.flexOne}>
-                Bạn chỉ có quyền xem danh sách nhãn.
+                {copy.labels.readOnly}
               </AppText>
             </View>
           ) : null}
@@ -386,7 +386,7 @@ export function BoardLabelsScreen({
               ]}>
               <Icon name="AlertTriangle" size={16} color={colors.warningFg} />
               <AppText variant="bodySmall" color={colors.warningFg} style={styles.flexOne}>
-                Đã đạt giới hạn 50 nhãn trên mỗi bảng.
+                {copy.labels.limitReached}
               </AppText>
             </View>
           ) : null}
@@ -419,12 +419,12 @@ export function BoardLabelsScreen({
             <View style={styles.inlineRow}>
               <View style={styles.flexOne}>
                 <InputField
-                  placeholder="Tên nhãn mới…"
+                  placeholder={copy.labels.namePlaceholder}
                   value={newName}
                   onChangeText={setNewName}
                   maxLength={BOARD_LIMITS.MAX_LABEL_NAME_LENGTH}
                   disabled={isAtLimit || isReadOnly || createMutation.isPending}
-                  accessibilityLabel="Tên nhãn mới"
+                  accessibilityLabel={copy.labels.newNameLabel}
                   returnKeyType="done"
                   onSubmitEditing={handleQuickCreate}
                   testID={`${testID}-new-name-input`}
@@ -433,7 +433,7 @@ export function BoardLabelsScreen({
               <Button
                 variant="primary"
                 size="md"
-                label="Thêm"
+                label={copy.common.add}
                 loading={createMutation.isPending}
                 disabled={isAtLimit || isReadOnly || newName.trim().length === 0}
                 onPress={handleQuickCreate}
@@ -444,7 +444,7 @@ export function BoardLabelsScreen({
 
             <View style={styles.swatchSection}>
               <AppText variant="microCaption" tone="muted">
-                Màu nhãn ({normalizeHex(newColor)})
+                {copy.labels.colorHeading}{normalizeHex(newColor)})
               </AppText>
               <View style={styles.swatchRow}>
                 {swatchHexOptions.map((hex) => {
@@ -453,7 +453,7 @@ export function BoardLabelsScreen({
                     <Pressable
                       key={hex}
                       accessibilityRole="button"
-                      accessibilityLabel={`Chọn màu ${hex}`}
+                      accessibilityLabel={copy.labels.pickColor(hex)}
                       accessibilityState={{ selected, disabled: isAtLimit || isReadOnly }}
                       disabled={isAtLimit || isReadOnly}
                       onPress={() => setNewColor(hex)}
@@ -481,7 +481,7 @@ export function BoardLabelsScreen({
             <View style={styles.centeredState}>
               <ActivityIndicator color={colors.brandPrimary} />
               <AppText variant="bodySmall" tone="muted">
-                Đang tải danh sách nhãn…
+                {copy.labels.loading}
               </AppText>
             </View>
           ) : loadError ? (
@@ -503,7 +503,7 @@ export function BoardLabelsScreen({
               <Button
                 variant="secondary"
                 size="sm"
-                label="Thử lại"
+                label={copy.common.retry}
                 onPress={() => void labelsQuery.refetch()}
               />
             </View>
@@ -515,7 +515,7 @@ export function BoardLabelsScreen({
               ]}>
               <Icon name="Tag" size={28} color={colors.textMuted} />
               <AppText variant="bodyMedium" tone="muted">
-                Chưa có nhãn nào trên bảng này.
+                {copy.labels.empty}
               </AppText>
             </View>
           ) : (
@@ -564,14 +564,14 @@ export function BoardLabelsScreen({
                         variant="microCaption"
                         tone="muted"
                         style={styles.tabular}>
-                        {count} thẻ
+                        {count} {copy.common.cardsUnit}
                       </AppText>
                       <Badge label={hex} tone="neutral" size="sm" />
                       {!isReadOnly ? (
                         <View style={styles.rowActions}>
                           <Pressable
                             accessibilityRole="button"
-                            accessibilityLabel={`Sửa nhãn ${label.name}`}
+                            accessibilityLabel={copy.labels.editLabel(label.name)}
                             onPress={() => openEditSheet(label)}
                             testID={`${testID}-edit-${label.id}`}
                             style={({ pressed }) => [
@@ -584,7 +584,7 @@ export function BoardLabelsScreen({
                           </Pressable>
                           <Pressable
                             accessibilityRole="button"
-                            accessibilityLabel={`Xóa nhãn ${label.name}`}
+                            accessibilityLabel={copy.labels.deleteLabel(label.name)}
                             onPress={() => setDeletingLabel(label)}
                             testID={`${testID}-delete-${label.id}`}
                             style={({ pressed }) => [
@@ -602,20 +602,20 @@ export function BoardLabelsScreen({
             </View>
           )}
         </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardAvoidingContent>
 
       {/* Edit Label Sheet */}
       <BottomSheetShell
         visible={editingLabel !== null}
         onClose={() => setEditingLabel(null)}
-        title="Sửa nhãn"
+        title={copy.labels.editTitle}
         testID={`${testID}-edit-sheet`}
         footer={
           <Button
             variant="primary"
             size="lg"
             fullWidth
-            label="Lưu"
+            label={copy.common.save}
             loading={updateMutation.isPending}
             disabled={editName.trim().length === 0 || updateMutation.isPending}
             onPress={handleSaveEdit}
@@ -637,7 +637,7 @@ export function BoardLabelsScreen({
         ) : null}
 
         <InputField
-          label="Tên nhãn *"
+          label={copy.labels.nameLabel}
           value={editName}
           onChangeText={setEditName}
           maxLength={BOARD_LIMITS.MAX_LABEL_NAME_LENGTH}
@@ -647,7 +647,7 @@ export function BoardLabelsScreen({
 
         <View style={styles.swatchSection}>
           <AppText variant="microCaption" tone="muted">
-            Màu nhãn ({normalizeHex(editColor)})
+            {copy.labels.colorHeading}{normalizeHex(editColor)})
           </AppText>
           <View style={styles.swatchRow}>
             {swatchHexOptions.map((hex) => {
@@ -656,7 +656,7 @@ export function BoardLabelsScreen({
                 <Pressable
                   key={hex}
                   accessibilityRole="button"
-                  accessibilityLabel={`Chọn màu sửa ${hex}`}
+                  accessibilityLabel={copy.labels.pickEditColor(hex)}
                   accessibilityState={{ selected }}
                   onPress={() => setEditColor(hex)}
                   style={[
@@ -680,15 +680,15 @@ export function BoardLabelsScreen({
       {/* Delete Label Confirmation */}
       <ModalDialogShell
         visible={deletingLabel !== null}
-        title="Xóa nhãn này khỏi bảng?"
+        title={copy.labels.deleteTitle}
         body={
           deletingLabel
-            ? `Nhãn "${deletingLabel.name}" sẽ bị gỡ khỏi toàn bộ thẻ trên bảng.`
+            ? copy.labels.deleteBody(deletingLabel.name)
             : undefined
         }
         tone="danger"
-        cancelLabel="Hủy"
-        confirmLabel="Xóa nhãn"
+        cancelLabel={copy.common.cancel}
+        confirmLabel={copy.labels.deleteCta}
         confirmLoading={deleteMutation.isPending}
         onCancel={() => setDeletingLabel(null)}
         onConfirm={() => {

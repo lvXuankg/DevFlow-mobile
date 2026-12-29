@@ -5,6 +5,8 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { BottomSheetShell } from '@/components/molecules/bottom-sheet-shell';
 import { AppText, Badge, Button, Icon, InputField, type BadgeTone } from '@/components/ui';
 import { translate } from '@/i18n';
+import { useTaskFilesCopy } from '@/i18n/task-files-copy';
+import { validateSearchQuery } from '@/lib/discovery-api';
 import { getErrorMessage } from '@/lib/error-messages';
 import { queryKeys } from '@/lib/query-keys';
 import { taskApi } from '@/lib/task-api';
@@ -30,11 +32,11 @@ export interface AddDependencySheetProps {
   testID?: string;
 }
 
-const STATUS_META: Record<ColumnStatusCategory, { label: string; tone: BadgeTone }> = {
-  TODO: { label: 'Cần làm', tone: 'neutral' },
-  IN_PROGRESS: { label: 'Đang làm', tone: 'info' },
-  IN_REVIEW: { label: 'Chờ duyệt', tone: 'violet' },
-  DONE: { label: 'Hoàn thành', tone: 'success' },
+const STATUS_TONE: Record<ColumnStatusCategory, BadgeTone> = {
+  TODO: 'neutral',
+  IN_PROGRESS: 'info',
+  IN_REVIEW: 'violet',
+  DONE: 'success',
 };
 
 export function mapTaskLinkErrorMessage(error: unknown): string {
@@ -64,6 +66,7 @@ function AddDependencySheetBody({
   onLinked,
   testID = 'mod-24-add-dependency-sheet',
 }: AddDependencySheetProps) {
+  const copy = useTaskFilesCopy();
   const { colors } = useDevFlowTheme();
   const queryClient = useQueryClient();
 
@@ -84,13 +87,17 @@ function AddDependencySheetBody({
     return () => clearTimeout(handle);
   }, [searchText]);
 
-  const effectiveQuery = searchText.trim().length === 0 ? '' : debouncedQuery;
+  // The search endpoint rejects anything shorter than 3 characters, so an empty or
+  // short query shows a hint instead of a request that can only fail.
+  const canSearch = validateSearchQuery(searchText).valid;
+  const effectiveQuery = canSearch ? debouncedQuery : '';
+  const canRunQuery = canSearch && validateSearchQuery(effectiveQuery).valid;
 
   const searchQuery = useQuery({
     queryKey: queryKeys.tasks.search(workspaceId, effectiveQuery, 0, 20),
     queryFn: ({ signal }) =>
       taskApi.searchWorkspaceTasks(workspaceId, effectiveQuery, { page: 0, size: 20 }, signal),
-    enabled: visible && workspaceId.trim().length > 0,
+    enabled: visible && workspaceId.trim().length > 0 && canRunQuery,
     staleTime: 15_000,
   });
 
@@ -162,19 +169,19 @@ function AddDependencySheetBody({
   };
 
   const directionOptions: readonly { key: TaskLinkDirection; label: string; icon: 'Ban' | 'ArrowRight' }[] = [
-    { key: 'BLOCKED_BY', label: 'Bị chặn bởi', icon: 'Ban' },
-    { key: 'BLOCKS', label: 'Đang chặn', icon: 'ArrowRight' },
+    { key: 'BLOCKED_BY', label: copy.dependency.directionBlockedBy, icon: 'Ban' },
+    { key: 'BLOCKS', label: copy.dependency.directionBlocks, icon: 'ArrowRight' },
   ];
 
   return (
     <BottomSheetShell
       visible={visible}
       onClose={onClose}
-      title="Liên kết thẻ"
+      title={copy.dependency.title}
       subtitle={
         direction === 'BLOCKED_BY'
-          ? 'Chọn thẻ cần hoàn thành trước khi làm thẻ này.'
-          : 'Chọn thẻ đang chờ thẻ này hoàn thành.'
+          ? copy.dependency.blockedByHint
+          : copy.dependency.blocksHint
       }
       surfaceVariant="elevated"
       testID={testID}>
@@ -226,7 +233,7 @@ function AddDependencySheetBody({
             setInlineError(null);
           }
         }}
-        placeholder="Tìm thẻ trong bảng…"
+        placeholder={copy.dependency.searchPlaceholder}
         leftIcon="Search"
         surfaceVariant="surface"
         autoCapitalize="none"
@@ -258,24 +265,32 @@ function AddDependencySheetBody({
         </View>
       ) : null}
 
-      {searchQuery.isLoading ? (
+      {!canSearch ? (
+        <View testID={`${testID}-hint`} style={styles.stateBox}>
+          <Icon name="Search" size={20} color={colors.textMuted} />
+          <AppText variant="bodySmall" tone="muted" align="center">
+            {copy.dependency.minChars}
+          </AppText>
+        </View>
+      ) : searchQuery.isLoading || !canRunQuery ? (
         <View testID={`${testID}-loading`} style={styles.stateBox}>
           <ActivityIndicator size="small" color={colors.brandPrimary} />
           <AppText variant="bodySmall" tone="muted">
-            Đang tìm thẻ công việc…
+            {copy.dependency.searching}
           </AppText>
         </View>
       ) : searchQuery.isError ? (
         <View testID={`${testID}-search-error`} style={styles.stateBox}>
           <Icon name="AlertCircle" size={20} color={colors.dangerFg} />
           <AppText variant="bodySmall" tone="secondary" align="center" selectable>
-            Không thể tải danh sách thẻ. Vui lòng thử lại.
+            {copy.dependency.loadFailed}
           </AppText>
           <Button
             variant="secondary"
             size="sm"
-            label="Thử lại"
+            label={copy.common.retry}
             onPress={() => void searchQuery.refetch()}
+            style={styles.retryButton}
             testID={`${testID}-retry-search`}
           />
         </View>
@@ -283,15 +298,13 @@ function AddDependencySheetBody({
         <View testID={`${testID}-empty`} style={styles.stateBox}>
           <Icon name="Search" size={20} color={colors.textMuted} />
           <AppText variant="bodySmall" tone="muted" align="center">
-            {effectiveQuery.length > 0
-              ? 'Không tìm thấy thẻ phù hợp để liên kết.'
-              : 'Không còn thẻ khả dụng để liên kết.'}
+            {copy.dependency.noMatch}
           </AppText>
         </View>
       ) : (
         <View testID={`${testID}-results`} style={styles.resultsList}>
           {candidates.map((item) => {
-            const statusMeta = STATUS_META[item.status] ?? STATUS_META.TODO;
+            const status = item.status in STATUS_TONE ? item.status : 'TODO';
             const isLinkingThis = pendingTaskId === item.taskId && createLinkMutation.isPending;
 
             return (
@@ -316,7 +329,7 @@ function AddDependencySheetBody({
                     <AppText variant="monoKey" tone="brand" selectable>
                       {item.taskKey}
                     </AppText>
-                    <Badge label={statusMeta.label} tone={statusMeta.tone} size="sm" />
+                    <Badge label={copy.status[status]} tone={STATUS_TONE[status]} size="sm" />
                     {item.boardId !== boardId && item.boardName ? (
                       <AppText variant="microCaption" tone="muted" numberOfLines={1}>
                         {item.boardName}
@@ -375,6 +388,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: SPACING.sm,
+  },
+  retryButton: {
+    alignSelf: 'center',
   },
   resultsList: {
     gap: SPACING.sm,

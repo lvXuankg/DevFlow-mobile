@@ -12,6 +12,7 @@ import { Badge } from '@/components/ui/badge';
 import { BrandMark } from '@/components/ui/brand-mark';
 import { Icon, type IconName } from '@/components/ui/icon';
 import { AppText } from '@/components/ui/text';
+import { useShellCopy } from '@/i18n/shell-copy';
 import { selectIsGlobalSyncBannerVisible, useSyncStore } from '@/stores/sync-store';
 import { useDevFlowTheme } from '@/theme/theme-provider';
 import { RADIUS, SPACING, type DevFlowColors } from '@/theme/tokens';
@@ -93,7 +94,7 @@ export function TopAppBar({
   onPressTitle,
   titleAccessibilityLabel,
   onBack,
-  backAccessibilityLabel = 'Quay lại',
+  backAccessibilityLabel: backAccessibilityLabelProp,
   filterLabel,
   onPressFilter,
   filterAccessibilityLabel,
@@ -107,6 +108,8 @@ export function TopAppBar({
   testID,
   style,
 }: TopAppBarProps) {
+  const copy = useShellCopy();
+  const backAccessibilityLabel = backAccessibilityLabelProp ?? copy.common.back;
   const { colors } = useDevFlowTheme();
   const insets = useSafeAreaInsets();
   const isGlobalSyncBannerVisible = useSyncStore(selectIsGlobalSyncBannerVisible);
@@ -125,7 +128,7 @@ export function TopAppBar({
           key: 'ai',
           icon: 'Sparkles',
           tone: 'brand',
-          accessibilityLabel: 'Trợ lý DevFlow',
+          accessibilityLabel: copy.topBar.assistant,
           onPress: onPressAi,
           testID: testID ? `${testID}-action-ai` : 'top-app-bar-action-ai',
         },
@@ -133,7 +136,7 @@ export function TopAppBar({
           key: 'more',
           icon: 'MoreHorizontal',
           tone: 'secondary',
-          accessibilityLabel: 'Tùy chọn thêm',
+          accessibilityLabel: copy.topBar.more,
           onPress: onPressMore,
           testID: testID ? `${testID}-action-more` : 'top-app-bar-action-more',
         },
@@ -147,7 +150,7 @@ export function TopAppBar({
           icon: 'Bell',
           tone: 'secondary',
           accessibilityLabel:
-            unreadCount > 0 ? `Thông báo (${unreadCount} chưa đọc)` : 'Thông báo',
+            unreadCount > 0 ? copy.topBar.notificationsUnread(unreadCount) : copy.topBar.notifications,
           unreadCount,
           showDot: unreadCount > 0,
           onPress: onPressNotifications,
@@ -159,7 +162,7 @@ export function TopAppBar({
           key: 'ai',
           icon: 'Sparkles',
           tone: 'brand',
-          accessibilityLabel: 'Trợ lý DevFlow',
+          accessibilityLabel: copy.topBar.assistant,
           onPress: onPressAi,
           testID: testID ? `${testID}-action-ai` : 'top-app-bar-action-ai',
         },
@@ -396,6 +399,8 @@ const styles = StyleSheet.create({
   },
   shrinkText: {
     flexShrink: 1,
+    // Room for glyph overhang, which is not part of the measured width.
+    paddingRight: 4,
   },
   rightActions: {
     flexDirection: 'row',

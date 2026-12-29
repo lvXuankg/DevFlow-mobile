@@ -16,6 +16,7 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { AppText } from '@/components/ui';
+import { useShellCopy } from '@/i18n/shell-copy';
 import { RADIUS, SPACING, useDevFlowTheme } from '@/theme';
 
 export interface UndoToastProps {
@@ -203,7 +204,7 @@ function UndoToastContent({
 export function UndoToast({
   visible,
   message,
-  actionLabel = 'Hoàn tác',
+  actionLabel,
   durationMs = 5000,
   onUndo,
   onDismiss,
@@ -211,6 +212,7 @@ export function UndoToast({
   className,
   style,
 }: UndoToastProps) {
+  const copy = useShellCopy();
   if (!visible) {
     return null;
   }
@@ -219,7 +221,7 @@ export function UndoToast({
     <UndoToastContent
       key={`${durationMs}:${message}`}
       message={message}
-      actionLabel={actionLabel}
+      actionLabel={actionLabel ?? copy.common.undo}
       durationMs={durationMs}
       onUndo={onUndo}
       onDismiss={onDismiss}

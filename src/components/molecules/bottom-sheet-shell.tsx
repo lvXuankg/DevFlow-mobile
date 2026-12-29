@@ -14,6 +14,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/ui/icon';
 import { AppText } from '@/components/ui/text';
+import { useDockedBottomPadding, useKeyboardTop } from '@/hooks/use-keyboard-bottom-inset';
+import { useShellCopy } from '@/i18n/shell-copy';
 import { useDevFlowTheme } from '@/theme/theme-provider';
 import { RADIUS, SPACING } from '@/theme/tokens';
 
@@ -55,19 +57,27 @@ export function BottomSheetShell({
   dismissOnBackdropPress = true,
   scrollable = true,
   showDragHandle = true,
-  closeAccessibilityLabel = 'Đóng',
+  closeAccessibilityLabel: closeAccessibilityLabelProp,
   testID,
   contentContainerStyle,
   sheetStyle,
 }: BottomSheetShellProps) {
   const { colors, shadows } = useDevFlowTheme();
-  const insets = useSafeAreaInsets();
+  const copy = useShellCopy();
+  const closeAccessibilityLabel = closeAccessibilityLabelProp ?? copy.common.close;
   const { height } = useWindowDimensions();
 
-  const maxSheetHeight = Math.round(height * 0.88);
+  const insets = useSafeAreaInsets();
+  const keyboardTop = useKeyboardTop();
+  const defaultMaxHeight = Math.round(height * 0.88);
+  const maxSheetHeight =
+    keyboardTop === null
+      ? defaultMaxHeight
+      : Math.min(defaultMaxHeight, Math.round(keyboardTop - insets.top));
   const sheetBackground =
     surfaceVariant === 'surface' ? colors.bgSurface : colors.bgSurfaceElevated;
-  const bottomInsetPadding = Math.max(insets.bottom, SPACING['2xl']);
+  const bottomInsetPadding = useDockedBottomPadding(SPACING['2xl']);
+  const footerPaddingBottom = useDockedBottomPadding(SPACING.lg);
 
   const bodyNode = framedContent ? (
     <View
@@ -102,7 +112,8 @@ export function BottomSheetShell({
         />
 
         <KeyboardAvoidingView
-          behavior={process.env.EXPO_OS === 'ios' ? 'padding' : 'height'}
+          // The sheet is docked to the bottom edge, so shrinking it ('height') would not lift it.
+          behavior="padding"
           pointerEvents="box-none"
           style={styles.keyboardContainer}>
           <View
@@ -172,7 +183,7 @@ export function BottomSheetShell({
                   {
                     backgroundColor: sheetBackground,
                     borderTopColor: colors.borderSubtle,
-                    paddingBottom: Math.max(insets.bottom, SPACING.lg),
+                    paddingBottom: footerPaddingBottom,
                   },
                 ]}>
                 {footer}

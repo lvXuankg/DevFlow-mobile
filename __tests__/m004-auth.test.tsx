@@ -824,7 +824,7 @@ describe('M-004 Auth Flow', () => {
       await waitFor(() => {
         expect(screen.getByTestId('biometric-error-banner')).toBeOnTheScreen();
       });
-      expect(screen.getByText('Đã huỷ xác thực sinh trắc học.')).toBeOnTheScreen();
+      expect(screen.getByText('Đã hủy xác thực sinh trắc học.')).toBeOnTheScreen();
       expect(mockReplace).not.toHaveBeenCalled();
     });
 

@@ -14,6 +14,7 @@ import {
 
 import { Icon, type IconName } from '@/components/ui/icon';
 import { AppText } from '@/components/ui/text';
+import { useShellCopy } from '@/i18n/shell-copy';
 import { useDevFlowTheme } from '@/theme/theme-provider';
 import { RADIUS, TYPOGRAPHY } from '@/theme/tokens';
 
@@ -52,6 +53,7 @@ export function InputField({
   inputStyle,
   ...rest
 }: InputFieldProps) {
+  const copy = useShellCopy();
   const { colors } = useDevFlowTheme();
   const [isFocused, setIsFocused] = useState(false);
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
@@ -170,7 +172,7 @@ export function InputField({
         {secureTextEntry ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={isPasswordVisible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+            accessibilityLabel={isPasswordVisible ? copy.input.hidePassword : copy.input.showPassword}
             accessibilityState={{ disabled }}
             disabled={disabled}
             onPress={() => setIsPasswordVisible((prev) => !prev)}

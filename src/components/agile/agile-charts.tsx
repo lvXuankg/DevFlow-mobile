@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Line, Path, Polyline, Rect } from 'react-native-svg';
 
 import { AppText, Badge } from '@/components/ui';
-import { useAgileCopy } from '@/i18n/agile-copy';
+import { useAgileCopy, type AgileCopy } from '@/i18n/agile-copy';
 import { useDevFlowTheme } from '@/theme';
 import { FONT_FAMILIES, RADIUS, SPACING } from '@/theme/tokens';
 import type {
@@ -30,14 +30,14 @@ function safeRatio(value: number, max: number): number {
   return Math.max(0, Math.min(1, value / max));
 }
 
-function formatHours(hours: number): string {
+function formatHours(hours: number, labels: AgileCopy['reports']): string {
   if (!Number.isFinite(hours) || hours <= 0) {
-    return '0h';
+    return labels.durationInHours('0');
   }
   if (hours >= 48) {
-    return `${(hours / 24).toFixed(1)}d`;
+    return labels.durationInDays((hours / 24).toFixed(1));
   }
-  return `${hours.toFixed(1)}h`;
+  return labels.durationInHours(hours.toFixed(1));
 }
 
 function shortDate(isoDate: string): string {
@@ -220,7 +220,7 @@ export function BurndownChartCard({
               {shortDate(series[0].date)}
             </AppText>
             <AppText variant="microCaption" tone="muted" style={styles.tabular}>
-              Max: {Math.round(maxVal)}
+              {copy.reports.axisMax(Math.round(maxVal))}
             </AppText>
             <AppText variant="microCaption" tone="muted" style={styles.tabular}>
               {shortDate(series[series.length - 1].date)}
@@ -363,7 +363,7 @@ export function CfdChartCard({
             viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`}>
             <Path d={bands.todoPath} fill={colors.statusTodo} opacity={0.42} />
             <Path d={bands.inProgPath} fill={colors.statusInProgress} opacity={0.55} />
-            <Path d={bands.reviewPath} fill={colors.statusInReview} opacity={0.62} />
+            <Path d={bands.reviewPath} fill={colors.warningFg} opacity={0.62} />
             <Path d={bands.donePath} fill={colors.statusDone} opacity={0.78} />
           </Svg>
 
@@ -372,7 +372,7 @@ export function CfdChartCard({
               {shortDate(series[0].date)}
             </AppText>
             <AppText variant="microCaption" tone="muted" style={styles.tabular}>
-              Max: {bands.maxTotal}
+              {copy.reports.axisMax(bands.maxTotal)}
             </AppText>
             <AppText variant="microCaption" tone="muted" style={styles.tabular}>
               {shortDate(series[series.length - 1].date)}
@@ -383,7 +383,7 @@ export function CfdChartCard({
             {[
               { label: copy.reports.statusTodo, color: colors.statusTodo },
               { label: copy.reports.statusInProgress, color: colors.statusInProgress },
-              { label: copy.reports.statusInReview, color: colors.statusInReview },
+              { label: copy.reports.statusInReview, color: colors.warningFg },
               { label: copy.reports.statusDone, color: colors.statusDone },
             ].map((item) => (
               <View key={item.label} style={styles.legendItem}>
@@ -458,10 +458,10 @@ export function DurationReportCard({
 
       <View style={styles.kpiGrid}>
         {[
-          { label: copy.reports.avgCycle, value: formatHours(cycleTime?.averageHours ?? 0) },
-          { label: copy.reports.medianCycle, value: formatHours(cycleTime?.medianHours ?? 0) },
-          { label: copy.reports.p85Cycle, value: formatHours(cycleTime?.p85Hours ?? 0) },
-          { label: copy.reports.p85Lead, value: formatHours(leadTime?.p85Hours ?? 0) },
+          { label: copy.reports.avgCycle, value: formatHours(cycleTime?.averageHours ?? 0, copy.reports) },
+          { label: copy.reports.medianCycle, value: formatHours(cycleTime?.medianHours ?? 0, copy.reports) },
+          { label: copy.reports.p85Cycle, value: formatHours(cycleTime?.p85Hours ?? 0, copy.reports) },
+          { label: copy.reports.p85Lead, value: formatHours(leadTime?.p85Hours ?? 0, copy.reports) },
         ].map((kpi) => (
           <View
             key={kpi.label}

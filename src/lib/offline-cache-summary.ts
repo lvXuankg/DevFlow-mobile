@@ -1,6 +1,6 @@
-import type { Query, QueryClient } from '@tanstack/react-query';
+import type { QueryClient } from '@tanstack/react-query';
 
-import { isPersistableQueryKey } from '@/lib/offline-cache';
+import { isPersistableQueryKey, shouldPersistQuery } from '@/lib/offline-cache';
 
 export interface OfflineCacheEntry {
   id: string;
@@ -15,13 +15,16 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
 
-/** Counts list items in a cached payload (`T[]`, `{content}`, `{items}`, `{tasks}`). */
+/** Counts list items in a cached payload (`T[]`, `{content}`, `{items}`, `{tasks}`, infinite `{pages}`). */
 export function countCachedItems(data: unknown): number {
   if (Array.isArray(data)) {
     return data.length;
   }
   if (!isRecord(data)) {
     return 0;
+  }
+  if (Array.isArray(data.pages)) {
+    return data.pages.reduce<number>((total, page) => total + countCachedItems(page), 0);
   }
   for (const field of ['content', 'items', 'tasks', 'columns'] as const) {
     const value = data[field];
@@ -40,10 +43,6 @@ function readName(data: unknown): string | null {
   return typeof name === 'string' && name.trim() ? name : null;
 }
 
-function isCachedSuccess(query: Query): boolean {
-  return query.state.status === 'success' && query.state.data !== undefined;
-}
-
 /**
  * Summarises the allowlisted (persistable) queries currently in the cache for SCR-34.
  * Board entries group detail + columns + column-tasks by board id; My Tasks is one entry.
@@ -54,7 +53,7 @@ export function summarizeOfflineCache(client: QueryClient): OfflineCacheEntry[] 
 
   for (const query of client.getQueryCache().getAll()) {
     const key = query.queryKey;
-    if (!isPersistableQueryKey(key) || !isCachedSuccess(query)) {
+    if (!shouldPersistQuery(query)) {
       continue;
     }
     const [root, second, third] = key;

@@ -403,9 +403,9 @@ const FALLBACK_ERROR_CODE_MAPPINGS: Record<string, FallbackCodeMapping> = {
     isAuthError: false,
   },
   OAUTH_CANCELLED: {
-    titles: { vi: 'Đã huỷ đăng nhập GitHub', en: 'GitHub sign-in cancelled' },
+    titles: { vi: 'Đã hủy đăng nhập GitHub', en: 'GitHub sign-in cancelled' },
     messages: {
-      vi: 'Bạn đã huỷ quá trình xác thực bằng GitHub.',
+      vi: 'Bạn đã hủy quá trình xác thực bằng GitHub.',
       en: 'GitHub authentication was cancelled.',
     },
     isRetryable: false,

@@ -11,6 +11,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Icon, type IconName } from '@/components/ui/icon';
 import { AppText } from '@/components/ui/text';
+import { useShellCopy } from '@/i18n/shell-copy';
 import { useDevFlowTheme } from '@/theme/theme-provider';
 import { RADIUS, SPACING, type DevFlowColors } from '@/theme/tokens';
 
@@ -56,8 +57,8 @@ export function ModalDialogShell({
   children,
   icon = 'AlertTriangle',
   tone = 'danger',
-  cancelLabel = 'Huỷ',
-  confirmLabel = 'Xác nhận',
+  cancelLabel: cancelLabelProp,
+  confirmLabel: confirmLabelProp,
   confirmVariant,
   confirmLoading = false,
   confirmDisabled = false,
@@ -67,6 +68,9 @@ export function ModalDialogShell({
   style,
 }: ModalDialogShellProps) {
   const { colors, shadows } = useDevFlowTheme();
+  const copy = useShellCopy();
+  const cancelLabel = cancelLabelProp ?? copy.common.cancel;
+  const confirmLabel = confirmLabelProp ?? copy.common.confirm;
 
   const iconColor = colors[DIALOG_TONE_COLOR_KEY[tone]];
   const resolvedConfirmVariant =

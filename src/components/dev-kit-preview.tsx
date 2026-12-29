@@ -784,7 +784,7 @@ export function DevKitPreview({ onBack }: DevKitPreviewProps) {
         onConfirm={() => setDialogVisible(false)}
         title="Xóa thẻ công việc?"
         body="Xác nhận xóa thẻ DF-104 khỏi Sprint 14. Thao tác này không thể hoàn tác."
-        cancelLabel="Huỷ"
+        cancelLabel="Hủy"
         confirmLabel="Xóa thẻ"
         testID="dev-kit-dialog"
       />

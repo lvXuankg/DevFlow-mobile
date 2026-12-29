@@ -27,6 +27,7 @@ import {
   Icon,
   type BadgeTone,
 } from '@/components/ui';
+import { useShellCopy, type ShellCopy } from '@/i18n/shell-copy';
 import { buildAssigneeAvatars } from '@/lib/assignee-avatars';
 import { isTaskOverdue } from '@/lib/board-filters';
 import {
@@ -139,6 +140,7 @@ function formatDueDayMonth(isoDate: string | null): string | null {
 
 function mapGitBadges(
   summary: GitCiTaskSummary | undefined,
+  copy: ShellCopy,
 ): {
   pullRequest?: TaskCardPullRequest;
   ciStatus?: TaskCardCiStatus;
@@ -163,17 +165,17 @@ function mapGitBadges(
     if (status === 'FAILED' || status === 'TIMED_OUT' || status === 'ACTION_REQUIRED') {
       const count = summary.ci.failedRunCount > 0 ? summary.ci.failedRunCount : 1;
       ciStatus = {
-        label: count > 1 ? `${count} lỗi kiểm thử` : 'Lỗi CI',
+        label: count > 1 ? copy.ci.failedCount(count) : copy.ci.failed,
         state: 'danger',
       };
     } else if (status === 'SUCCESS') {
       ciStatus = {
-        label: 'CI đạt',
+        label: copy.ci.passed,
         state: 'success',
       };
     } else if (status === 'RUNNING' || status === 'PENDING') {
       ciStatus = {
-        label: 'Đang kiểm thử',
+        label: copy.ci.running,
         state: 'warning',
       };
     }
@@ -208,6 +210,7 @@ export function KanbanBoardView({
 }: KanbanBoardViewProps) {
   const { colors } = useDevFlowTheme();
   const { t } = useTranslation();
+  const shellCopy = useShellCopy();
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
 
@@ -316,7 +319,7 @@ export function KanbanBoardView({
           : formattedDue
         : undefined;
 
-      const { pullRequest, ciStatus } = mapGitBadges(gitSummariesByTaskId[item.id]);
+      const { pullRequest, ciStatus } = mapGitBadges(gitSummariesByTaskId[item.id], shellCopy);
 
       return (
         <TaskCard
@@ -345,7 +348,7 @@ export function KanbanBoardView({
         />
       );
     },
-    [currentUserId, gitSummariesByTaskId, handleCardLongPress, membersById, onOpenTask, prefix, t],
+    [currentUserId, gitSummariesByTaskId, handleCardLongPress, membersById, onOpenTask, prefix, shellCopy, t],
   );
 
   const renderColumn = useCallback(

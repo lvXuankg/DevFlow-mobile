@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { ApiErrorCard, hasMutationProblemCard } from '@/components/error/api-error-card';
 import { BottomSheetShell } from '@/components/molecules';
 import { AppText, Avatar, Button, InputField } from '@/components/ui';
 import { addAssigneeId } from '@/lib/assignees';
@@ -102,6 +103,8 @@ function QuickCaptureSheetContent({
   const [submitting, setSubmitting] = useState(false);
   const [titleError, setTitleError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  /** Timeout / 429 / 5xx: the card may or may not exist already, so say so (SCR-35). */
+  const [submitProblem, setSubmitProblem] = useState<ApiError | null>(null);
 
   const selectedTemplate: TaskTemplateResponse | null = selectedTemplateId
     ? templates.find((tpl) => tpl.id === selectedTemplateId) ?? null
@@ -156,6 +159,7 @@ function QuickCaptureSheetContent({
     setSubmitting(true);
     setTitleError(null);
     setSubmitError(null);
+    setSubmitProblem(null);
 
     try {
       const dueDate = resolveDueDateIso(duePreset);
@@ -198,6 +202,8 @@ function QuickCaptureSheetContent({
     } catch (error) {
       if (error instanceof ApiError && error.problem?.errors?.title) {
         setTitleError(error.problem.errors.title);
+      } else if (error instanceof ApiError && hasMutationProblemCard(error)) {
+        setSubmitProblem(error);
       } else {
         setSubmitError(getErrorMessage(error) ?? t('errors.unknown'));
       }
@@ -230,6 +236,14 @@ function QuickCaptureSheetContent({
           testID={`${prefix}-submit`}
         />
       }>
+      {submitProblem ? (
+        <ApiErrorCard
+          error={submitProblem}
+          context="mutation"
+          testID={`${prefix}-problem`}
+        />
+      ) : null}
+
       {submitError ? (
         <View
           accessibilityRole="alert"

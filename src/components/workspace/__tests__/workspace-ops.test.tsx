@@ -399,7 +399,7 @@ describe('M-017 Workspace Ops & GitHub Webhooks/Outbox', () => {
     expect(ownerView.getByTestId('mod-39-action-transfer')).toBeTruthy();
     expect(ownerView.getByTestId('mod-39-action-remove')).toBeTruthy();
     await fireEvent.press(ownerView.getByTestId('mod-39-action-transfer'));
-    expect(ownerView.getByTestId('mod-39-transfer-warning').props.children).toContain('ADMIN');
+    expect(ownerView.getByTestId('mod-39-transfer-warning').props.children).toContain('Quản trị');
     await ownerView.unmount();
 
     // Admin cannot change role, transfer, or remove members

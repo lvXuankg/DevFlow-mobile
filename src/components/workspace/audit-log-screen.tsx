@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -17,6 +18,7 @@ import { AppText, Button } from '@/components/ui';
 import { formatDateTime } from '@/i18n/formatters';
 import { useWorkspaceAccountCopy } from '@/i18n/workspace-account-copy';
 import { useWorkspaceAdminCopy, type WorkspaceAdminCopy } from '@/i18n/workspace-admin-copy';
+import { formatChangedFields } from '@/lib/changed-field-labels';
 import { downloadAndShareExport, EXPORT_TIMEOUT_MS } from '@/lib/csv-export';
 import { getErrorMessage } from '@/lib/error-messages';
 import { ApiError, isAbortError } from '@/lib/problem-detail';
@@ -51,6 +53,7 @@ export function AuditLogScreen() {
   const { colors } = useDevFlowTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { t } = useTranslation();
   const adminCopy = useWorkspaceAdminCopy();
   const copy = adminCopy.audit;
   const { common } = useWorkspaceAccountCopy();
@@ -281,7 +284,7 @@ export function AuditLogScreen() {
             </AppText>
             {item.changedFields.length > 0 ? (
               <AppText variant="bodySmall" tone="muted">
-                {copy.changedFields(item.changedFields.join(', '))}
+                {copy.changedFields(formatChangedFields(item.changedFields, t))}
               </AppText>
             ) : null}
             <AppText variant="microCaption" tone="muted">

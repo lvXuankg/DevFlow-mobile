@@ -31,6 +31,8 @@ import { registerAccountWipeHook, useSecurityStore } from '@/stores/security-sto
 import { useThemeStore } from '@/stores/theme-store';
 import { DEVFLOW_FONTS, DevFlowThemeProvider, useDevFlowTheme } from '@/theme';
 
+export { RootErrorBoundary as ErrorBoundary } from '@/components/error/route-error-boundary';
+
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 /**
@@ -164,6 +166,11 @@ export default function RootLayout() {
     isLocaleHydrated &&
     isAuthHydrated;
 
+  // Text laid out before the fonts load keeps the fallback font's width, so Android cuts off the
+  // last glyph once the real font is drawn. Native waits behind the splash screen; web still
+  // renders at once because its pages are pre-rendered.
+  const shouldRenderShell = isAppReady || process.env.EXPO_OS === 'web';
+
   useEffect(() => {
     if (isAppReady) {
       SplashScreen.hideAsync().catch(() => {});
@@ -178,7 +185,7 @@ export default function RootLayout() {
           persistOptions={offlinePersistOptions}
           onSuccess={handlePersistedCacheRestored}>
           <DevFlowThemeProvider>
-            <RootNavigationShell isAppReady={isAppReady} />
+            {shouldRenderShell ? <RootNavigationShell isAppReady={isAppReady} /> : null}
           </DevFlowThemeProvider>
         </PersistQueryClientProvider>
       </SafeAreaProvider>

@@ -2,14 +2,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
   RefreshControl,
   ScrollView,
   StyleSheet,
   View,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { KeyboardAvoidingContent } from '@/components/molecules/keyboard-avoiding-content';
 import { TopAppBar } from '@/components/molecules/top-app-bar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -17,6 +16,8 @@ import { Icon } from '@/components/ui/icon';
 import { InputField } from '@/components/ui/input-field';
 import { AppText } from '@/components/ui/text';
 import { ToggleSwitch } from '@/components/ui/toggle-switch';
+import { useDockedBottomPadding } from '@/hooks/use-keyboard-bottom-inset';
+import { useBoardAdminCopy } from '@/i18n/board-admin-copy';
 import { boardApi } from '@/lib/board-api';
 import { subscribeToBoardRealtime } from '@/lib/board-realtime';
 import { resolveErrorDescriptor } from '@/lib/error-messages';
@@ -53,8 +54,9 @@ export function BoardSettingsScreen({
   onDeleted,
   testID = 'board-settings-screen',
 }: BoardSettingsScreenProps) {
+  const copy = useBoardAdminCopy();
   const { colors } = useDevFlowTheme();
-  const insets = useSafeAreaInsets();
+  const scrollPaddingBottom = useDockedBottomPadding(SPACING['2xl']);
   const queryClient = useQueryClient();
   const currentUserId = useAuthStore((state) => state.user?.id ?? null);
 
@@ -139,17 +141,17 @@ export function BoardSettingsScreen({
       setDraftDescription(null);
       setFeedbackError(null);
       if (variables.archived === true) {
-        setFeedbackSuccess('Đã lưu trữ bảng.');
+        setFeedbackSuccess(copy.settings.archivedNotice);
       } else if (variables.archived === false) {
-        setFeedbackSuccess('Đã khôi phục bảng.');
+        setFeedbackSuccess(copy.settings.restoredNotice);
       } else {
-        setFeedbackSuccess('Đã lưu thay đổi.');
+        setFeedbackSuccess(copy.settings.savedNotice);
       }
     },
     onError: (error) => {
       setFeedbackSuccess(null);
       const descriptor = resolveErrorDescriptor(error);
-      setFeedbackError(descriptor?.message ?? 'Không thể cập nhật cài đặt bảng.');
+      setFeedbackError(descriptor?.message ?? copy.settings.updateFailed);
     },
   });
 
@@ -167,7 +169,7 @@ export function BoardSettingsScreen({
     onError: (error) => {
       setFeedbackSuccess(null);
       const descriptor = resolveErrorDescriptor(error);
-      setFeedbackError(descriptor?.message ?? 'Không thể xóa vĩnh viễn bảng.');
+      setFeedbackError(descriptor?.message ?? copy.settings.deleteFailed);
     },
   });
 
@@ -181,17 +183,17 @@ export function BoardSettingsScreen({
       return;
     }
     if (trimmedName.length === 0) {
-      setNameError('Vui lòng nhập tên bảng.');
+      setNameError(copy.common.boardNameRequired);
       return;
     }
     if (trimmedName.length > BOARD_LIMITS.MAX_BOARD_NAME_LENGTH) {
-      setNameError(`Tên bảng tối đa ${BOARD_LIMITS.MAX_BOARD_NAME_LENGTH} ký tự.`);
+      setNameError(copy.common.boardNameTooLong(BOARD_LIMITS.MAX_BOARD_NAME_LENGTH));
       return;
     }
     const trimmedDescription = description.trim();
     if (trimmedDescription.length > BOARD_LIMITS.MAX_BOARD_DESCRIPTION_LENGTH) {
       setFeedbackError(
-        `Mô tả tối đa ${BOARD_LIMITS.MAX_BOARD_DESCRIPTION_LENGTH} ký tự.`,
+        copy.settings.descriptionTooLong(BOARD_LIMITS.MAX_BOARD_DESCRIPTION_LENGTH),
       );
       return;
     }
@@ -226,10 +228,10 @@ export function BoardSettingsScreen({
   if (!boardId) {
     return (
       <View style={[styles.screen, { backgroundColor: colors.bgCanvas }]} testID={testID}>
-        <TopAppBar variant="subpage" title="Cài đặt bảng" onBack={onBack} />
+        <TopAppBar variant="subpage" title={copy.settings.title} onBack={onBack} />
         <View style={styles.centeredState}>
           <AppText variant="bodyMedium" tone="muted">
-            Không tìm thấy mã bảng hợp lệ.
+            {copy.common.invalidBoardId}
           </AppText>
         </View>
       </View>
@@ -240,11 +242,9 @@ export function BoardSettingsScreen({
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.bgCanvas }]} testID={testID}>
-      <TopAppBar variant="subpage" title="Cài đặt bảng" onBack={onBack} />
+      <TopAppBar variant="subpage" title={copy.settings.title} onBack={onBack} />
 
-      <KeyboardAvoidingView
-        behavior={process.env.EXPO_OS === 'ios' ? 'padding' : 'height'}
-        style={styles.flexOne}>
+      <KeyboardAvoidingContent style={styles.flexOne}>
         <ScrollView
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
@@ -257,13 +257,13 @@ export function BoardSettingsScreen({
           }
           contentContainerStyle={[
             styles.content,
-            { paddingBottom: Math.max(insets.bottom, SPACING['2xl']) },
+            { paddingBottom: scrollPaddingBottom },
           ]}>
           {boardQuery.isLoading ? (
             <View style={styles.centeredState}>
               <ActivityIndicator color={colors.brandPrimary} />
               <AppText variant="bodySmall" tone="muted">
-                Đang tải cài đặt bảng…
+                {copy.settings.loading}
               </AppText>
             </View>
           ) : loadError ? (
@@ -285,7 +285,7 @@ export function BoardSettingsScreen({
               <Button
                 variant="secondary"
                 size="sm"
-                label="Thử lại"
+                label={copy.common.retry}
                 onPress={() => void boardQuery.refetch()}
               />
             </View>
@@ -300,7 +300,7 @@ export function BoardSettingsScreen({
                   ]}>
                   <Icon name="Lock" size={16} color={colors.warningFg} />
                   <AppText variant="bodySmall" color={colors.warningFg} style={styles.flexOne}>
-                    Bạn chỉ có quyền xem cài đặt bảng. Liên hệ quản trị viên để chỉnh sửa hoặc xóa.
+                    {copy.settings.readOnly}
                   </AppText>
                 </View>
               ) : null}
@@ -314,7 +314,7 @@ export function BoardSettingsScreen({
                   ]}>
                   <Icon name="Archive" size={16} color={colors.infoFg} />
                   <AppText variant="bodySmall" color={colors.infoFg} style={styles.flexOne}>
-                    Bảng đang lưu trữ. Hãy khôi phục bảng trước khi chỉnh sửa tên hoặc mô tả.
+                    {copy.settings.archivedHint}
                   </AppText>
                 </View>
               ) : null}
@@ -360,13 +360,13 @@ export function BoardSettingsScreen({
                 ]}>
                 <View style={styles.cardHeaderRow}>
                   <AppText variant="headingSmall" tone="primary">
-                    Thông tin bảng
+                    {copy.settings.infoHeading}
                   </AppText>
-                  {isArchived ? <Badge label="Đã lưu trữ" tone="warning" size="sm" /> : null}
+                  {isArchived ? <Badge label={copy.settings.archivedBadge} tone="warning" size="sm" /> : null}
                 </View>
 
                 <InputField
-                  label="Tên bảng *"
+                  label={copy.common.boardNameLabel}
                   value={name}
                   onChangeText={(value) => {
                     setDirtyBoardId(board.id);
@@ -382,8 +382,8 @@ export function BoardSettingsScreen({
                 />
 
                 <InputField
-                  label="Mô tả"
-                  placeholder="Thêm mô tả cho bảng…"
+                  label={copy.common.descriptionLabel}
+                  placeholder={copy.settings.descriptionPlaceholder}
                   value={description}
                   onChangeText={(value) => {
                     setDirtyBoardId(board.id);
@@ -402,7 +402,7 @@ export function BoardSettingsScreen({
                   variant="primary"
                   size="md"
                   fullWidth
-                  label="Lưu thay đổi"
+                  label={copy.common.saveChanges}
                   loading={updateMutation.isPending && !isArchived}
                   disabled={isReadOnly || isArchived || isBusy || trimmedName.length === 0}
                   onPress={handleSaveDetails}
@@ -419,17 +419,17 @@ export function BoardSettingsScreen({
                 <View style={styles.toggleRow}>
                   <View style={styles.flexOne}>
                     <AppText variant="headingSmall" tone="primary">
-                      Lưu trữ bảng
+                      {copy.settings.archiveTitle}
                     </AppText>
                     <AppText variant="bodySmall" tone="muted">
-                      Bạn có thể khôi phục bảng sau.
+                      {copy.settings.archiveHint}
                     </AppText>
                   </View>
                   <ToggleSwitch
                     value={isArchived}
                     onValueChange={handleToggleArchive}
                     disabled={isReadOnly || isBusy}
-                    accessibilityLabel="Lưu trữ bảng"
+                    accessibilityLabel={copy.settings.archiveTitle}
                     testID={`${testID}-archive-toggle`}
                   />
                 </View>
@@ -449,12 +449,12 @@ export function BoardSettingsScreen({
                   <View style={styles.dangerHeader}>
                     <Icon name="AlertTriangle" size={18} color={colors.dangerFg} />
                     <AppText variant="headingSmall" color={colors.dangerFg}>
-                      Xóa vĩnh viễn
+                      {copy.settings.dangerTitle}
                     </AppText>
                   </View>
 
                   <AppText variant="bodySmall" color={colors.textPrimary}>
-                    Nhập chính xác tên bảng để xác nhận xóa.
+                    {copy.settings.dangerConfirmHint}
                   </AppText>
 
                   <View
@@ -475,14 +475,14 @@ export function BoardSettingsScreen({
                   </View>
 
                   <InputField
-                    placeholder="Nhập tên bảng…"
+                    placeholder={copy.settings.dangerPlaceholder}
                     value={confirmName}
                     onChangeText={setConfirmName}
                     autoCapitalize="none"
                     autoCorrect={false}
                     surfaceVariant="surface"
                     disabled={isBusy}
-                    accessibilityLabel="Xác nhận tên bảng để xóa"
+                    accessibilityLabel={copy.settings.dangerInputLabel}
                     testID={`${testID}-delete-confirm-input`}
                   />
 
@@ -490,7 +490,7 @@ export function BoardSettingsScreen({
                     variant="danger"
                     size="lg"
                     fullWidth
-                    label="Xóa vĩnh viễn bảng"
+                    label={copy.settings.deleteCta}
                     loading={deleteMutation.isPending}
                     disabled={!isConfirmMatched || isBusy}
                     onPress={handleDeleteBoard}
@@ -501,7 +501,7 @@ export function BoardSettingsScreen({
             </>
           ) : null}
         </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardAvoidingContent>
     </View>
   );
 }

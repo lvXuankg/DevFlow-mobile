@@ -7,6 +7,8 @@ import { notificationApi } from '@/lib/notification-api';
 import { queryKeys } from '@/lib/query-keys';
 import { useAuthStore } from '@/stores/auth-store';
 
+export { RouteErrorBoundary as ErrorBoundary } from '@/components/error/route-error-boundary';
+
 export default function TabsLayout() {
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const isLocked = useAuthStore((state) => {

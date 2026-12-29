@@ -1,4 +1,3 @@
-import type { TFunction } from 'i18next';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -22,7 +21,8 @@ import {
   type BadgeTone,
   type IconName,
 } from '@/components/ui';
-import { formatRelativeTime } from '@/i18n';
+import { formatElapsedTime } from '@/i18n';
+import { resolveCiStatusMeta } from '@/lib/ci-status-meta';
 import { getErrorMessage } from '@/lib/error-messages';
 import { gitciApi } from '@/lib/gitci-api';
 import {
@@ -68,63 +68,6 @@ function resolvePrStatusMeta(
     case 'OPEN':
     default:
       return { tone: 'success', label: t('gitci.prStatus.OPEN'), icon: 'GitPullRequest' };
-  }
-}
-
-function resolveCiStatusMeta(
-  status: string | null | undefined,
-  conclusion: string | null | undefined,
-  t: TFunction,
-): { tone: BadgeTone; label: string; icon: IconName; isFailure: boolean } {
-  const key = (conclusion ?? status ?? '').toUpperCase();
-  switch (key) {
-    case 'SUCCESS':
-    case 'PASSED':
-      return {
-        tone: 'success',
-        label: t('gitci.checkPassed'),
-        icon: 'CheckCircle',
-        isFailure: false,
-      };
-    case 'FAILED':
-    case 'FAILURE':
-    case 'TIMED_OUT':
-    case 'ACTION_REQUIRED':
-    case 'STARTUP_FAILURE':
-      return {
-        tone: 'danger',
-        label: t('gitci.checkFailed'),
-        icon: 'AlertTriangle',
-        isFailure: true,
-      };
-    case 'RUNNING':
-    case 'IN_PROGRESS':
-    case 'QUEUED':
-    case 'PENDING':
-    case 'WAITING':
-      return {
-        tone: 'info',
-        label: t('gitci.checkRunning'),
-        icon: 'Clock',
-        isFailure: false,
-      };
-    case 'CANCELLED':
-    case 'SKIPPED':
-    case 'NEUTRAL':
-    case 'STALE':
-      return {
-        tone: 'neutral',
-        label: key,
-        icon: 'Ban',
-        isFailure: false,
-      };
-    default:
-      return {
-        tone: 'neutral',
-        label: t('gitci.checkUnknown'),
-        icon: 'Clock',
-        isFailure: false,
-      };
   }
 }
 
@@ -497,7 +440,7 @@ export function TaskGitCiTab({
             tone="neutral"
             size="md"
             icon="GitCommit"
-            label={`${totalCommits} commits`}
+            label={t('gitci.commitCount', { count: totalCommits })}
             testID={`${testID}-summary-commits-chip`}
           />
         </View>
@@ -610,7 +553,7 @@ export function TaskGitCiTab({
                     ) : null}
                     {activityInfo?.updatedAt ? (
                       <AppText variant="microCaption" tone="muted">
-                        {formatRelativeTime(activityInfo.updatedAt, locale)}
+                        {formatElapsedTime(activityInfo.updatedAt, locale)}
                       </AppText>
                     ) : null}
                   </View>
@@ -725,6 +668,7 @@ export function TaskGitCiTab({
                           tone={resolveReviewBadgeTone(reviewer.state)}
                           size="sm"
                           label={t(`gitci.reviewState.${reviewer.state}`)}
+                          style={styles.rowBadge}
                         />
                       </View>
                     ))}
@@ -823,6 +767,7 @@ export function TaskGitCiTab({
                             tone={ciMeta.tone}
                             size="sm"
                             label={ciMeta.label}
+                            style={styles.rowBadge}
                           />
                           <Icon
                             name="ChevronRight"
@@ -884,7 +829,7 @@ export function TaskGitCiTab({
                           {commit.shortSha}
                         </AppText>
                         <AppText variant="microCaption" tone="muted">
-                          {formatRelativeTime(commit.committedAt, locale)}
+                          {formatElapsedTime(commit.committedAt, locale)}
                         </AppText>
                       </View>
                     </View>
@@ -944,7 +889,7 @@ export function TaskGitCiTab({
                           }
                         : null,
                     ]}>
-                    <Badge tone={runMeta.tone} size="sm" label={runMeta.label} />
+                    <Badge tone={runMeta.tone} size="sm" label={runMeta.label} style={styles.rowBadge} />
                     <View style={styles.flexOne}>
                       <AppText
                         variant="bodySmall"
@@ -1078,6 +1023,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  rowBadge: {
+    alignSelf: 'center',
   },
   prFooterRow: {
     flexDirection: 'row',

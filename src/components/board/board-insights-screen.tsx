@@ -1,5 +1,6 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
   Pressable,
@@ -15,11 +16,14 @@ import { Badge, type BadgeTone } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { AppText } from '@/components/ui/text';
-import { formatRelativeTime } from '@/i18n/formatters';
+import { useBoardAdminCopy, type BoardAdminCopy } from '@/i18n/board-admin-copy';
+import { formatElapsedTime } from '@/i18n/formatters';
 import { boardApi } from '@/lib/board-api';
 import { subscribeToBoardRealtime } from '@/lib/board-realtime';
+import { formatChangedFields } from '@/lib/changed-field-labels';
 import { resolveErrorDescriptor } from '@/lib/error-messages';
 import { queryKeys } from '@/lib/query-keys';
+import { useLocaleStore } from '@/stores/locale-store';
 import { useDevFlowTheme } from '@/theme/theme-provider';
 import { COMPONENT_RADIUS, RADIUS, SPACING } from '@/theme/tokens';
 import type { BoardActivityItem, BoardProgressDayPoint, TaskPriority } from '@/types/board';
@@ -36,53 +40,53 @@ const PROGRESS_RANGE_OPTIONS: readonly number[] = [7, 14, 30] as const;
 const ACTIVITY_PAGE_SIZE = 20;
 const BAR_CHART_HEIGHT = 112;
 
-function formatActivityAction(item: BoardActivityItem): string {
+function formatActivityAction(item: BoardActivityItem, copy: BoardAdminCopy): string {
   const target = item.resourceLabel ? ` ${item.resourceLabel}` : '';
   switch (item.action) {
     case 'TASK_CREATED':
-      return `Tạo thẻ${target}`;
+      return copy.insights.activity.taskCreated(target);
     case 'TASK_MOVED':
       if (item.sourceColumnName && item.destinationColumnName) {
-        return `Chuyển${target}: ${item.sourceColumnName} → ${item.destinationColumnName}`;
+        return copy.insights.activity.taskMovedBetween(target, item.sourceColumnName, item.destinationColumnName);
       }
-      return `Di chuyển${target}`;
+      return copy.insights.activity.taskMoved(target);
     case 'TASK_UPDATED':
-      return `Cập nhật${target}`;
+      return copy.insights.activity.taskUpdated(target);
     case 'TASK_ARCHIVED':
-      return `Lưu trữ${target}`;
+      return copy.insights.activity.taskArchived(target);
     case 'TASK_RESTORED':
-      return `Khôi phục${target}`;
+      return copy.insights.activity.taskRestored(target);
     case 'TASK_DELETED':
-      return `Xóa${target}`;
+      return copy.insights.activity.taskDeleted(target);
     case 'COMMENT_CREATED':
-      return `Bình luận mới${target}`;
+      return copy.insights.activity.commentCreated(target);
     case 'COMMENT_UPDATED':
-      return `Sửa bình luận${target}`;
+      return copy.insights.activity.commentUpdated(target);
     case 'COMMENT_DELETED':
-      return `Xóa bình luận${target}`;
+      return copy.insights.activity.commentDeleted(target);
     case 'COLUMN_CREATED':
-      return `Thêm cột${target}`;
+      return copy.insights.activity.columnCreated(target);
     case 'COLUMN_UPDATED':
-      return `Cập nhật cột${target}`;
+      return copy.insights.activity.columnUpdated(target);
     case 'COLUMN_DELETED':
-      return `Xóa cột${target}`;
+      return copy.insights.activity.columnDeleted(target);
     case 'BOARD_UPDATED':
-      return 'Cập nhật bảng';
+      return copy.insights.activity.boardUpdated;
     default:
       return `${item.action}${target}`;
   }
 }
 
-function formatPriorityLabel(priority: TaskPriority): string {
+function formatPriorityLabel(priority: TaskPriority, copy: BoardAdminCopy): string {
   switch (priority) {
     case 'URGENT':
-      return 'Khẩn cấp';
+      return copy.insights.priority.urgent;
     case 'HIGH':
-      return 'Cao';
+      return copy.insights.priority.high;
     case 'MEDIUM':
-      return 'Trung bình';
+      return copy.insights.priority.medium;
     case 'LOW':
-      return 'Thấp';
+      return copy.insights.priority.low;
   }
 }
 
@@ -112,6 +116,10 @@ export function BoardInsightsScreen({
   onBack,
   testID = 'board-insights-screen',
 }: BoardInsightsScreenProps) {
+  const { t } = useTranslation();
+  const chartRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const copy = useBoardAdminCopy();
+  const locale = useLocaleStore((state) => state.locale);
   const { colors } = useDevFlowTheme();
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
@@ -159,26 +167,34 @@ export function BoardInsightsScreen({
       return [];
     }
     const raw = [
-      { key: 'todo', label: 'Chờ', count: progress.todoTasks, color: colors.statusTodo },
+      { key: 'todo', label: copy.insights.segmentTodo, count: progress.todoTasks, color: colors.statusTodo },
       {
         key: 'inProgress',
-        label: 'Đang làm',
+        label: copy.insights.segmentInProgress,
         count: progress.inProgressTasks,
         color: colors.statusInProgress,
       },
       {
         key: 'inReview',
-        label: 'Duyệt',
+        label: copy.insights.segmentInReview,
         count: progress.inReviewTasks,
-        color: colors.statusInReview,
+        color: colors.warningFg,
       },
-      { key: 'done', label: 'Xong', count: progress.doneTasks, color: colors.statusDone },
+      { key: 'done', label: copy.insights.segmentDone, count: progress.doneTasks, color: colors.statusDone },
     ];
     return raw.map((seg) => ({
       ...seg,
       percent: totalForBar > 0 ? Math.round((seg.count / totalForBar) * 100) : 0,
     }));
-  }, [colors.statusDone, colors.statusInProgress, colors.statusInReview, colors.statusTodo, progress, totalForBar]);
+  }, [
+    colors.statusDone,
+    colors.statusInProgress,
+    colors.warningFg,
+    colors.statusTodo,
+    copy,
+    progress,
+    totalForBar,
+  ]);
 
   const series: readonly BoardProgressDayPoint[] = useMemo(
     () => progress?.dailySeries ?? [],
@@ -221,10 +237,10 @@ export function BoardInsightsScreen({
   if (!boardId) {
     return (
       <View style={[styles.screen, { backgroundColor: colors.bgCanvas }]} testID={testID}>
-        <TopAppBar variant="subpage" title="Tiến độ và hoạt động" onBack={onBack} />
+        <TopAppBar variant="subpage" title={copy.insights.title} onBack={onBack} />
         <View style={styles.centeredState}>
           <AppText variant="bodyMedium" tone="muted">
-            Không tìm thấy mã bảng hợp lệ.
+            {copy.common.invalidBoardId}
           </AppText>
         </View>
       </View>
@@ -235,13 +251,13 @@ export function BoardInsightsScreen({
     <View style={[styles.screen, { backgroundColor: colors.bgCanvas }]} testID={testID}>
       <TopAppBar
         variant="subpage"
-        title="Tiến độ và hoạt động"
+        title={copy.insights.title}
         onBack={onBack}
         rightActions={[
           {
             key: 'refresh',
             icon: 'Refresh',
-            accessibilityLabel: 'Tải lại dữ liệu',
+            accessibilityLabel: copy.insights.reload,
             tone: 'secondary',
             onPress: handleRefresh,
             testID: `${testID}-refresh`,
@@ -271,8 +287,8 @@ export function BoardInsightsScreen({
           ]}>
           {(
             [
-              { key: 'progress', label: 'Tiến độ' },
-              { key: 'activity', label: 'Hoạt động' },
+              { key: 'progress', label: copy.insights.tabProgress },
+              { key: 'activity', label: copy.insights.tabActivity },
             ] as const
           ).map((tab) => {
             const active = activeTab === tab.key;
@@ -320,7 +336,7 @@ export function BoardInsightsScreen({
               <Button
                 variant="secondary"
                 size="sm"
-                label="Thử lại"
+                label={copy.common.retry}
                 onPress={handleRefresh}
                 testID={`${testID}-retry`}
               />
@@ -356,7 +372,7 @@ export function BoardInsightsScreen({
                       variant="labelSmall"
                       color={selected ? colors.brandPrimary : colors.textSecondary}
                       style={styles.tabular}>
-                      {option} ngày
+                      {option} {copy.common.daysUnit}
                     </AppText>
                   </Pressable>
                 );
@@ -367,7 +383,7 @@ export function BoardInsightsScreen({
               <View style={styles.centeredState}>
                 <ActivityIndicator color={colors.brandPrimary} />
                 <AppText variant="bodySmall" tone="muted">
-                  Đang tải số liệu tiến độ…
+                  {copy.insights.loadingProgress}
                 </AppText>
               </View>
             ) : progress ? (
@@ -381,7 +397,7 @@ export function BoardInsightsScreen({
                       { backgroundColor: colors.bgSurface, borderColor: colors.borderSubtle },
                     ]}>
                     <AppText variant="microCaption" tone="muted">
-                      Hoàn thành
+                      {copy.insights.kpiDone}
                     </AppText>
                     <AppText
                       variant="displayMedium"
@@ -391,7 +407,7 @@ export function BoardInsightsScreen({
                       {progress.completionRatePercent}%
                     </AppText>
                     <AppText variant="microCaption" tone="secondary" style={styles.tabular}>
-                      {progress.doneTasks}/{progress.totalTasks} thẻ
+                      {progress.doneTasks}/{progress.totalTasks} {copy.common.cardsUnit}
                     </AppText>
                   </View>
 
@@ -402,7 +418,7 @@ export function BoardInsightsScreen({
                       { backgroundColor: colors.bgSurface, borderColor: colors.borderSubtle },
                     ]}>
                     <AppText variant="microCaption" tone="muted">
-                      Đang thực hiện
+                      {copy.insights.kpiInProgress}
                     </AppText>
                     <AppText
                       variant="displayMedium"
@@ -412,7 +428,7 @@ export function BoardInsightsScreen({
                       {progress.inProgressTasks + progress.inReviewTasks}
                     </AppText>
                     <AppText variant="microCaption" tone="secondary" style={styles.tabular}>
-                      {progress.inProgressTasks} làm · {progress.inReviewTasks} duyệt
+                      {progress.inProgressTasks} {copy.insights.doingUnit} {progress.inReviewTasks} {copy.insights.reviewUnit}
                     </AppText>
                   </View>
 
@@ -423,7 +439,7 @@ export function BoardInsightsScreen({
                       { backgroundColor: colors.bgSurface, borderColor: colors.borderSubtle },
                     ]}>
                     <AppText variant="microCaption" tone="muted">
-                      Cần làm
+                      {copy.insights.kpiTodo}
                     </AppText>
                     <AppText
                       variant="displayMedium"
@@ -433,7 +449,7 @@ export function BoardInsightsScreen({
                       {progress.todoTasks}
                     </AppText>
                     <AppText variant="microCaption" tone="secondary" style={styles.tabular}>
-                      {progress.pendingTasks} đang mở
+                      {progress.pendingTasks} {copy.insights.openUnit}
                     </AppText>
                   </View>
 
@@ -444,7 +460,7 @@ export function BoardInsightsScreen({
                       { backgroundColor: colors.bgSurface, borderColor: colors.borderSubtle },
                     ]}>
                     <AppText variant="microCaption" tone="muted">
-                      Cần chú ý
+                      {copy.insights.kpiAttention}
                     </AppText>
                     <AppText
                       variant="displayMedium"
@@ -454,7 +470,7 @@ export function BoardInsightsScreen({
                       {progress.overdueTasks + progress.unassignedTasks}
                     </AppText>
                     <AppText variant="microCaption" tone="secondary" style={styles.tabular}>
-                      {progress.overdueTasks} trễ · {progress.unassignedTasks} chưa giao
+                      {progress.overdueTasks} {copy.insights.overdueUnit} {progress.unassignedTasks} {copy.insights.unassignedUnit}
                     </AppText>
                   </View>
                 </View>
@@ -467,7 +483,7 @@ export function BoardInsightsScreen({
                     { backgroundColor: colors.bgSurface, borderColor: colors.borderSubtle },
                   ]}>
                   <AppText variant="headingSmall" tone="primary">
-                    Trạng thái
+                    {copy.insights.statusHeading}
                   </AppText>
 
                   <View
@@ -519,10 +535,10 @@ export function BoardInsightsScreen({
                   ]}>
                   <View style={styles.cardHeaderRow}>
                     <AppText variant="headingSmall" tone="primary" style={styles.flexText}>
-                      Thẻ mới và đã xong trong {days} ngày
+                      {copy.insights.seriesHeading} {days} {copy.common.daysUnit}
                     </AppText>
                     <AppText variant="microCaption" tone="muted" style={styles.tabular}>
-                      Tối đa {maxDailyValue}
+                      {copy.insights.maxLabel} {maxDailyValue}
                     </AppText>
                   </View>
 
@@ -530,18 +546,18 @@ export function BoardInsightsScreen({
                     <View style={styles.legendItem}>
                       <View style={[styles.legendDot, { backgroundColor: colors.brandCyan }]} />
                       <AppText variant="microCaption" tone="secondary">
-                        Tạo mới
+                        {copy.insights.legendCreated}
                       </AppText>
                     </View>
                     <View style={styles.legendItem}>
                       <View style={[styles.legendDot, { backgroundColor: colors.statusDone }]} />
                       <AppText variant="microCaption" tone="secondary">
-                        Hoàn thành
+                        {copy.insights.kpiDone}
                       </AppText>
                     </View>
                     {totalGitAutoMoves > 0 ? (
                       <Badge
-                        label={`Git tự chuyển: ${totalGitAutoMoves}`}
+                        label={copy.insights.gitAutoMoves(totalGitAutoMoves)}
                         tone="violet"
                         size="sm"
                       />
@@ -550,11 +566,14 @@ export function BoardInsightsScreen({
 
                   {series.length === 0 ? (
                     <AppText variant="bodySmall" tone="muted">
-                      Chưa có dữ liệu biến động trong khoảng thời gian này.
+                      {copy.insights.seriesEmpty}
                     </AppText>
                   ) : (
                     <ScrollView
+                      ref={chartRef}
                       horizontal
+                      // Newest days sit at the right edge: open the chart there.
+                      onContentSizeChange={() => chartRef.current?.scrollToEnd({ animated: false })}
                       showsHorizontalScrollIndicator={false}
                       contentContainerStyle={styles.chartScroll}>
                       {series.map((point) => {
@@ -569,7 +588,7 @@ export function BoardInsightsScreen({
                         return (
                           <View
                             key={point.date}
-                            accessibilityLabel={`${formatShortDay(point.date)}: ${point.createdCount} tạo mới, ${point.completedCount} hoàn thành`}
+                            accessibilityLabel={copy.insights.dayAccessibilityLabel(formatShortDay(point.date), point.createdCount, point.completedCount)}
                             style={styles.barGroup}>
                             <View
                               style={[
@@ -620,13 +639,13 @@ export function BoardInsightsScreen({
                       { backgroundColor: colors.bgSurface, borderColor: colors.borderSubtle },
                     ]}>
                     <AppText variant="headingSmall" tone="primary">
-                      Theo mức độ ưu tiên
+                      {copy.insights.priorityHeading}
                     </AppText>
                     <View style={styles.breakdownList}>
                       {progress.priorities.map((metric) => (
                         <View key={metric.priority} style={styles.breakdownRow}>
                           <Badge
-                            label={formatPriorityLabel(metric.priority)}
+                            label={formatPriorityLabel(metric.priority, copy)}
                             tone={priorityTone(metric.priority)}
                             size="sm"
                           />
@@ -634,7 +653,7 @@ export function BoardInsightsScreen({
                             variant="bodySmall"
                             tone="secondary"
                             style={styles.tabular}>
-                            {metric.doneCount}/{metric.totalCount} xong · {metric.pendingCount} mở
+                            {metric.doneCount}/{metric.totalCount} {copy.insights.doneUnit} {metric.pendingCount} {copy.insights.openShortUnit}
                           </AppText>
                         </View>
                       ))}
@@ -650,7 +669,7 @@ export function BoardInsightsScreen({
               <View style={styles.centeredState}>
                 <ActivityIndicator color={colors.brandPrimary} />
                 <AppText variant="bodySmall" tone="muted">
-                  Đang tải lịch sử hoạt động…
+                  {copy.insights.loadingActivity}
                 </AppText>
               </View>
             ) : activityItems.length === 0 ? (
@@ -661,7 +680,7 @@ export function BoardInsightsScreen({
                 ]}>
                 <Icon name="Clock" size={28} color={colors.textMuted} />
                 <AppText variant="bodyMedium" tone="muted">
-                  Chưa có hoạt động nào trên bảng này.
+                  {copy.insights.activityEmpty}
                 </AppText>
               </View>
             ) : (
@@ -693,16 +712,16 @@ export function BoardInsightsScreen({
                       />
                       <View style={styles.activityBody}>
                         <AppText variant="bodySmall" tone="primary">
-                          {formatActivityAction(item)}
+                          {formatActivityAction(item, copy)}
                         </AppText>
                         {item.changedFields.length > 0 ? (
                           <AppText variant="microCaption" tone="muted">
-                            Trường thay đổi: {item.changedFields.join(', ')}
+                            {copy.insights.changedFields} {formatChangedFields(item.changedFields, t)}
                           </AppText>
                         ) : null}
                         <View style={styles.activityMeta}>
                           <AppText variant="microCaption" tone="muted">
-                            {formatRelativeTime(item.createdAt, 'vi')}
+                            {formatElapsedTime(item.createdAt, locale)}
                           </AppText>
                           {item.cause ? (
                             <Badge label={item.cause} tone="neutral" size="sm" />
@@ -720,7 +739,7 @@ export function BoardInsightsScreen({
                 variant="secondary"
                 size="md"
                 fullWidth
-                label="Xem thêm hoạt động"
+                label={copy.insights.loadMore}
                 loading={activityQuery.isFetchingNextPage}
                 onPress={() => void activityQuery.fetchNextPage()}
                 testID={`${testID}-activity-load-more`}

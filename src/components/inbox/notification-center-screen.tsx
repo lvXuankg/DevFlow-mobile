@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 
+import { ApiErrorCard } from '@/components/error/api-error-card';
 import {
   SnoozeMuteSheet,
   formatClockHhMm,
@@ -18,7 +19,7 @@ import {
 } from '@/components/inbox/snooze-mute-sheet';
 import { TopAppBar } from '@/components/molecules';
 import { AppText, Icon, type IconName } from '@/components/ui';
-import { formatRelativeTime } from '@/i18n';
+import { formatElapsedTime } from '@/i18n';
 import { getErrorMessage } from '@/lib/error-messages';
 import { notificationApi } from '@/lib/notification-api';
 import {
@@ -36,6 +37,7 @@ import {
   type NotificationCacheSnapshot,
 } from '@/lib/notifications-realtime';
 import { queryKeys } from '@/lib/query-keys';
+import { extractTaskKey } from '@/lib/task-key';
 import { useLocaleStore } from '@/stores/locale-store';
 import { useNotificationSnoozeStore } from '@/stores/notification-snooze-store';
 import { useSyncStore } from '@/stores/sync-store';
@@ -140,6 +142,8 @@ function SwipeableNotificationRow({
       friction={2}
       overshootRight={false}
       rightThreshold={36}
+      // Unread rows use a translucent tint in dark mode: keep the actions behind them hidden.
+      childrenContainerStyle={{ backgroundColor: colors.bgCanvas }}
       renderRightActions={() => (
         <View style={styles.swipeActionsRow}>
           <Pressable
@@ -295,7 +299,7 @@ export function NotificationCenterScreen({
   const showUndoToast = useSyncStore((state) => state.showUndoToast);
 
   const [activeFilter, setActiveFilter] = useState<CenterFilterKey>('all');
-  const [referenceNowMs, setReferenceNowMs] = useState(() => Date.now());
+  const [clockMs, setClockMs] = useState(() => Date.now());
   const [refreshing, setRefreshing] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionNotice, setActionNotice] = useState<string | null>(null);
@@ -379,6 +383,8 @@ export function NotificationCenterScreen({
     getNextPageParam: (lastPage) =>
       lastPage.hasNext ? lastPage.page + 1 : undefined,
   });
+  // The list can refresh by itself (realtime), so "now" is never older than its data.
+  const referenceNowMs = Math.max(clockMs, notificationsQuery.dataUpdatedAt);
 
   const allNotifications = useMemo<NotificationResponse[]>(() => {
     const pages = notificationsQuery.data?.pages ?? [];
@@ -527,7 +533,7 @@ export function NotificationCenterScreen({
     setRefreshing(true);
     setActionError(null);
     setActionNotice(null);
-    setReferenceNowMs(Date.now());
+    setClockMs(Date.now());
     try {
       await Promise.allSettled([
         notificationsQuery.refetch(),
@@ -647,7 +653,8 @@ export function NotificationCenterScreen({
                     <AppText
                       variant="labelSmall"
                       color={selected ? colors.textOnBrand : colors.textSecondary}
-                      numberOfLines={1}>
+                      numberOfLines={1}
+                      style={styles.filterChipLabel}>
                       {chip.label}
                     </AppText>
                   </Pressable>
@@ -682,7 +689,7 @@ export function NotificationCenterScreen({
         renderItem={({ item }) => (
           <SwipeableNotificationRow
             item={item}
-            relativeTime={formatRelativeTime(item.createdAt, locale, referenceNowMs)}
+            relativeTime={formatElapsedTime(item.createdAt, locale, referenceNowMs)}
             readLabel={t('inbox.center.swipeRead')}
             snoozeLabel={t('inbox.center.swipeSnooze')}
             deleteLabel={t('inbox.center.swipeDelete')}
@@ -703,6 +710,7 @@ export function NotificationCenterScreen({
                   item.referenceId && TASK_ROUTE_TYPES.has(item.type)
                     ? item.referenceId
                     : null,
+                taskKey: extractTaskKey(item.title, item.content),
               })
             }
             onDelete={() => void handleDelete(item)}
@@ -742,25 +750,11 @@ export function NotificationCenterScreen({
               ))}
             </View>
           ) : notificationsQuery.isError ? (
-            <View
+            <ApiErrorCard
+              error={notificationsQuery.error}
+              onRetry={() => void handleRefresh()}
               testID="notifications-error-state"
-              style={[styles.emptyCard, { backgroundColor: colors.bgSurface }]}>
-              <Icon name="AlertTriangle" size={24} color={colors.dangerFg} />
-              <AppText variant="cardTitle" tone="primary" align="center">
-                {t('inbox.center.errorTitle')}
-              </AppText>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => void handleRefresh()}
-                style={[
-                  styles.retryChip,
-                  { backgroundColor: colors.bgSurfaceInteractive },
-                ]}>
-                <AppText variant="labelSmall" tone="primary">
-                  {t('common.retry')}
-                </AppText>
-              </Pressable>
-            </View>
+            />
           ) : (
             <View
               testID="notifications-empty-state"
@@ -804,7 +798,7 @@ export function NotificationCenterScreen({
       <SnoozeMuteSheet
         visible={snoozeTarget !== null}
         onClose={() => setSnoozeTarget(null)}
-        onSnoozed={() => setReferenceNowMs(Date.now())}
+        onSnoozed={() => setClockMs(Date.now())}
         target={snoozeTarget}
         quietHoursEnd={preferencesQuery.data?.quietHoursEnd}
         preferences={preferencesQuery.data ?? null}
@@ -864,9 +858,13 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 6,
   },
+  filterChipLabel: {
+    // Android measures custom fonts slightly short, which ellipsized "AI & CI".
+    paddingHorizontal: 6,
+  },
   filterChip: {
     minHeight: 35,
-    paddingHorizontal: 10,
+    paddingHorizontal: 4,
     borderRadius: RADIUS.micro,
     alignItems: 'center',
     justifyContent: 'center',
@@ -953,12 +951,6 @@ const styles = StyleSheet.create({
     padding: SPACING.xl,
     alignItems: 'center',
     gap: SPACING.sm,
-  },
-  retryChip: {
-    marginTop: SPACING.xs,
-    paddingHorizontal: SPACING.lg,
-    paddingVertical: SPACING.sm,
-    borderRadius: RADIUS.md,
   },
   loadMoreButton: {
     marginTop: SPACING.md,

@@ -122,11 +122,13 @@ function BacklogTaskRow({
   }));
 
   const priorityTone =
-    item.priority === 'URGENT' || item.priority === 'HIGH'
+    item.priority === 'URGENT'
       ? 'danger'
-      : item.priority === 'MEDIUM'
+      : item.priority === 'HIGH'
         ? 'warning'
-        : 'neutral';
+        : item.priority === 'MEDIUM'
+          ? 'info'
+          : 'neutral';
   const priorityLabel =
     item.priority === 'URGENT'
       ? t('taskDetail.priority.urgent')

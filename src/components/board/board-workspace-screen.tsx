@@ -35,6 +35,7 @@ import { ColumnSettingsSheet } from '@/components/board/column-settings-sheet';
 import { CreateBoardModal } from '@/components/board/create-board-modal';
 import { KanbanBoardView } from '@/components/board/kanban-board-view';
 import { QuickCaptureSheet } from '@/components/board/quick-capture-sheet';
+import { ApiErrorCard } from '@/components/error/api-error-card';
 import {
   BoardSubNav,
   SyncBanner,
@@ -162,7 +163,7 @@ export function BoardWorkspaceScreen({
   onNavigateBoardAdmin,
   onSwitchWorkspace,
 }: BoardWorkspaceScreenProps) {
-  const { colors, shadows } = useDevFlowTheme();
+  const { colors } = useDevFlowTheme();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
@@ -1209,49 +1210,24 @@ export function BoardWorkspaceScreen({
 
     // IDOR-safe RFC 7807 403 / 404 board detail error
     if (boardDetailQuery.isError && !boardDetail) {
-      const errorMsg = getErrorMessage(boardDetailQuery.error) ?? t('errors.unknown');
       return (
         <ScrollView contentContainerStyle={styles.centeredScrollPadding}>
-          <View
-            accessibilityRole="alert"
+          <ApiErrorCard
+            error={boardDetailQuery.error}
+            onRetry={() => {
+              void boardDetailQuery.refetch();
+            }}
             testID="board-error-state"
-            style={[
-              styles.errorCard,
-              shadows.card,
-              {
-                backgroundColor: colors.bgSurface,
-                borderColor: colors.borderSubtle,
-              },
-            ]}>
-            <View
-              style={[
-                styles.errorIconBox,
-                { backgroundColor: colors.dangerBg },
-              ]}>
-              <Icon name="AlertCircle" size={24} color={colors.dangerFg} />
-            </View>
-            <AppText selectable variant="bodySmall" tone="danger" align="center">
-              {errorMsg}
-            </AppText>
-            <View style={styles.errorActionsRow}>
-              <Button
-                label={t('common.retry')}
-                variant="secondary"
-                size="md"
-                onPress={() => {
-                  void boardDetailQuery.refetch();
-                }}
-              />
-              {boards.length > 0 ? (
-                <Button
-                  label={t('board.switcher.title')}
-                  variant="primary"
-                  size="md"
-                  onPress={() => setSwitcherOpen(true)}
-                />
-              ) : null}
-            </View>
-          </View>
+          />
+          {boards.length > 0 ? (
+            <Button
+              label={t('board.switcher.title')}
+              variant="ghost"
+              size="md"
+              onPress={() => setSwitcherOpen(true)}
+              style={styles.errorSwitcherButton}
+            />
+          ) : null}
         </ScrollView>
       );
     }
@@ -1592,7 +1568,7 @@ export function BoardWorkspaceScreen({
         <View style={styles.headerRightCluster}>
           {visiblePresenceIds.length > 0 ? (
             <View
-              accessibilityLabel={`${presenceUserIds.length} active`}
+              accessibilityLabel={t('nav.actions.boardViewers', { count: presenceUserIds.length })}
               testID="board-presence-stack"
               style={styles.presenceStack}>
               {visiblePresenceIds.map((userId, index) => {
@@ -2041,26 +2017,8 @@ const styles = StyleSheet.create({
     paddingBottom: 120,
     gap: SPACING.md,
   },
-  errorCard: {
-    borderRadius: RADIUS.lg,
-    borderWidth: 1,
-    padding: SPACING['2xl'],
-    alignItems: 'center',
-    gap: SPACING.md,
-    borderCurve: 'continuous',
-  },
-  errorIconBox: {
-    width: 52,
-    height: 52,
-    borderRadius: RADIUS.full,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  errorActionsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.sm,
-    marginTop: SPACING.xs,
+  errorSwitcherButton: {
+    alignSelf: 'center',
   },
   tabular: {
     fontVariant: ['tabular-nums'],

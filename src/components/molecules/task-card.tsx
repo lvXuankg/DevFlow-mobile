@@ -16,6 +16,7 @@ import {
   type BadgeTone,
   type IconName,
 } from '@/components/ui';
+import { useShellCopy, type ShellCopy } from '@/i18n/shell-copy';
 import { RADIUS, SPACING, useDevFlowTheme } from '@/theme';
 
 export type TaskCardUrgency = 'normal' | 'high' | 'urgent';
@@ -75,11 +76,11 @@ export interface TaskCardProps {
 
 const DEFAULT_PRIORITY_META: Record<
   TaskCardUrgency,
-  { label: string; tone: BadgeTone }
+  { labelKey: 'priorityNormal' | 'priorityHigh' | 'priorityUrgent'; tone: BadgeTone }
 > = {
-  normal: { label: 'Trung bình', tone: 'info' },
-  high: { label: 'Cao', tone: 'warning' },
-  urgent: { label: 'Khẩn cấp', tone: 'danger' },
+  normal: { labelKey: 'priorityNormal', tone: 'info' },
+  high: { labelKey: 'priorityHigh', tone: 'warning' },
+  urgent: { labelKey: 'priorityUrgent', tone: 'danger' },
 };
 
 const DEFAULT_CI_ICONS: Record<TaskCardCiState, IconName> = {
@@ -88,11 +89,14 @@ const DEFAULT_CI_ICONS: Record<TaskCardCiState, IconName> = {
   warning: 'Clock',
 };
 
-function formatStoryPoints(storyPoints: number | string | undefined): string | null {
+function formatStoryPoints(
+  storyPoints: number | string | undefined,
+  copy: ShellCopy,
+): string | null {
   if (storyPoints === undefined || storyPoints === '') {
     return null;
   }
-  return typeof storyPoints === 'number' ? `${storyPoints} điểm` : storyPoints;
+  return typeof storyPoints === 'number' ? copy.task.points(storyPoints) : storyPoints;
 }
 
 function formatChecklist(checklist: TaskCardChecklist | string | undefined): string | null {
@@ -113,7 +117,7 @@ export function TaskCard({
   priorityTone,
   storyPoints,
   isBlocked = false,
-  blockedLabel = 'Bị chặn',
+  blockedLabel: blockedLabelProp,
   labels,
   assignees = [],
   checklist,
@@ -131,12 +135,14 @@ export function TaskCard({
   style,
 }: TaskCardProps) {
   const { colors, shadows } = useDevFlowTheme();
+  const copy = useShellCopy();
+  const blockedLabel = blockedLabelProp ?? copy.task.blocked;
 
   const defaultPriority = DEFAULT_PRIORITY_META[urgency];
   const resolvedPriorityLabel =
-    priorityLabel === null ? null : (priorityLabel ?? defaultPriority.label);
+    priorityLabel === null ? null : (priorityLabel ?? copy.task[defaultPriority.labelKey]);
   const resolvedPriorityTone = priorityTone ?? defaultPriority.tone;
-  const resolvedStoryPoints = formatStoryPoints(storyPoints);
+  const resolvedStoryPoints = formatStoryPoints(storyPoints, copy);
   const resolvedChecklist = formatChecklist(checklist);
 
   const stripeColor =

@@ -1,3 +1,4 @@
+import { getLibCopy } from '@/i18n/lib-copy';
 import { apiClient } from '@/lib/api-client';
 import type { ExportFileFormat } from '@/lib/csv-export';
 import {
@@ -122,10 +123,11 @@ export async function createBoardWithOptionalDefaults(
   }
 
   const columns: ColumnResponse[] = [];
+  const columnNames = getLibCopy().defaultColumnNames;
   for (const template of DEFAULT_BOARD_COLUMNS) {
     const created = await createColumn(
       board.id,
-      { name: template.name, statusCategory: template.statusCategory },
+      { name: columnNames[template.statusCategory], statusCategory: template.statusCategory },
       signal,
     );
     columns.push(created);
@@ -183,10 +185,11 @@ export async function seedDefaultBoardColumns(
   signal?: AbortSignal,
 ): Promise<ColumnResponse[]> {
   const created: ColumnResponse[] = [];
+  const columnNames = getLibCopy().defaultColumnNames;
   for (const template of DEFAULT_BOARD_COLUMNS) {
     const column = await createColumn(
       boardId,
-      { name: template.name, statusCategory: template.statusCategory },
+      { name: columnNames[template.statusCategory], statusCategory: template.statusCategory },
       signal,
     );
     created.push(column);

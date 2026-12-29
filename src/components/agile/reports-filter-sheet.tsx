@@ -135,7 +135,7 @@ function ReportsFilterSheetContent({
                 <AppText
                   variant="labelSmall"
                   color={active ? colors.brandPrimary : colors.textSecondary}>
-                  {days}d
+                  {copy.reports.windowDays(days)}
                 </AppText>
               </Pressable>
             );

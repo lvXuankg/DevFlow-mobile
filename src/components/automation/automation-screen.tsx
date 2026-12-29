@@ -42,6 +42,7 @@ import {
   ToggleSwitch,
 } from '@/components/ui';
 import { resolveAgileErrorMessage, useAgileCopy } from '@/i18n/agile-copy';
+import { useEnumLabels } from '@/i18n/enum-labels';
 import { agileQueryKeys } from '@/lib/agile-query-keys';
 import { automationApi } from '@/lib/automation-api';
 import { ApiError } from '@/lib/problem-detail';
@@ -68,6 +69,7 @@ export function AutomationScreen({ boardId }: AutomationScreenProps) {
   const queryClient = useQueryClient();
   const locale = useLocaleStore((s) => s.locale);
   const copy = useAgileCopy();
+  const enumLabels = useEnumLabels();
 
   const ctx = useAgileBoardContext(boardId);
   const effectiveBoardId = ctx.effectiveBoardId;
@@ -797,8 +799,8 @@ export function AutomationScreen({ boardId }: AutomationScreenProps) {
                       ) : null}
                     </View>
                     <View style={styles.badgeFlowRow}>
-                      <Badge label={tpl.defaultIssueType} tone="neutral" size="sm" />
-                      <Badge label={tpl.defaultPriority} tone="warning" size="sm" />
+                      <Badge label={enumLabels.issueType(tpl.defaultIssueType)} tone="neutral" size="sm" />
+                      <Badge label={enumLabels.priority(tpl.defaultPriority)} tone="warning" size="sm" />
                       {tpl.defaultStoryPoints !== null ? (
                         <Badge
                           label={`${tpl.defaultStoryPoints} ${copy.common.pointsShort}`}
@@ -807,7 +809,7 @@ export function AutomationScreen({ boardId }: AutomationScreenProps) {
                         />
                       ) : null}
                       <Badge
-                        label={`${tpl.checklistItems.length} checklist`}
+                        label={copy.automation.checklistCount(tpl.checklistItems.length)}
                         tone="success"
                         size="sm"
                       />
@@ -894,7 +896,7 @@ export function AutomationScreen({ boardId }: AutomationScreenProps) {
 
                 <View style={styles.badgeFlowRow}>
                   <Badge label={formatCadence(sched)} tone="brand" size="sm" />
-                  <Badge label={sched.priority} tone="neutral" size="sm" />
+                  <Badge label={enumLabels.priority(sched.priority)} tone="neutral" size="sm" />
                 </View>
 
                 <AppText variant="microCaption" tone="muted">

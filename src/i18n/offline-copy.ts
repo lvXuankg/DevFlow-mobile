@@ -81,6 +81,13 @@ export interface OfflineCopy {
     galleryTitle: string;
     copyCorrelation: string;
     correlationCopied: string;
+    /** Used instead of the mutation wording when a screen only failed to load. */
+    loadOffline: ProblemCardCopy;
+    loadNotFound: ProblemCardCopy;
+    loadUnknown: ProblemCardCopy;
+    /** Shown on the sign-in screen when the expired session had no unsaved draft. */
+    sessionExpiredNoDraft: string;
+    crash: ProblemCardCopy & { home: string };
   };
   queuedToast: string;
   outboxFull: string;
@@ -124,7 +131,7 @@ const VI_COPY: OfflineCopy = {
     conflictLocal: 'Bản trên máy của bạn',
     conflictServer: (time) => (time ? `Bản trên máy chủ · ${time}` : 'Bản trên máy chủ'),
     etagPair: (local, server) => `ETag ${local} ≠ ${server}`,
-    keepLocal: 'Ghi đè bằng bản của tôi',
+    keepLocal: 'Giữ bản của tôi',
     acceptServer: 'Tải bản mới',
     copyDraft: 'Sao chép bản nháp',
     copied: 'Đã sao chép bản nháp',
@@ -197,6 +204,28 @@ const VI_COPY: OfflineCopy = {
     galleryTitle: 'Khi gặp sự cố',
     copyCorrelation: 'Sao chép mã hỗ trợ',
     correlationCopied: 'Đã sao chép mã hỗ trợ',
+    loadOffline: {
+      title: 'Không kết nối được máy chủ',
+      body: 'Kiểm tra mạng rồi thử lại.',
+      cta: 'Thử lại',
+    },
+    loadNotFound: {
+      title: 'Không mở được nội dung này',
+      body: 'Nội dung này không có hoặc bạn chưa được cấp quyền.',
+      cta: 'Thử lại',
+    },
+    loadUnknown: {
+      title: 'Chưa tải được nội dung',
+      body: 'Vui lòng thử lại sau ít phút.',
+      cta: 'Thử lại',
+    },
+    sessionExpiredNoDraft: 'Đăng nhập lại để tiếp tục.',
+    crash: {
+      title: 'Màn hình này gặp lỗi',
+      body: 'Dữ liệu đã lưu không bị ảnh hưởng. Hãy thử mở lại.',
+      cta: 'Thử lại',
+      home: 'Về trang chính',
+    },
   },
   queuedToast: 'Đã lưu trên máy · Sẽ gửi khi có mạng',
   outboxFull: 'Hàng đợi ngoại tuyến đã đầy (100 mục). Hãy kết nối mạng để đồng bộ.',
@@ -221,8 +250,8 @@ const EN_COPY: OfflineCopy = {
     cacheEmpty: 'Nothing has been saved for offline reading yet.',
     cacheSaved: 'Saved',
     cachedAt: (time) => `Updated at ${time}`,
-    boardMeta: (tasks, columns) => `${tasks} cards · ${columns} columns`,
-    tasksMeta: (tasks) => `${tasks} cards`,
+    boardMeta: (tasks, columns) => `${tasks} card${tasks === 1 ? '' : 's'} · ${columns} column${columns === 1 ? '' : 's'}`,
+    tasksMeta: (tasks) => `${tasks} card${tasks === 1 ? '' : 's'}`,
     myTasks: 'My tasks',
     clearCache: 'Clear saved data',
     clearCacheDone: 'Offline read cache cleared.',
@@ -240,7 +269,7 @@ const EN_COPY: OfflineCopy = {
     conflictLocal: 'Your local version',
     conflictServer: (time) => (time ? `Server version · ${time}` : 'Server version'),
     etagPair: (local, server) => `ETag ${local} ≠ ${server}`,
-    keepLocal: 'Overwrite with mine',
+    keepLocal: 'Keep my version',
     acceptServer: 'Load latest',
     copyDraft: 'Copy draft',
     copied: 'Draft copied',
@@ -313,6 +342,28 @@ const EN_COPY: OfflineCopy = {
     galleryTitle: 'When things go wrong',
     copyCorrelation: 'Copy support ID',
     correlationCopied: 'Support ID copied',
+    loadOffline: {
+      title: 'Cannot reach the server',
+      body: 'Check your connection and try again.',
+      cta: 'Retry',
+    },
+    loadNotFound: {
+      title: 'Cannot open this content',
+      body: 'This content does not exist or you do not have access.',
+      cta: 'Retry',
+    },
+    loadUnknown: {
+      title: 'Content could not be loaded',
+      body: 'Please try again in a few minutes.',
+      cta: 'Retry',
+    },
+    sessionExpiredNoDraft: 'Sign in again to continue.',
+    crash: {
+      title: 'This screen ran into a problem',
+      body: 'Your saved data is not affected. Try opening it again.',
+      cta: 'Retry',
+      home: 'Go to home',
+    },
   },
   queuedToast: 'Saved on device · Will send when online',
   outboxFull: 'The offline queue is full (100 items). Connect to sync.',

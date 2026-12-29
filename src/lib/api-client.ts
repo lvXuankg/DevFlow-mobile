@@ -1,3 +1,4 @@
+import { getLibCopy } from '@/i18n/lib-copy';
 import { API_BASE_URL } from '@/lib/env';
 import {
   ApiError,
@@ -204,11 +205,11 @@ async function executeWithTimeout<T>(
     return await parseResponse(response);
   } catch (error) {
     if (timedOut) {
-      throw new ApiError('Máy chủ phản hồi quá lâu. Vui lòng thử lại.', 408, {
+      throw new ApiError(getLibCopy().requestTimeout, 408, {
         status: 408,
         code: 'REQUEST_TIMEOUT',
         title: 'Request Timeout',
-        detail: 'Máy chủ phản hồi quá lâu. Vui lòng thử lại.',
+        detail: getLibCopy().requestTimeout,
       });
     }
     if (callerAborted || signal?.aborted || isAbortError(error)) {
@@ -218,13 +219,13 @@ async function executeWithTimeout<T>(
       throw error;
     }
     throw new ApiError(
-      `Không kết nối được máy chủ (${API_BASE_URL}). Kiểm tra mạng hoặc EXPO_PUBLIC_API_URL.`,
+      getLibCopy().serverUnreachable(API_BASE_URL),
       0,
       {
         status: 0,
         code: 'NETWORK_ERROR',
         title: 'Network Error',
-        detail: `Không kết nối được máy chủ (${API_BASE_URL}). Kiểm tra mạng hoặc EXPO_PUBLIC_API_URL.`,
+        detail: getLibCopy().serverUnreachable(API_BASE_URL),
       },
     );
   } finally {
@@ -268,7 +269,7 @@ async function rawBinaryRequestWithMeta(
         }
       }
       const problem = parseProblemDetail(parsed, response.status, response.headers);
-      const message = problem.detail || problem.title || 'Yêu cầu không thành công.';
+      const message = problem.detail || problem.title || getLibCopy().requestFailed;
       throw new ApiError(message, response.status, problem);
     }
 
@@ -285,6 +286,18 @@ async function rawBinaryRequestWithMeta(
   });
 }
 
+/** The refresh never got a verdict (offline, timeout, throttled, server down): the session may still be valid. */
+function isTransientRefreshFailure(error: unknown): boolean {
+  return (
+    error instanceof ApiError &&
+    (error.status === 0 || error.status === 408 || error.status === 429 || error.status >= 500)
+  );
+}
+
+/**
+ * Resolves to `null` when the session is really over. A transient failure rejects instead, so a
+ * dropped connection never signs the user out or wipes their offline queue.
+ */
 async function refreshStoredTokens(): Promise<string | null> {
   if (!inFlightRefresh) {
     inFlightRefresh = (async () => {
@@ -300,7 +313,10 @@ async function refreshStoredTokens(): Promise<string | null> {
         await tokenStorage.saveTokens(refreshed.data.accessToken, refreshed.data.refreshToken);
         notifyTokenRefresh(refreshed.data.accessToken);
         return refreshed.data.accessToken;
-      } catch {
+      } catch (error) {
+        if (isTransientRefreshFailure(error)) {
+          throw error;
+        }
         await tokenStorage.clearTokens();
         unauthorizedHandler?.();
         return null;

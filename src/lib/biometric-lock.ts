@@ -1,6 +1,7 @@
 import * as LocalAuthentication from 'expo-local-authentication';
 import * as SecureStore from 'expo-secure-store';
 
+import { getLibCopy } from '@/i18n/lib-copy';
 import {
   AUTO_LOCK_TIMEOUT_MS,
   type AutoLockTimeoutKey,
@@ -162,7 +163,7 @@ export async function checkBiometricCapability(): Promise<BiometricCapability> {
 
 export async function promptBiometricVerification(
   promptMessage: string,
-  cancelLabel = 'Huỷ',
+  cancelLabel = getLibCopy().cancel,
 ): Promise<BiometricAuthResult> {
   if (isWeb) {
     return { ok: false, reason: 'unavailable' };

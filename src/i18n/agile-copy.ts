@@ -129,6 +129,10 @@ export interface AgileCopy {
     maxTasksLabel: string;
     maxPointsLabel: string;
     thresholdValidationError: string;
+    windowDays: (days: number) => string;
+    axisMax: (value: number) => string;
+    durationInHours: (value: string) => string;
+    durationInDays: (value: string) => string;
   };
   automation: {
     title: string;
@@ -199,6 +203,7 @@ export interface AgileCopy {
     storyPointsLabel: string;
     checklistLabel: (count: number, max: number) => string;
     checklistPlaceholder: string;
+    checklistCount: (count: number) => string;
     checklistAdd: string;
     checklistMaxReached: string;
     recurringCreateTitle: string;
@@ -248,7 +253,7 @@ export interface AgileCopy {
 const VI_COPY: AgileCopy = {
   common: {
     save: 'Lưu',
-    cancel: 'Huỷ',
+    cancel: 'Hủy',
     apply: 'Áp dụng',
     reset: 'Đặt lại',
     close: 'Đóng',
@@ -292,7 +297,7 @@ const VI_COPY: AgileCopy = {
       `${doneTasks}/${totalTasks} việc · ${donePts}/${totalPts} điểm`,
     emptyBacklog: 'Không còn việc nào trong Product Backlog.',
     emptySprints: 'Bảng chưa có Sprint nào. Tạo Sprint đầu tiên để bắt đầu lập kế hoạch.',
-    emptySprintTasks: 'Sprint chưa có task nào.',
+    emptySprintTasks: 'Sprint chưa có việc nào.',
     reorderFailed: 'Không thể cập nhật thứ tự Backlog. Đã hoàn tác.',
     activeSprintExistsBanner: 'Hãy kết thúc Sprint hiện tại trước.',
     createSprintModalTitle: 'Tạo Sprint mới',
@@ -335,6 +340,10 @@ const VI_COPY: AgileCopy = {
   },
   reports: {
     title: 'Báo cáo',
+    windowDays: (days) => `${days} ngày`,
+    axisMax: (value) => `Tối đa ${value}`,
+    durationInHours: (value) => `${value} giờ`,
+    durationInDays: (value) => `${value} ngày`,
     filterChipThresholds: (maxTasks, maxPoints) => `Ngưỡng: ${maxTasks}v / ${maxPoints}đ`,
     burndownTitle: 'Việc còn lại (Burndown)',
     burndownSubtitle: 'So sánh đường lý tưởng và tiến độ thực tế',
@@ -343,7 +352,7 @@ const VI_COPY: AgileCopy = {
     legendIdeal: 'Lý tưởng (Ideal)',
     legendActual: 'Thực tế (Actual)',
     burndownEmpty: 'Chưa có dữ liệu Burndown cho lựa chọn này.',
-    burndownZeroPointsHint: 'Sprint chưa có điểm ước lượng — đang hiển thị trục số liệu an toàn.',
+    burndownZeroPointsHint: 'Sprint chưa có điểm ước lượng nên biểu đồ chưa có số liệu.',
     cfdTitle: 'Tiến độ theo ngày (CFD)',
     cfdSubtitle: (days) => `Phân bố 4 trạng thái trong ${days} ngày gần nhất`,
     cfdEmpty: 'Chưa đủ dữ liệu luồng công việc.',
@@ -391,7 +400,7 @@ const VI_COPY: AgileCopy = {
     ruleLimitReached: 'Bảng đã đạt giới hạn tối đa 50 quy tắc tự động hóa.',
     templateLimitReached: 'Bảng đã đạt giới hạn tối đa 30 mẫu thẻ tùy chỉnh.',
     recurringLimitReached: 'Bảng đã đạt giới hạn tối đa 30 lịch lặp.',
-    loopGuardNote: 'Giới hạn lồng tối đa 3 cấp · max-depth = 3',
+    loopGuardNote: 'Quy tắc này có thể kích hoạt quy tắc khác, tối đa 3 cấp.',
     builtInBadge: 'Mặc định',
     useTemplate: 'Tạo thẻ',
     pickColumnTitle: 'Chọn cột tạo thẻ từ mẫu',
@@ -443,6 +452,7 @@ const VI_COPY: AgileCopy = {
     storyPointsLabel: 'Story Points',
     checklistLabel: (count, max) => `Việc cần làm (${count}/${max})`,
     checklistPlaceholder: 'Thêm mục kiểm tra…',
+    checklistCount: (count) => `${count} việc cần làm`,
     checklistAdd: 'Thêm',
     checklistMaxReached: 'Đã đạt giới hạn 20 mục kiểm tra.',
     recurringCreateTitle: 'Tạo lịch lặp mới',
@@ -592,6 +602,10 @@ const EN_COPY: AgileCopy = {
   },
   reports: {
     title: 'Reports',
+    windowDays: (days) => `${days}d`,
+    axisMax: (value) => `Max: ${value}`,
+    durationInHours: (value) => `${value}h`,
+    durationInDays: (value) => `${value}d`,
     filterChipThresholds: (maxTasks, maxPoints) => `Limits: ${maxTasks}t / ${maxPoints}p`,
     burndownTitle: 'Burndown',
     burndownSubtitle: 'Ideal vs actual remaining work',
@@ -600,7 +614,7 @@ const EN_COPY: AgileCopy = {
     legendIdeal: 'Ideal',
     legendActual: 'Actual',
     burndownEmpty: 'No burndown data for this selection.',
-    burndownZeroPointsHint: 'No story points estimated yet — showing safe zero baseline.',
+    burndownZeroPointsHint: 'This sprint has no estimated points, so the chart has no data yet.',
     cfdTitle: 'Cumulative Flow (CFD)',
     cfdSubtitle: (days) => `4-status distribution over the last ${days} days`,
     cfdEmpty: 'Not enough workflow history yet.',
@@ -648,7 +662,7 @@ const EN_COPY: AgileCopy = {
     ruleLimitReached: 'This board reached the maximum of 50 automation rules.',
     templateLimitReached: 'This board reached the maximum of 30 custom templates.',
     recurringLimitReached: 'This board reached the maximum of 30 recurring schedules.',
-    loopGuardNote: 'Nested execution limited to 3 levels · max-depth = 3',
+    loopGuardNote: 'A rule can trigger other rules, up to 3 levels deep.',
     builtInBadge: 'Built-in',
     useTemplate: 'Create Task',
     pickColumnTitle: 'Choose target column',
@@ -699,6 +713,7 @@ const EN_COPY: AgileCopy = {
     priorityLabel: 'Priority',
     storyPointsLabel: 'Story Points',
     checklistLabel: (count, max) => `Checklist (${count}/${max})`,
+    checklistCount: (count) => `${count} checklist ${count === 1 ? 'item' : 'items'}`,
     checklistPlaceholder: 'Add checklist item…',
     checklistAdd: 'Add',
     checklistMaxReached: 'Maximum of 20 checklist items reached.',

@@ -244,7 +244,7 @@ function SprintFormSheetContent({
                 },
               ]}>
               <AppText variant="microCaption" tone="secondary">
-                {days}d
+                {copy.reports.windowDays(days)}
               </AppText>
             </Pressable>
           ))}

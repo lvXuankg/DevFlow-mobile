@@ -34,6 +34,26 @@ export function isAppLocale(value: unknown): value is AppLocale {
 
 export const i18n = i18next;
 
+/**
+ * Singular forms for English counts. i18next resolves `key_one` when `count`
+ * is 1, so these stay out of the typed dictionaries (Vietnamese has no plural).
+ */
+const EN_SINGULAR = {
+  inbox: {
+    triage: { unreadA11y_one: '{{count}} unread notification' },
+    preferences: { digestPreviewCount_one: '{{count}} item scheduled for {{time}}' },
+    ciModal: { clusterMeta_one: '{{count}} occurrence · Method: {{method}}' },
+  },
+  board: {
+    switcher: { taskCount_one: '{{count}} card' },
+    columnEdit: { statusTaskCount_one: '{{status}} · {{count}} card' },
+    bulk: { modalTitle_one: 'Update {{count}} card' },
+    timeline: { unscheduledTotal_one: '{{count}} unscheduled task reported on this board.' },
+  },
+  gitci: { commitCount_one: '{{count}} commit' },
+  taskDetail: { storyPoints_one: '{{count}} pt' },
+};
+
 if (!i18n.isInitialized) {
   void i18n.use(initReactI18next).init({
     lng: DEFAULT_LOCALE,
@@ -41,7 +61,11 @@ if (!i18n.isInitialized) {
     supportedLngs: SUPPORTED_LOCALES,
     defaultNS: DEFAULT_NAMESPACE,
     ns: [DEFAULT_NAMESPACE],
-    resources: I18N_RESOURCES,
+    resources: {
+      ...I18N_RESOURCES,
+      // Copied because `addResourceBundle` below merges into the object it is given.
+      en: { translation: JSON.parse(JSON.stringify(en)) as TranslationDictionary },
+    },
     initAsync: false,
     returnNull: false,
     interpolation: {
@@ -51,6 +75,7 @@ if (!i18n.isInitialized) {
       useSuspense: false,
     },
   });
+  i18n.addResourceBundle('en', DEFAULT_NAMESPACE, EN_SINGULAR, true);
 }
 
 export type TranslateParams = Record<string, string | number | boolean | null | undefined>;
@@ -82,6 +107,7 @@ export { en } from './en';
 export {
   formatBytes,
   formatNumber,
+  formatElapsedTime,
   formatRelativeTime,
   formatDateTime,
   formatShortDate,

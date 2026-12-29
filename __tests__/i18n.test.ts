@@ -5,6 +5,7 @@ import {
   en,
   formatBytes,
   formatNumber,
+  formatElapsedTime,
   formatRelativeTime,
   formatDateTime,
   formatShortDate,
@@ -180,6 +181,13 @@ describe('i18n dictionaries, formatters & locale-store', () => {
 
     expect(formatRelativeTime('invalid-date', 'vi', now)).toBe('');
 
+    // Things that already happened never read as future, even if the server clock is ahead.
+    const ahead = new Date(now.getTime() + 2 * 60_000);
+    expect(formatElapsedTime(ahead, 'vi', now)).toBe('Vừa xong');
+    expect(formatElapsedTime(ahead, 'en', now)).toBe('Just now');
+    expect(formatElapsedTime(new Date(now.getTime() - 4 * 60_000), 'vi', now)).toBe('4 phút trước');
+    expect(formatElapsedTime('invalid-date', 'vi', now)).toBe('');
+
     const dec18 = new Date(2026, 11, 18, 9, 30, 0);
     expect(formatShortDate(dec18, 'vi')).toBe('18/12');
     expect(formatShortDate(dec18, 'vi', { includeYear: true })).toBe('18/12/2026');
@@ -199,5 +207,12 @@ describe('i18n dictionaries, formatters & locale-store', () => {
     expect(formatNumber(12345.6, 'vi')).toContain('12');
     expect(formatNumber(12345.6, 'en')).toContain('12,345');
     expect(formatNumber(Number.NaN, 'en')).toBe('0');
+  });
+
+  it('uses singular nouns for English counts of one', async () => {
+    await useLocaleStore.getState().setLocale('en');
+    expect(i18n.t('board.switcher.taskCount', { count: 1 })).toBe('1 card');
+    expect(i18n.t('board.switcher.taskCount', { count: 2 })).toBe('2 cards');
+    expect(i18n.t('inbox.triage.unreadA11y', { count: 1 })).toBe('1 unread notification');
   });
 });

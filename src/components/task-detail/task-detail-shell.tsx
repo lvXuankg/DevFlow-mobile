@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 import { usePreventRemove } from 'expo-router';
@@ -17,6 +17,7 @@ import {
   SuggestedFixSheet,
   type SuggestedFixTarget,
 } from '@/components/task-detail/suggested-fix-sheet';
+import { ApiErrorCard } from '@/components/error/api-error-card';
 import { TaskCommentsTab } from '@/components/task-detail/task-comments-tab';
 import { TaskConfirmModal } from '@/components/task-detail/task-confirm-modal';
 import { TaskGitCiTab } from '@/components/task-detail/task-gitci-tab';
@@ -30,10 +31,12 @@ import { boardApi } from '@/lib/board-api';
 import { isValidDeepLinkResourceId } from '@/lib/deep-links';
 import { subscribeToBoardRealtime } from '@/lib/board-realtime';
 import { getErrorMessage } from '@/lib/error-messages';
+import { isTransientError } from '@/lib/offline-cache';
 import { ApiError } from '@/lib/problem-detail';
 import { queryKeys } from '@/lib/query-keys';
 import { taskApi } from '@/lib/task-api';
-import { useSyncStore } from '@/stores/sync-store';
+import { useAuthStore } from '@/stores/auth-store';
+import { selectIsGlobalSyncBannerVisible, useSyncStore } from '@/stores/sync-store';
 import { COMPONENT_RADIUS, FONT_FAMILIES, RADIUS, SPACING, useDevFlowTheme } from '@/theme';
 import type { ColumnStatusCategory } from '@/types/board';
 import type { Phase3TaskDetailTabKey } from '@/types/phase3-contracts';
@@ -99,6 +102,7 @@ export function TaskDetailShell({
   const { colors, shadows } = useDevFlowTheme();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
+  const isGlobalSyncBannerVisible = useSyncStore(selectIsGlobalSyncBannerVisible);
 
   const normalizedId = typeof taskId === 'string' ? taskId.trim() : '';
   const isValidId = normalizedId.length > 0 && isValidDeepLinkResourceId(normalizedId);
@@ -111,7 +115,7 @@ export function TaskDetailShell({
           styles.screen,
           {
             backgroundColor: colors.bgCanvas,
-            paddingTop: insets.top,
+            paddingTop: isGlobalSyncBannerVisible ? 0 : insets.top,
           },
         ]}>
         <View
@@ -191,15 +195,24 @@ function TaskDetailShellContent({
   const { colors, shadows } = useDevFlowTheme();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
+  const isGlobalSyncBannerVisible = useSyncStore(selectIsGlobalSyncBannerVisible);
   const queryClient = useQueryClient();
   const syncState = useSyncStore((state) => state.syncState);
   const previousSyncStateRef = useRef(syncState);
   const isValidId = true;
 
   const [activeTab, setActiveTab] = useState<Phase3TaskDetailTabKey>(initialTab);
-  const [taskState, setTaskState] = useState<TaskWithEtag | null>(null);
+  const [fetchedTaskState, setTaskState] = useState<TaskWithEtag | null>(null);
+  const [serverUnreachable, setServerUnreachable] = useState(false);
+  // Subscribed rather than read once: on a cold start the saved cache may be restored after the
+  // request has already failed.
+  const { data: savedTaskState } = useQuery<TaskWithEtag>({
+    queryKey: queryKeys.tasks.detail(normalizedId),
+    queryFn: skipToken,
+  });
+  const taskState = fetchedTaskState ?? (serverUnreachable ? (savedTaskState ?? null) : null);
   const [loadingTask, setLoadingTask] = useState<boolean>(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<unknown>(null);
 
   const [overviewDirty, setOverviewDirty] = useState(false);
   const [overviewDraftText, setOverviewDraftText] = useState('');
@@ -255,6 +268,7 @@ function TaskDetailShellContent({
           return;
         }
         setTaskState(fetched);
+        setServerUnreachable(false);
         queryClient.setQueryData(queryKeys.tasks.detail(normalizedId), fetched);
         setRemoteUpdatePending(false);
         if (options?.resetDraft) {
@@ -265,16 +279,15 @@ function TaskDetailShellContent({
         if (options?.signal?.aborted) {
           return;
         }
-        setLoadError(
-          getErrorMessage(error) ?? t('taskDetail.errors.loadFailed'),
-        );
+        setServerUnreachable(isTransientError(error));
+        setLoadError(error ?? new Error('load failed'));
       } finally {
         if (!options?.signal?.aborted) {
           setLoadingTask(false);
         }
       }
     },
-    [isValidId, normalizedId, queryClient, t],
+    [isValidId, normalizedId, queryClient],
   );
 
   useEffect(() => {
@@ -282,10 +295,10 @@ function TaskDetailShellContent({
     previousSyncStateRef.current = syncState;
     const recovered =
       (previous === 'offline' || previous === 'error') && syncState === 'online';
-    if (recovered && loadError && !taskState) {
-      void fetchTaskLatest({ resetDraft: true });
+    if (recovered && loadError && !fetchedTaskState) {
+      void fetchTaskLatest({ resetDraft: true, onlyIfClean: true });
     }
-  }, [fetchTaskLatest, loadError, syncState, taskState]);
+  }, [fetchTaskLatest, fetchedTaskState, loadError, syncState]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -298,6 +311,7 @@ function TaskDetailShellContent({
           return;
         }
         setTaskState(fetched);
+        setServerUnreachable(false);
         queryClient.setQueryData(queryKeys.tasks.detail(normalizedId), fetched);
         setRemoteUpdatePending(false);
         setOverviewDirty(false);
@@ -308,9 +322,8 @@ function TaskDetailShellContent({
         if (!active || controller.signal.aborted) {
           return;
         }
-        setLoadError(
-          getErrorMessage(error) ?? t('taskDetail.errors.loadFailed'),
-        );
+        setServerUnreachable(isTransientError(error));
+        setLoadError(error ?? new Error('load failed'));
         setLoadingTask(false);
       });
 
@@ -326,8 +339,13 @@ function TaskDetailShellContent({
   const readOnly = Boolean(task?.archived);
   const isDirty = (overviewDirty || commentsDirty) && !readOnly;
 
+  // An expired or locked session must always reach the sign-in or unlock screen; the session draft
+  // store keeps the unsaved input.
+  const sessionEnded = useAuthStore(
+    (state) => state.status === 'unauthenticated' || state.status === 'locked',
+  );
   const disablePrevention = usePreventRemove(
-    isDirty && !bypassPreventRemove,
+    isDirty && !bypassPreventRemove && !sessionEnded,
     ({ repeat }) => {
       pendingRepeatRef.current = repeat;
       setConfirmVariant('discard-or-archive');
@@ -414,6 +432,20 @@ function TaskDetailShellContent({
       queryClient.setQueryData(queryKeys.tasks.detail(next.data.id), next);
     },
     [queryClient],
+  );
+
+  const taskVersion = task?.version;
+  const handleOverviewSynced = useCallback(
+    (next: TaskWithEtag) => {
+      // The realtime echo of our own save can land before the PUT response, while the draft is
+      // still dirty. A save that passed `If-Match` is already the latest version, so the
+      // "updated elsewhere" notice no longer applies. Offline and partial syncs keep the version.
+      if (taskVersion !== undefined && next.data.version > taskVersion) {
+        setRemoteUpdatePending(false);
+      }
+      handleTaskSynced(next);
+    },
+    [handleTaskSynced, taskVersion],
   );
 
   const handleOverviewDirtyChange = useCallback((dirty: boolean, draftText?: string) => {
@@ -647,7 +679,7 @@ function TaskDetailShellContent({
         styles.screen,
         {
           backgroundColor: colors.bgCanvas,
-          paddingTop: insets.top,
+          paddingTop: isGlobalSyncBannerVisible ? 0 : insets.top,
         },
       ]}>
       <View
@@ -745,7 +777,7 @@ function TaskDetailShellContent({
           {task ? (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={t('boardAdmin.menu.title')}
+              accessibilityLabel={t('taskDetail.moreOptions')}
               onPress={() => setMoreMenuOpen(true)}
               testID={`${testID}-more-button`}
               style={({ pressed }) => [
@@ -836,27 +868,12 @@ function TaskDetailShellContent({
         </View>
       ) : loadError && !task ? (
         <View style={styles.centerBox} testID={`${testID}-error`}>
-          <View
-            style={[
-              styles.stateCard,
-              shadows.card,
-              {
-                backgroundColor: colors.bgSurface,
-                borderColor: colors.borderSubtle,
-              },
-            ]}>
-            <Icon name="AlertCircle" size={24} color={colors.dangerFg} />
-            <AppText variant="headingSmall" tone="primary">
-              {loadError}
-            </AppText>
-            <Button
-              variant="primary"
-              size="md"
-              label={t('common.retry')}
-              onPress={() => void fetchTaskLatest({ resetDraft: true })}
-              testID={`${testID}-retry`}
-            />
-          </View>
+          <ApiErrorCard
+            error={loadError}
+            onRetry={() => void fetchTaskLatest({ resetDraft: true })}
+            retryTestID={`${testID}-retry`}
+            style={styles.errorCard}
+          />
         </View>
       ) : task && taskState ? (
         <View style={styles.flexOne}>
@@ -913,7 +930,7 @@ function TaskDetailShellContent({
                 reloadRevision={reloadRevision}
                 remoteUpdatePending={remoteUpdatePending}
                 onReloadLatest={() => void fetchTaskLatest({ resetDraft: true })}
-                onTaskSynced={handleTaskSynced}
+                onTaskSynced={handleOverviewSynced}
                 onDirtyChange={handleOverviewDirtyChange}
                 onOpenAiRisk={(target) => setAiRiskTarget(target)}
                 onConflict={handleOpenConflict}
@@ -1232,6 +1249,9 @@ const styles = StyleSheet.create({
     flex: 1,
     padding: SPACING.lg,
     justifyContent: 'center',
+  },
+  errorCard: {
+    alignSelf: 'stretch',
   },
   stateCard: {
     borderRadius: RADIUS.lg,

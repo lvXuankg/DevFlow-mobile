@@ -3,6 +3,8 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { TaskDetailShell } from '@/components/task-detail/task-detail-shell';
 import type { Phase3TaskDetailTabKey } from '@/types/phase3-contracts';
 
+export { RouteErrorBoundary as ErrorBoundary } from '@/components/error/route-error-boundary';
+
 const VALID_TABS: ReadonlySet<Phase3TaskDetailTabKey> = new Set<Phase3TaskDetailTabKey>([
   'overview',
   'progress',

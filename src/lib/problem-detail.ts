@@ -1,6 +1,5 @@
+import { getLibCopy } from '@/i18n/lib-copy';
 import type { ProblemDetail } from '@/types/auth';
-
-const DEFAULT_ERROR_MESSAGE = 'Yêu cầu không thành công.';
 
 export type HeaderSource = Headers | Record<string, string | null | undefined>;
 
@@ -179,7 +178,7 @@ export async function readJsonResponse<T>(response: Response): Promise<T> {
 
   if (!response.ok) {
     const problem = parseProblemDetail(parsed, response.status, response.headers);
-    const message = problem.detail || problem.title || DEFAULT_ERROR_MESSAGE;
+    const message = problem.detail || problem.title || getLibCopy().requestFailed;
     throw new ApiError(message, response.status, problem);
   }
 

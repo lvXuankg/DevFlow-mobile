@@ -156,7 +156,9 @@ function TaskLabelsPickerSheetOpen({
   };
 
   const emptyMessage =
-    t('taskDetail.labelsPicker.empty');
+    catalog.length === 0
+      ? t('taskDetail.labelsPicker.emptyCatalog')
+      : t('taskDetail.labelsPicker.empty');
   const errorMessage =
     t('taskDetail.labelsPicker.loadFailed');
 

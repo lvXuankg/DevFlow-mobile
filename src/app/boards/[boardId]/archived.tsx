@@ -1,8 +1,10 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 
 import { ArchivedCardsScreen } from '@/components/board/archived-cards-screen';
+import { useBoardAdminCopy } from '@/i18n/board-admin-copy';
 
 export default function ArchivedCardsRoute() {
+  const copy = useBoardAdminCopy();
   const router = useRouter();
   const { boardId } = useLocalSearchParams<{ boardId?: string }>();
   const resolvedBoardId = typeof boardId === 'string' ? boardId : '';
@@ -17,7 +19,7 @@ export default function ArchivedCardsRoute() {
 
   return (
     <>
-      <Stack.Screen options={{ title: 'Thẻ đã lưu trữ', headerShown: false }} />
+      <Stack.Screen options={{ title: copy.menu.archived, headerShown: false }} />
       <ArchivedCardsScreen
         boardId={resolvedBoardId}
         onBack={handleBack}

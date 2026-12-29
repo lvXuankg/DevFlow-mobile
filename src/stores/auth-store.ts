@@ -13,6 +13,12 @@ import { stompClient } from '@/lib/stomp-client';
 import { tokenStorage } from '@/lib/token-storage';
 import { clearOfflineOutbox } from '@/stores/offline-outbox-store';
 import { resolveMfaDeadline, usePendingAuthFlowStore } from '@/stores/pending-auth-flow-store';
+import {
+  clearSessionDrafts,
+  handleSessionStarted,
+  markSessionExpired,
+  stashLiveDrafts,
+} from '@/stores/session-draft-store';
 import { useSyncStore } from '@/stores/sync-store';
 import { useWorkspaceStore } from '@/stores/workspace-store';
 import {
@@ -245,6 +251,10 @@ function resetPerUserState(resetWorkspace = true): void {
 
 export const useAuthStore = create<AuthState>((set, get) => {
   setUnauthorizedHandler(() => {
+    // Late 401s after a sign-out are not an expired session.
+    if (get().status !== 'unauthenticated') {
+      markSessionExpired(get().user?.id);
+    }
     void tokenStorage.clearTokens();
     void stompClient.disconnectAndClear();
     resetPerUserState(true);
@@ -405,6 +415,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
         tokenStorage.saveTokens(response.accessToken, response.refreshToken),
         persistLastProfile(profile),
       ]);
+      handleSessionStarted(response.user.id);
       set({
         status: 'authenticated',
         user: response.user,
@@ -468,6 +479,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
         stompClient.disconnectAndClear(),
       ]);
       resetPerUserState(resetWorkspace);
+      clearSessionDrafts();
       set({
         status: 'unauthenticated',
         user: null,
@@ -500,6 +512,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
       if (!get().isAuthenticated) {
         return;
       }
+      stashLiveDrafts(get().user?.id);
       set({
         status: 'locked',
         user: null,

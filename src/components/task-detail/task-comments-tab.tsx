@@ -11,7 +11,6 @@ import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -21,9 +20,10 @@ import {
   View,
   type TextInputSelectionChangeEvent,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ApiErrorCard, hasMutationProblemCard } from '@/components/error/api-error-card';
 import { ModalDialogShell } from '@/components/molecules';
+import { KeyboardAvoidingContent } from '@/components/molecules/keyboard-avoiding-content';
 import {
   applyOptimisticReactionToggle,
   CommentReactionBar,
@@ -37,7 +37,10 @@ import {
   type ActiveMentionToken,
 } from '@/components/task-detail/mention-and-conflict-modals';
 import { AppText, Avatar, Button, Icon } from '@/components/ui';
-import { formatRelativeTime } from '@/i18n';
+import { useDockedBottomPadding } from '@/hooks/use-keyboard-bottom-inset';
+import { useRestoredDraft } from '@/hooks/use-session-draft';
+import { formatElapsedTime } from '@/i18n';
+import { formatChangedFields } from '@/lib/changed-field-labels';
 import { getErrorMessage } from '@/lib/error-messages';
 import { ApiError } from '@/lib/problem-detail';
 import { queryKeys } from '@/lib/query-keys';
@@ -51,6 +54,7 @@ import {
 import { isValidCommentReactionEmoji, taskApi } from '@/lib/task-api';
 import { useAuthStore } from '@/stores/auth-store';
 import { useLocaleStore } from '@/stores/locale-store';
+import { setLiveDraft } from '@/stores/session-draft-store';
 import {
   COMPONENT_RADIUS,
   FONT_FAMILIES,
@@ -91,6 +95,12 @@ interface ConflictModalState {
   visible: boolean;
   draftText: string;
   clearEditOnReload: boolean;
+}
+
+interface CommentsDraft {
+  composerText: string;
+  mentionHandles: [string, string][];
+  edit: { commentId: string; originalText: string; text: string; etag: string | null } | null;
 }
 
 interface DeleteTargetState {
@@ -251,41 +261,8 @@ function formatActivityDescription(
     }
   }
   if (item.changedFields.length > 0) {
-    const activityFieldKeys: Record<string, string> = {
-      title: 'taskDetail.comments.activityFieldLabels.title',
-      description: 'taskDetail.comments.activityFieldLabels.description',
-      priority: 'taskDetail.comments.activityFieldLabels.priority',
-      comments: 'taskDetail.comments.activityFieldLabels.comments',
-      checklist: 'taskDetail.comments.activityFieldLabels.checklist',
-      dueDate: 'taskDetail.comments.activityFieldLabels.dueDate',
-      startDate: 'taskDetail.comments.activityFieldLabels.startDate',
-      storyPoints: 'taskDetail.comments.activityFieldLabels.storyPoints',
-      estimatedHours: 'taskDetail.comments.activityFieldLabels.estimatedHours',
-      assignees: 'taskDetail.comments.activityFieldLabels.assignees',
-      assignee: 'taskDetail.comments.activityFieldLabels.assignee',
-      assigneeId: 'taskDetail.comments.activityFieldLabels.assigneeId',
-      assigneeIds: 'taskDetail.comments.activityFieldLabels.assigneeIds',
-      labels: 'taskDetail.comments.activityFieldLabels.labels',
-      customFields: 'taskDetail.comments.activityFieldLabels.customFields',
-      columnId: 'taskDetail.comments.activityFieldLabels.columnId',
-      wipLimit: 'taskDetail.comments.activityFieldLabels.wipLimit',
-      archived: 'taskDetail.comments.activityFieldLabels.archived',
-      status: 'taskDetail.comments.activityFieldLabels.status',
-      attachments: 'taskDetail.comments.activityFieldLabels.attachments',
-      links: 'taskDetail.comments.activityFieldLabels.links',
-    };
-    const seen = new Set<string>();
-    const labels: string[] = [];
-    for (const field of item.changedFields) {
-      const key = activityFieldKeys[field];
-      const label = key ? t(key as never) : field;
-      if (!seen.has(label)) {
-        seen.add(label);
-        labels.push(label);
-      }
-    }
     return t('taskDetail.comments.activityUpdatedFields', {
-      fields: labels.join(', '),
+      fields: formatChangedFields(item.changedFields, t),
     });
   }
   if (item.resourceLabel && item.resourceLabel.trim().length > 0) {
@@ -329,28 +306,40 @@ export function TaskCommentsTab({
   const { t } = useTranslation();
   const locale = useLocaleStore((state) => state.locale);
   const currentUser = useAuthStore((state) => state.user);
-  const insets = useSafeAreaInsets();
+  const composerPaddingBottom = useDockedBottomPadding(SPACING.sm);
   const queryClient = useQueryClient();
 
   const [filter, setFilter] = useState<CommentsFilterMode>('comments');
   const [bannerError, setBannerError] = useState<string | null>(null);
+  /** 429 / 5xx while sending the composer text: shown as an SCR-35 card with a retry. */
+  const [sendProblem, setSendProblem] = useState<ApiError | null>(null);
+  const draftKey = `task:${taskId}:comments`;
+  const restoredDraft = useRestoredDraft<CommentsDraft>(draftKey);
 
   // Composer state (never clobbered by realtime refetches)
-  const [composerText, setComposerText] = useState('');
+  const [composerText, setComposerText] = useState(restoredDraft?.composerText ?? '');
   const [composerSelection, setComposerSelection] = useState<{
     start: number;
     end: number;
   }>({ start: 0, end: 0 });
   const [mentionToken, setMentionToken] = useState<ActiveMentionToken | null>(null);
   const [mentionPopupDismissed, setMentionPopupDismissed] = useState(false);
-  const selectedMentionHandlesRef = useRef<Map<string, string>>(new Map());
+  const selectedMentionHandlesRef = useRef<Map<string, string>>(
+    new Map(restoredDraft?.mentionHandles),
+  );
   const composerInputRef = useRef<ComponentRef<typeof TextInput>>(null);
 
   // Inline edit state (frozen ETag captured when editing begins)
-  const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
-  const [editingOriginalText, setEditingOriginalText] = useState('');
-  const [editingText, setEditingText] = useState('');
-  const [editingEtag, setEditingEtag] = useState<string | null>(null);
+  const [editingCommentId, setEditingCommentId] = useState<string | null>(
+    restoredDraft?.edit?.commentId ?? null,
+  );
+  const [editingOriginalText, setEditingOriginalText] = useState(
+    restoredDraft?.edit?.originalText ?? '',
+  );
+  const [editingText, setEditingText] = useState(restoredDraft?.edit?.text ?? '');
+  const [editingEtag, setEditingEtag] = useState<string | null>(
+    restoredDraft?.edit?.etag ?? null,
+  );
 
   // Delete confirm & HTTP 412 conflict dialog state
   const [deleteTarget, setDeleteTarget] = useState<DeleteTargetState | null>(null);
@@ -450,6 +439,37 @@ export function TaskCommentsTab({
     onDirtyChange?.(composerDirty || editingDirty);
   }, [composerDirty, editingDirty, onDirtyChange]);
 
+  // Hands the unsaved input over to the session draft store in case the session expires (M-019).
+  useEffect(() => {
+    const draft: CommentsDraft = {
+      composerText,
+      mentionHandles: [...selectedMentionHandlesRef.current],
+      edit:
+        editingDirty && editingCommentId
+          ? {
+              commentId: editingCommentId,
+              originalText: editingOriginalText,
+              text: editingText,
+              etag: editingEtag,
+            }
+          : null,
+    };
+    const href = `/tasks/${encodeURIComponent(taskId)}?tab=comments`;
+    setLiveDraft(draftKey, composerDirty || editingDirty ? { href, value: draft } : null);
+  }, [
+    composerDirty,
+    composerText,
+    draftKey,
+    editingCommentId,
+    editingDirty,
+    editingEtag,
+    editingOriginalText,
+    editingText,
+    taskId,
+  ]);
+
+  useEffect(() => () => setLiveDraft(draftKey, null), [draftKey]);
+
   const currentUserId = currentUser?.id ?? null;
 
   const isWorkspaceAdminOrOwner = useMemo(() => {
@@ -487,11 +507,18 @@ export function TaskCommentsTab({
       setMentionToken(null);
       setMentionPopupDismissed(false);
       setBannerError(null);
+      setSendProblem(null);
       void queryClient.invalidateQueries({
         queryKey: queryKeys.tasks.comments(taskId),
       });
     },
     onError: (error) => {
+      if (error instanceof ApiError && hasMutationProblemCard(error)) {
+        setBannerError(null);
+        setSendProblem(error);
+        return;
+      }
+      setSendProblem(null);
       setBannerError(
         isOutboxFullError(error) ? getOutboxFullMessage() : getErrorMessage(error, locale),
       );
@@ -836,8 +863,7 @@ export function TaskCommentsTab({
     filter === 'comments' ? commentsQuery.isRefetching : activityQuery.isRefetching;
 
   return (
-    <KeyboardAvoidingView
-      behavior={process.env.EXPO_OS === 'ios' ? 'padding' : 'height'}
+    <KeyboardAvoidingContent
       style={styles.root}
       testID={testID}>
       {/* Filter chips: Bình luận / Hoạt động */}
@@ -910,6 +936,16 @@ export function TaskCommentsTab({
           </AppText>
         </Pressable>
       </View>
+
+      {sendProblem ? (
+        <ApiErrorCard
+          error={sendProblem}
+          context="mutation"
+          onRetry={handleSendComment}
+          testID={`${testID}-send-problem`}
+          style={styles.sendProblem}
+        />
+      ) : null}
 
       {bannerError ? (
         <View
@@ -1057,7 +1093,7 @@ export function TaskCommentsTab({
                         </View>
                         <View style={styles.commentMetaRow}>
                           <AppText variant="microCaption" tone="muted">
-                            {formatRelativeTime(comment.createdAt, locale)}
+                            {formatElapsedTime(comment.createdAt, locale)}
                           </AppText>
                           {comment.editedAt ? (
                             <AppText
@@ -1311,7 +1347,7 @@ export function TaskCommentsTab({
                       {formatActivityDescription(item, t)}
                     </AppText>
                     <AppText variant="microCaption" tone="muted">
-                      {formatRelativeTime(item.createdAt, locale)}
+                      {formatElapsedTime(item.createdAt, locale)}
                     </AppText>
                   </View>
                 </View>
@@ -1344,7 +1380,7 @@ export function TaskCommentsTab({
             {
               backgroundColor: colors.bgSurface,
               borderTopColor: colors.borderSubtle,
-              paddingBottom: Math.max(insets.bottom, SPACING.sm),
+              paddingBottom: composerPaddingBottom,
             },
           ]}
           testID={`${testID}-composer-dock`}>
@@ -1466,7 +1502,7 @@ export function TaskCommentsTab({
         }
         testID={`${testID}-conflict-dialog`}
       />
-    </KeyboardAvoidingView>
+    </KeyboardAvoidingContent>
   );
 }
 
@@ -1490,6 +1526,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+  },
+  sendProblem: {
+    marginHorizontal: SPACING.lg,
+    marginTop: SPACING.sm,
   },
   errorBanner: {
     marginHorizontal: SPACING.lg,

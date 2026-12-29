@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
+import { usePreventRemove } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 
 import '@/i18n';
@@ -13,8 +14,10 @@ import { TaskOverviewTab } from '@/components/task-detail/task-overview-tab';
 import { boardApi } from '@/lib/board-api';
 import { subscribeToBoardRealtime, type BoardRealtimeCallbacks } from '@/lib/board-realtime';
 import { ApiError } from '@/lib/problem-detail';
+import { queryKeys } from '@/lib/query-keys';
 import { taskApi } from '@/lib/task-api';
 import { useAuthStore } from '@/stores/auth-store';
+import { useSyncStore } from '@/stores/sync-store';
 import { DevFlowThemeProvider } from '@/theme';
 import type { BoardLabelResponse, ColumnResponse } from '@/types/board';
 import type { TaskResponse, WorkspaceMemberSummary } from '@/types/task';
@@ -809,6 +812,63 @@ describe('TaskDetailShell integration', () => {
     );
   });
 
+  it('drops the update notice when the realtime echo of our own save arrives before the response', async () => {
+    const task = makeTask({ version: 1, title: 'Tiêu đề gốc' });
+    jest
+      .spyOn(taskApi, 'getTaskWithEtag')
+      .mockResolvedValue({ data: task, etag: `"task-${TASK_ID}-v1"` });
+    let resolveSave: (value: Awaited<ReturnType<typeof taskApi.updateTask>>) => void = () => {};
+    const updateSpy = jest.spyOn(taskApi, 'updateTask').mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveSave = resolve;
+        }),
+    );
+
+    const { getByTestId, queryByTestId } = await renderWithProviders(
+      <TaskDetailShell taskId={TASK_ID} onClose={jest.fn()} testID="shell" />,
+    );
+    await waitFor(() => expect(getByTestId('shell-overview-tab-title-input')).toBeTruthy());
+    await fireEvent.changeText(getByTestId('shell-overview-tab-title-input'), 'Tôi vừa sửa');
+    await fireEvent.press(getByTestId('shell-overview-tab-save-button'));
+    await waitFor(() => expect(updateSpy).toHaveBeenCalled());
+
+    await act(async () => {
+      capturedRealtimeCallbacks?.onActiveTaskMutated?.(TASK_ID, {
+        schemaVersion: 1,
+        eventId: 'evt-echo',
+        type: 'CARD_UPDATED',
+        boardId: BOARD_ID,
+        occurredAt: '2026-12-10T09:00:00Z',
+        correlationId: 'corr-echo',
+        actorId: USER_ME,
+        data: {
+          taskId: TASK_ID,
+          columnId: COL_PROGRESS,
+          sourceColumnId: null,
+          destinationColumnId: null,
+          fromPosition: null,
+          toPosition: null,
+          affectedColumnIds: [],
+          changedFields: ['title'],
+          refresh: ['TASK_DETAIL'],
+        },
+      });
+    });
+    expect(getByTestId('shell-overview-tab-remote-update-banner')).toBeTruthy();
+
+    await act(async () => {
+      resolveSave({
+        data: makeTask({ version: 2, title: 'Tôi vừa sửa' }),
+        etag: `"task-${TASK_ID}-v2"`,
+      });
+    });
+    await waitFor(() =>
+      expect(queryByTestId('shell-overview-tab-remote-update-banner')).toBeNull(),
+    );
+    expect(getByTestId('shell-overview-tab-title-input').props.value).toBe('Tôi vừa sửa');
+  });
+
   it('renders canonical 4 tabs, guards dirty exit via MOD-28, protects draft on STOMP CARD_UPDATED, and copies draft on conflict', async () => {
     const task = makeTask({ version: 1, title: 'Tiêu đề gốc' });
     const etag = `"task-${TASK_ID}-v1"`;
@@ -908,5 +968,102 @@ describe('TaskDetailShell integration', () => {
     await fireEvent.press(getByTestId('shell-confirm-modal-confirm'));
     expect(mockDisablePrevention).toHaveBeenCalled();
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['locked', 'unauthenticated'] as const)(
+    'lets the auth guard leave a dirty task when the session is %s',
+    async (status) => {
+      jest.spyOn(taskApi, 'getTaskWithEtag').mockResolvedValue({
+        data: makeTask({ version: 1, title: 'Tiêu đề gốc' }),
+        etag: `"task-${TASK_ID}-v1"`,
+      });
+      const { getByTestId } = await renderWithProviders(
+        <TaskDetailShell taskId={TASK_ID} onClose={jest.fn()} testID="shell" />,
+      );
+      await waitFor(() => {
+        expect(getByTestId('shell-overview-tab-title-input')).toBeTruthy();
+      });
+      await fireEvent.changeText(getByTestId('shell-overview-tab-title-input'), 'Nháp');
+      await waitFor(() => {
+        expect(jest.mocked(usePreventRemove).mock.lastCall?.[0]).toBe(true);
+      });
+
+      await act(async () => {
+        useAuthStore.setState({ status });
+      });
+
+      expect(jest.mocked(usePreventRemove).mock.lastCall?.[0]).toBe(false);
+      expect(getByTestId('shell-overview-tab-title-input').props.value).toBe('Nháp');
+    },
+  );
+
+  describe('when the task was saved on the device earlier', () => {
+    const savedTask = {
+      data: makeTask({ version: 1, title: 'Bản đã lưu trên máy' }),
+      etag: `"task-${TASK_ID}-v1"`,
+    };
+
+    function clientWithSavedTask(): QueryClient {
+      const client = new QueryClient({
+        defaultOptions: { queries: { retry: false, gcTime: Infinity } },
+      });
+      client.setQueryData(queryKeys.tasks.detail(TASK_ID), savedTask);
+      return client;
+    }
+
+    it('shows the saved copy when the server cannot be reached', async () => {
+      jest
+        .spyOn(taskApi, 'getTaskWithEtag')
+        .mockRejectedValue(new ApiError('Offline', 0, { status: 0 }));
+      const { findByTestId, queryByTestId } = await renderWithProviders(
+        <TaskDetailShell taskId={TASK_ID} onClose={jest.fn()} testID="shell" />,
+        clientWithSavedTask(),
+      );
+
+      const titleInput = await findByTestId('shell-overview-tab-title-input');
+      expect(titleInput.props.value).toBe('Bản đã lưu trên máy');
+      expect(queryByTestId('shell-error')).toBeNull();
+    });
+
+    it.each([403, 404])('hides the saved copy when the server answers %i', async (status) => {
+      jest
+        .spyOn(taskApi, 'getTaskWithEtag')
+        .mockRejectedValue(new ApiError('Refused', status, { status }));
+      const { findByTestId, queryByTestId } = await renderWithProviders(
+        <TaskDetailShell taskId={TASK_ID} onClose={jest.fn()} testID="shell" />,
+        clientWithSavedTask(),
+      );
+
+      expect(await findByTestId('shell-error')).toBeTruthy();
+      expect(queryByTestId('shell-overview-tab-title-input')).toBeNull();
+    });
+
+    it('keeps text typed on the saved copy when the connection returns', async () => {
+      useSyncStore.setState({ syncState: 'offline' });
+      const getTaskSpy = jest
+        .spyOn(taskApi, 'getTaskWithEtag')
+        .mockRejectedValue(new ApiError('Offline', 0, { status: 0 }));
+      const { findByTestId, getByTestId } = await renderWithProviders(
+        <TaskDetailShell taskId={TASK_ID} onClose={jest.fn()} testID="shell" />,
+        clientWithSavedTask(),
+      );
+      await fireEvent.changeText(
+        await findByTestId('shell-overview-tab-title-input'),
+        'Đang gõ dở',
+      );
+
+      const callsBefore = getTaskSpy.mock.calls.length;
+      getTaskSpy.mockResolvedValue({
+        data: makeTask({ version: 2, title: 'Bản mới trên máy chủ' }),
+        etag: `"task-${TASK_ID}-v2"`,
+      });
+      await act(async () => {
+        useSyncStore.setState({ syncState: 'online' });
+      });
+
+      await waitFor(() => expect(getTaskSpy.mock.calls.length).toBeGreaterThan(callsBefore));
+      expect(await findByTestId('shell-overview-tab-remote-update-banner')).toBeTruthy();
+      expect(getByTestId('shell-overview-tab-title-input').props.value).toBe('Đang gõ dở');
+    });
   });
 });

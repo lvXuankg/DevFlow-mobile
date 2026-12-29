@@ -12,6 +12,7 @@ import {
 
 import { BottomSheetShell, TopAppBar } from '@/components/molecules';
 import { AppText, Button, Icon, ToggleSwitch } from '@/components/ui';
+import { formatDateTime } from '@/i18n/formatters';
 import { getErrorMessage } from '@/lib/error-messages';
 import { notificationApi } from '@/lib/notification-api';
 import { isApiError } from '@/lib/problem-detail';
@@ -23,6 +24,7 @@ import {
   type PushPermissionStatus,
 } from '@/lib/push-notifications';
 import { queryKeys } from '@/lib/query-keys';
+import { useLocaleStore } from '@/stores/locale-store';
 import { useNotificationSnoozeStore } from '@/stores/notification-snooze-store';
 import { RADIUS, SPACING, useDevFlowTheme } from '@/theme';
 import type {
@@ -89,6 +91,7 @@ export function NotificationPreferencesContent({
 }: NotificationPreferencesContentProps) {
   const { colors } = useDevFlowTheme();
   const { t } = useTranslation();
+  const locale = useLocaleStore((state) => state.locale);
   const queryClient = useQueryClient();
   const setGlobalSnoozeUntil = useNotificationSnoozeStore(
     (state) => state.setGlobalSnoozeUntil,
@@ -897,7 +900,7 @@ export function NotificationPreferencesContent({
             <AppText variant="bodySmall" tone="secondary">
               {t('inbox.preferences.digestPreviewCount', {
                 count: digestPreview.total,
-                time: digestPreview.scheduledAt,
+                time: formatDateTime(digestPreview.scheduledAt, locale),
               })}
             </AppText>
             {digestPreview.items.length === 0 ? (

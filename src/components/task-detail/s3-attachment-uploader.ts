@@ -2,6 +2,7 @@ import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 
 import { translate } from '@/i18n';
+import { getUploadCopy } from '@/i18n/upload-copy';
 import {
   ALLOWED_ATTACHMENT_MIME_TYPES,
   confirmTaskAttachment,
@@ -252,7 +253,7 @@ export function assertValidDownloadUrl(downloadUrl: string): URL {
   try {
     parsed = new URL(downloadUrl);
   } catch {
-    throw new FileUploadError('URL tải tệp không hợp lệ.', 400, 'INSECURE_UPLOAD_URL');
+    throw new FileUploadError(getUploadCopy().invalidDownloadUrl, 400, 'INSECURE_UPLOAD_URL');
   }
 
   if (parsed.protocol === 'https:') {
@@ -263,7 +264,7 @@ export function assertValidDownloadUrl(downloadUrl: string): URL {
   }
 
   throw new FileUploadError(
-    'URL tải tệp phải sử dụng giao thức HTTPS.',
+    getUploadCopy().downloadUrlNotHttps,
     400,
     'INSECURE_UPLOAD_URL',
   );
@@ -275,17 +276,17 @@ function localizedValidationMessage(
 ): string {
   switch (code) {
     case 'FILE_TOO_LARGE':
-      return 'Tệp vượt quá 10 MB.';
+      return getUploadCopy().fileTooLarge;
     case 'TASK_ATTACHMENT_LIMIT_REACHED':
-      return `Đạt giới hạn ${maxAttachmentsPerTask} tệp/thẻ.`;
+      return getUploadCopy().taskLimitReached(maxAttachmentsPerTask);
     case 'WORKSPACE_STORAGE_QUOTA_EXCEEDED':
-      return 'Vượt hạn mức 250 MiB của workspace.';
+      return getUploadCopy().quotaExceeded;
     case 'UNSUPPORTED_FILE_TYPE':
-      return 'Định dạng tệp không được hỗ trợ.';
+      return getUploadCopy().unsupportedType;
     case 'EMPTY_FILE':
-      return 'Tệp đính kèm không được rỗng.';
+      return getUploadCopy().emptyFile;
     case 'INVALID_FILENAME':
-      return 'Tên tệp không hợp lệ (tối đa 255 ký tự).';
+      return getUploadCopy().invalidFilenameLength;
   }
 }
 
@@ -328,7 +329,7 @@ export function precheckAttachmentUpload(candidate: AttachmentCandidate): Attach
 
 export function mapAttachmentErrorMessage(error: unknown): string {
   if (isAbortError(error)) {
-    return 'Đã hủy tải tệp.';
+    return getUploadCopy().cancelled;
   }
 
   const code =
@@ -340,58 +341,58 @@ export function mapAttachmentErrorMessage(error: unknown): string {
   const status = isApiError(error) ? error.status : undefined;
 
   if (code === 'FILE_TOO_LARGE' || status === 413) {
-    return 'Tệp vượt quá 10 MB.';
+    return getUploadCopy().fileTooLarge;
   }
   if (code === 'TASK_ATTACHMENT_LIMIT_REACHED') {
-    return 'Đạt giới hạn 20 tệp/thẻ.';
+    return getUploadCopy().taskLimitReached(20);
   }
   if (code === 'WORKSPACE_STORAGE_QUOTA_EXCEEDED') {
-    return 'Vượt hạn mức 250 MiB của workspace.';
+    return getUploadCopy().quotaExceeded;
   }
   if (code === 'UNSUPPORTED_FILE_TYPE' || code === 'INVALID_CONTENT_TYPE') {
-    return 'Định dạng tệp không được hỗ trợ.';
+    return getUploadCopy().unsupportedType;
   }
   if (code === 'EXECUTABLE_FILE_REJECTED') {
-    return 'Không cho phép tải lên tệp thực thi.';
+    return getUploadCopy().executableRejected;
   }
   if (code === 'EMPTY_FILE' || code === 'INVALID_FILE_SIZE') {
-    return 'Tệp đính kèm không được rỗng.';
+    return getUploadCopy().emptyFile;
   }
   if (code === 'INVALID_FILENAME') {
-    return 'Tên tệp không hợp lệ.';
+    return getUploadCopy().invalidFilename;
   }
   if (code === 'UPLOAD_EXPIRED') {
-    return 'Phiên tải lên đã hết hạn. Vui lòng thử lại.';
+    return getUploadCopy().uploadExpired;
   }
   if (code === 'FILE_SIZE_MISMATCH') {
-    return 'Dung lượng tệp không khớp với thông tin đã đăng ký.';
+    return getUploadCopy().sizeMismatch;
   }
   if (code === 'MIME_TYPE_MISMATCH') {
-    return 'Định dạng nội dung tệp không khớp.';
+    return getUploadCopy().mimeMismatch;
   }
   if (code === 'UPLOAD_NOT_FOUND') {
-    return 'Không tìm thấy tệp trên máy chủ lưu trữ. Vui lòng thử lại.';
+    return getUploadCopy().uploadNotFound;
   }
   if (code === 'UPLOAD_CONFLICT' || code === 'ATTACHMENT_ALREADY_CONFIRMED') {
-    return 'Tệp này đã được xác nhận hoặc đang xử lý.';
+    return getUploadCopy().uploadConflict;
   }
   if (code === 'STORAGE_UNAVAILABLE' || status === 503) {
-    return 'Dịch vụ lưu trữ tạm thời gián đoạn. Vui lòng thử lại sau.';
+    return getUploadCopy().storageUnavailable;
   }
   if (code === 'REQUEST_TIMEOUT' || status === 408) {
-    return 'Tải tệp lên vượt quá thời gian chờ. Vui lòng thử lại.';
+    return getUploadCopy().uploadTimeout;
   }
   if (code === 'NETWORK_ERROR') {
-    return 'Không thể kết nối máy chủ lưu trữ. Vui lòng kiểm tra kết nối mạng.';
+    return getUploadCopy().storageUnreachable;
   }
   if (code === 'INSECURE_UPLOAD_URL') {
-    return 'URL tải tệp không an toàn.';
+    return getUploadCopy().insecureUrl;
   }
   if (code === 'RATE_LIMIT_EXCEEDED' || status === 429) {
-    return 'Bạn thao tác quá nhanh. Vui lòng thử lại sau.';
+    return getUploadCopy().rateLimited;
   }
   if (status === 403) {
-    return 'Bạn không có quyền thao tác với tệp đính kèm này.';
+    return getUploadCopy().forbidden;
   }
   return getErrorMessage(error) ?? translate('taskDetail.errors.attachmentFailed');
 }
@@ -557,7 +558,7 @@ export async function uploadAttachmentWith3Phase(
         continue;
       }
       throw new FileUploadError(
-        'Phiên tải lên đã hết hạn. Vui lòng thử lại.',
+        getUploadCopy().uploadExpired,
         403,
         'STORAGE_UPLOAD_FAILED',
       );
@@ -587,7 +588,7 @@ export async function uploadAttachmentWith3Phase(
           throw error;
         }
         if (isApiError(error) && error.status === 413) {
-          throw new FileUploadError('Tệp vượt quá 10 MB.', 413, 'FILE_TOO_LARGE');
+          throw new FileUploadError(getUploadCopy().fileTooLarge, 413, 'FILE_TOO_LARGE');
         }
         if (
           isApiError(error) &&
@@ -600,7 +601,7 @@ export async function uploadAttachmentWith3Phase(
             break;
           }
           throw new FileUploadError(
-            'Phiên tải lên đã hết hạn. Vui lòng thử lại.',
+            getUploadCopy().uploadExpired,
             403,
             'STORAGE_UPLOAD_FAILED',
           );
@@ -681,10 +682,10 @@ export async function downloadAndShareAttachment(
 
     if (!response.ok) {
       if (response.status === 413) {
-        throw new FileUploadError('Tệp vượt quá 10 MB.', 413, 'FILE_TOO_LARGE');
+        throw new FileUploadError(getUploadCopy().fileTooLarge, 413, 'FILE_TOO_LARGE');
       }
       throw new FileUploadError(
-        `Không thể tải tệp xuống (HTTP ${response.status}).`,
+        getUploadCopy().downloadFailedStatus(response.status),
         response.status,
         'STORAGE_UPLOAD_FAILED',
       );
@@ -694,7 +695,7 @@ export async function downloadAndShareAttachment(
   } catch (error) {
     if (timedOut) {
       throw new FileUploadError(
-        'Tải tệp xuống vượt quá thời gian chờ. Vui lòng thử lại.',
+        getUploadCopy().downloadTimeout,
         408,
         'REQUEST_TIMEOUT',
       );
@@ -706,7 +707,7 @@ export async function downloadAndShareAttachment(
       throw error;
     }
     throw new FileUploadError(
-      'Không thể tải tệp xuống. Vui lòng kiểm tra kết nối mạng.',
+      getUploadCopy().downloadFailed,
       0,
       'NETWORK_ERROR',
     );

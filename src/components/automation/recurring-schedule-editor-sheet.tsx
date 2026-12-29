@@ -14,6 +14,7 @@ import {
   ToggleSwitch,
 } from '@/components/ui';
 import { useAgileCopy } from '@/i18n/agile-copy';
+import { useEnumLabels } from '@/i18n/enum-labels';
 import { useDevFlowTheme } from '@/theme';
 import { RADIUS, SPACING } from '@/theme/tokens';
 import {
@@ -96,6 +97,7 @@ function RecurringScheduleEditorSheetContent({
 }: RecurringScheduleEditorSheetProps) {
   const { colors } = useDevFlowTheme();
   const copy = useAgileCopy();
+  const enumLabels = useEnumLabels();
 
   const [title, setTitle] = useState(schedule?.title ?? '');
   const [description, setDescription] = useState(schedule?.description ?? '');
@@ -425,7 +427,7 @@ function RecurringScheduleEditorSheetContent({
                 <AppText
                   variant="microCaption"
                   color={active ? colors.brandPrimary : colors.textSecondary}>
-                  {t}
+                  {enumLabels.issueType(t)}
                 </AppText>
               </Pressable>
             );
@@ -455,7 +457,7 @@ function RecurringScheduleEditorSheetContent({
                 <AppText
                   variant="microCaption"
                   color={active ? colors.brandPrimary : colors.textSecondary}>
-                  {p}
+                  {enumLabels.priority(p)}
                 </AppText>
               </Pressable>
             );
