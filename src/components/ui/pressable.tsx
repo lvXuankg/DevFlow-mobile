@@ -11,6 +11,8 @@ const MIN_TOUCH_SIZE = 44;
 const MAX_VERTICAL_SLOP = 6;
 const MAX_HORIZONTAL_SLOP = 3;
 const PRESSED_STYLE: ViewStyle = { opacity: 0.65 };
+/** `hovered` only exists in the types Expo generates, which CI does not have; a constant fits both. */
+const RESTING_STATE = { pressed: false, hovered: false };
 
 function missingSlop(size: unknown, limit: number): number {
   return typeof size === 'number' && size < MIN_TOUCH_SIZE
@@ -37,7 +39,7 @@ export type PressableProps = ComponentProps<typeof NativePressable>;
  */
 export function Pressable({ style, hitSlop, ...props }: PressableProps) {
   const restingStyle = StyleSheet.flatten(
-    typeof style === 'function' ? style({ pressed: false, hovered: false }) : style,
+    typeof style === 'function' ? style(RESTING_STATE) : style,
   );
   const dims = typeof style !== 'function' && restingStyle?.position !== 'absolute';
 
