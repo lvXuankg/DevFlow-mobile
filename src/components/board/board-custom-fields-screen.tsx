@@ -2,7 +2,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -17,8 +16,10 @@ import { Badge, type BadgeTone } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { InputField } from '@/components/ui/input-field';
+import { Pressable } from '@/components/ui/pressable';
 import { AppText } from '@/components/ui/text';
 import { ToggleSwitch } from '@/components/ui/toggle-switch';
+import { usePullRefresh } from '@/hooks/use-pull-refresh';
 import { useBoardAdminCopy, type BoardAdminCopy } from '@/i18n/board-admin-copy';
 import { boardApi } from '@/lib/board-api';
 import { subscribeToBoardRealtime } from '@/lib/board-realtime';
@@ -361,6 +362,8 @@ export function BoardCustomFieldsScreen({
   const screenTitle = copy.customFields.titleCount(fields.length, BOARD_LIMITS.MAX_CUSTOM_FIELDS_PER_BOARD);
   const loadError = fieldsQuery.error ? resolveErrorDescriptor(fieldsQuery.error) : null;
 
+  const pullRefresh = usePullRefresh(fieldsQuery.isRefetching, () => fieldsQuery.refetch());
+
   if (!boardId) {
     return (
       <View style={[styles.screen, { backgroundColor: colors.bgCanvas }]} testID={testID}>
@@ -382,8 +385,8 @@ export function BoardCustomFieldsScreen({
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
-            refreshing={fieldsQuery.isRefetching}
-            onRefresh={() => void fieldsQuery.refetch()}
+            refreshing={pullRefresh.refreshing}
+            onRefresh={pullRefresh.onRefresh}
             tintColor={colors.brandPrimary}
           />
         }

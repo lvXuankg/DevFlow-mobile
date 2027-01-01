@@ -1,11 +1,12 @@
 import * as Clipboard from 'expo-clipboard';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 
 import { useSecondsUntil } from '@/components/error/problem-detail-card';
 import { BottomSheetShell, ModalDialogShell } from '@/components/molecules';
 import { AppText, Badge, Button, Icon, type BadgeTone } from '@/components/ui';
+import { Pressable } from '@/components/ui/pressable';
 import { useOfflineCopy, type OfflineCopy } from '@/i18n/offline-copy';
 import {
   clearOutboxQueue,

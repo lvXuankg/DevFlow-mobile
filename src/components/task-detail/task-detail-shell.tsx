@@ -4,14 +4,14 @@ import * as Haptics from 'expo-haptics';
 import { usePreventRemove } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
   AiRiskDiagnosisSheet,
   type AiRiskDiagnosisTarget,
 } from '@/components/inbox/ai-risk-diagnosis-sheet';
-import { BottomSheetShell } from '@/components/molecules';
+import { BottomSheetShell, SwipeNavigator } from '@/components/molecules';
 import { EtagConflictDialog } from '@/components/task-detail/mention-and-conflict-modals';
 import {
   SuggestedFixSheet,
@@ -27,6 +27,7 @@ import {
 } from '@/components/task-detail/task-overview-tab';
 import { TaskProgressFilesTab } from '@/components/task-detail/task-progress-files-tab';
 import { AppText, Badge, Button, Icon } from '@/components/ui';
+import { Pressable } from '@/components/ui/pressable';
 import { boardApi } from '@/lib/board-api';
 import { isValidDeepLinkResourceId } from '@/lib/deep-links';
 import { subscribeToBoardRealtime } from '@/lib/board-realtime';
@@ -55,6 +56,8 @@ const CANONICAL_TABS: readonly {
   { key: 'comments', labelKey: 'taskDetail.tabs.comments' },
   { key: 'git', labelKey: 'taskDetail.tabs.devops' },
 ];
+
+const TAB_HIT_SLOP = { top: 6, bottom: 6 };
 
 function statusDotColorKey(status: ColumnStatusCategory) {
   switch (status) {
@@ -900,9 +903,12 @@ function TaskDetailShellContent({
                     accessibilityState={{ selected }}
                     onPress={() => handleSelectTab(tab.key)}
                     testID={`${testID}-tab-${tab.key}`}
-                    style={[
+                    hitSlop={TAB_HIT_SLOP}
+                    style={({ pressed }) => [
                       styles.tabItem,
-                      selected ? { backgroundColor: colors.bgSurfaceInteractive } : null,
+                      selected || pressed
+                        ? { backgroundColor: colors.bgSurfaceInteractive }
+                        : null,
                     ]}>
                     <AppText
                       variant="microCaption"
@@ -918,7 +924,11 @@ function TaskDetailShellContent({
             </View>
           </View>
 
-          <View style={styles.flexOne}>
+          <SwipeNavigator
+            index={CANONICAL_TABS.findIndex((tab) => tab.key === activeTab)}
+            count={CANONICAL_TABS.length}
+            onIndexChange={(nextIndex) => handleSelectTab(CANONICAL_TABS[nextIndex].key)}
+            testID={`${testID}-swipe-area`}>
             <View
               style={activeTab === 'overview' ? styles.flexOne : styles.hiddenPanel}>
               <TaskOverviewTab
@@ -971,7 +981,7 @@ function TaskDetailShellContent({
                 testID={`${testID}-git-tab`}
               />
             ) : null}
-          </View>
+          </SwipeNavigator>
         </View>
       ) : null}
 

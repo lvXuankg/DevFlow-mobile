@@ -1,10 +1,9 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
   FlatList,
-  Pressable,
   RefreshControl,
   StyleSheet,
   View,
@@ -19,6 +18,8 @@ import {
 } from '@/components/inbox/snooze-mute-sheet';
 import { TopAppBar } from '@/components/molecules';
 import { AppText, Icon, type IconName } from '@/components/ui';
+import { Pressable } from '@/components/ui/pressable';
+import { useStableCallback } from '@/hooks/use-stable-callback';
 import { formatElapsedTime } from '@/i18n';
 import { getErrorMessage } from '@/lib/error-messages';
 import { notificationApi } from '@/lib/notification-api';
@@ -111,13 +112,13 @@ interface SwipeableNotificationRowProps {
   readLabel: string;
   snoozeLabel: string;
   deleteLabel: string;
-  onPress: () => void;
-  onMarkRead: () => void;
-  onSnooze: () => void;
-  onDelete: () => void;
+  onPress: (item: NotificationResponse) => void;
+  onMarkRead: (item: NotificationResponse) => void;
+  onSnooze: (item: NotificationResponse) => void;
+  onDelete: (item: NotificationResponse) => void;
 }
 
-function SwipeableNotificationRow({
+const SwipeableNotificationRow = memo(function SwipeableNotificationRow({
   item,
   relativeTime,
   readLabel,
@@ -151,7 +152,7 @@ function SwipeableNotificationRow({
             accessibilityLabel={readLabel}
             onPress={() => {
               closeSwipeable();
-              onMarkRead();
+              onMarkRead(item);
             }}
             testID={`notif-swipe-read-${item.id}`}
             style={[styles.swipeActionBtn, { backgroundColor: colors.infoBg }]}>
@@ -169,7 +170,7 @@ function SwipeableNotificationRow({
             accessibilityLabel={snoozeLabel}
             onPress={() => {
               closeSwipeable();
-              onSnooze();
+              onSnooze(item);
             }}
             testID={`notif-swipe-snooze-${item.id}`}
             style={[styles.swipeActionBtn, { backgroundColor: colors.warningBg }]}>
@@ -187,7 +188,7 @@ function SwipeableNotificationRow({
             accessibilityLabel={deleteLabel}
             onPress={() => {
               closeSwipeable();
-              onDelete();
+              onDelete(item);
             }}
             testID={`notif-swipe-delete-${item.id}`}
             style={[styles.swipeActionBtn, { backgroundColor: colors.dangerBg }]}>
@@ -212,17 +213,17 @@ function SwipeableNotificationRow({
         onAccessibilityAction={(event) => {
           switch (event.nativeEvent.actionName) {
             case 'markRead':
-              onMarkRead();
+              onMarkRead(item);
               break;
             case 'snooze':
-              onSnooze();
+              onSnooze(item);
               break;
             case 'delete':
-              onDelete();
+              onDelete(item);
               break;
           }
         }}
-        onPress={onPress}
+        onPress={() => onPress(item)}
         testID={`notif-row-${item.id}`}
         style={({ pressed }) => [
           styles.flatRow,
@@ -271,7 +272,7 @@ function SwipeableNotificationRow({
       </Pressable>
     </ReanimatedSwipeable>
   );
-}
+});
 
 export interface NotificationCenterScreenProps {
   onBack?: () => void;
@@ -545,6 +546,28 @@ export function NotificationCenterScreen({
     }
   }, [notificationsQuery, preferencesQuery, unreadQuery]);
 
+  const handlePressRow = useStableCallback((item: NotificationResponse) => {
+    if (!item.isRead) {
+      void handleMarkRead(item);
+    }
+    if (item.referenceId && TASK_ROUTE_TYPES.has(item.type)) {
+      onOpenTask?.(item.referenceId);
+    }
+  });
+  const handleMarkReadRow = useStableCallback((item: NotificationResponse) => {
+    void handleMarkRead(item);
+  });
+  const handleSnoozeRow = useStableCallback((item: NotificationResponse) => {
+    setSnoozeTarget({
+      notificationId: item.id,
+      workspaceId: item.workspaceId,
+      taskId:
+        item.referenceId && TASK_ROUTE_TYPES.has(item.type) ? item.referenceId : null,
+      taskKey: extractTaskKey(item.title, item.content),
+    });
+  });
+  const handleDeleteRow = useStableCallback(handleDelete);
+
   const filterChips: readonly { key: CenterFilterKey; label: string }[] = [
     {
       key: 'all',
@@ -570,6 +593,9 @@ export function NotificationCenterScreen({
         data={filteredItems}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.listContent}
+        initialNumToRender={10}
+        maxToRenderPerBatch={8}
+        windowSize={9}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -693,27 +719,10 @@ export function NotificationCenterScreen({
             readLabel={t('inbox.center.swipeRead')}
             snoozeLabel={t('inbox.center.swipeSnooze')}
             deleteLabel={t('inbox.center.swipeDelete')}
-            onPress={() => {
-              if (!item.isRead) {
-                void handleMarkRead(item);
-              }
-              if (item.referenceId && TASK_ROUTE_TYPES.has(item.type)) {
-                onOpenTask?.(item.referenceId);
-              }
-            }}
-            onMarkRead={() => void handleMarkRead(item)}
-            onSnooze={() =>
-              setSnoozeTarget({
-                notificationId: item.id,
-                workspaceId: item.workspaceId,
-                taskId:
-                  item.referenceId && TASK_ROUTE_TYPES.has(item.type)
-                    ? item.referenceId
-                    : null,
-                taskKey: extractTaskKey(item.title, item.content),
-              })
-            }
-            onDelete={() => void handleDelete(item)}
+            onPress={handlePressRow}
+            onMarkRead={handleMarkReadRow}
+            onSnooze={handleSnoozeRow}
+            onDelete={handleDeleteRow}
           />
         )}
         ListEmptyComponent={

@@ -1,8 +1,9 @@
 import * as Clipboard from 'expo-clipboard';
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
-import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { AppText, Button, Icon, type IconName } from '@/components/ui';
+import { Pressable } from '@/components/ui/pressable';
 import { useOfflineCopy, type ProblemCardKind } from '@/i18n/offline-copy';
 import { ApiError } from '@/lib/problem-detail';
 import { RADIUS, SPACING, useDevFlowTheme, type DevFlowColors } from '@/theme';

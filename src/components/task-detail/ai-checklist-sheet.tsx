@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { AiProposalStatus } from '@/components/ai-chat/ai-proposal-status';
 import { BottomSheetShell } from '@/components/molecules';
 import { AppText, Button, Icon, InputField } from '@/components/ui';
+import { Pressable } from '@/components/ui/pressable';
 import { useAiToolsCopy } from '@/i18n/ai-tools-copy';
 import { requestChecklistProposal, saveReviewedChecklist, useAiProposal } from '@/lib/ai-tools-api';
 import { getErrorMessage } from '@/lib/error-messages';

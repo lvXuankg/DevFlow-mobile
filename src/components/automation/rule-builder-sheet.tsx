@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import {
   validateRuleForm,
@@ -15,6 +15,7 @@ import {
   InputField,
   ToggleSwitch,
 } from '@/components/ui';
+import { Pressable } from '@/components/ui/pressable';
 import { useAgileCopy } from '@/i18n/agile-copy';
 import { useDevFlowTheme } from '@/theme';
 import { RADIUS, SPACING } from '@/theme/tokens';

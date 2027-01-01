@@ -2,7 +2,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -26,6 +25,8 @@ import {
   TopAppBar,
 } from '@/components/molecules';
 import { AppText, Badge, Button, Icon } from '@/components/ui';
+import { Pressable } from '@/components/ui/pressable';
+import { usePullRefresh } from '@/hooks/use-pull-refresh';
 import { resolveAgileErrorMessage, useAgileCopy } from '@/i18n/agile-copy';
 import { useEnumLabels } from '@/i18n/enum-labels';
 import { agileApi } from '@/lib/agile-api';
@@ -359,6 +360,11 @@ export function PlanningScreen({ boardId }: PlanningScreenProps) {
     [activeSprint, plannedSprints],
   );
 
+  const pullRefresh = usePullRefresh(isRefreshing, () => {
+    void sprintsQuery.refetch();
+    void backlogQuery.refetch();
+  });
+
   if (!effectiveBoardId) {
     return (
       <View style={[styles.root, { backgroundColor: colors.bgCanvas }]}>
@@ -414,11 +420,8 @@ export function PlanningScreen({ boardId }: PlanningScreenProps) {
         ]}
         refreshControl={
           <RefreshControl
-            refreshing={isRefreshing}
-            onRefresh={() => {
-              void sprintsQuery.refetch();
-              void backlogQuery.refetch();
-            }}
+            refreshing={pullRefresh.refreshing}
+            onRefresh={pullRefresh.onRefresh}
             tintColor={colors.brandPrimary}
           />
         }>

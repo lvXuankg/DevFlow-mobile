@@ -32,46 +32,12 @@ import type {
 } from '@/types/agile';
 import type { BoardResponse } from '@/types/board';
 
-jest.mock('react-native-gesture-handler', () => {
-  const { View } = require('react-native');
-  const makeChain = () => {
-    const chain: Record<string, (...args: unknown[]) => unknown> = {};
-    const self = () => chain;
-    chain.enabled = self;
-    chain.activeOffsetY = self;
-    chain.failOffsetX = self;
-    chain.onBegin = self;
-    chain.onUpdate = self;
-    chain.onEnd = self;
-    chain.onFinalize = self;
-    return chain;
-  };
-  return {
-    GestureHandlerRootView: View,
-    GestureDetector: ({ children }: { children?: ReactNode }) => children ?? null,
-    Gesture: {
-      Pan: () => makeChain(),
-      Tap: () => ({
-        onStart: () => ({}),
-        onEnd: () => ({}),
-      }),
-    },
-    Directions: {},
-    State: {},
-    PanGestureHandler: View,
-    TapGestureHandler: View,
-    LongPressGestureHandler: View,
-    ScrollView: View,
-    FlatList: View,
-    TouchableOpacity: View,
-  };
-});
-
 jest.mock('expo-router', () => ({
   ...jest.requireActual<typeof import('expo-router')>('expo-router'),
   useRouter: () => ({
     push: jest.fn(),
     replace: jest.fn(),
+    dismissTo: jest.fn(),
     back: jest.fn(),
   }),
   useLocalSearchParams: () => ({}),

@@ -30,6 +30,11 @@ export {
   type NotificationCardType,
 } from './notification-card';
 export {
+  resolveSwipeStep,
+  SwipeNavigator,
+  type SwipeNavigatorProps,
+} from './swipe-navigator';
+export {
   SyncBanner,
   type SyncBannerProps,
   type SyncBannerState,

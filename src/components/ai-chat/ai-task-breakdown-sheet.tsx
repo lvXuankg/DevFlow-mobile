@@ -1,12 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import {
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  TextInput,
-  View,
-} from 'react-native';
+import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { ProposalChecklistNotice } from '@/components/ai-chat/proposal-checklist-notice';
 import { BottomSheetShell } from '@/components/molecules';
@@ -17,6 +11,7 @@ import {
   Icon,
   InputField,
 } from '@/components/ui';
+import { Pressable } from '@/components/ui/pressable';
 import { useDiscoveryAiCopy } from '@/i18n/discovery-ai-copy';
 import {
   createConfirmedProposalTask,

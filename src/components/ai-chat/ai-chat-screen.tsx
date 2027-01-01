@@ -3,7 +3,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
-  Pressable,
   ScrollView,
   StyleSheet,
   TextInput,
@@ -24,6 +23,7 @@ import {
   Button,
   Icon,
 } from '@/components/ui';
+import { Pressable } from '@/components/ui/pressable';
 import { useDockedBottomPadding } from '@/hooks/use-keyboard-bottom-inset';
 import { useDiscoveryAiCopy } from '@/i18n/discovery-ai-copy';
 import {

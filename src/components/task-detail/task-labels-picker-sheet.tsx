@@ -1,10 +1,11 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { BottomSheetShell } from '@/components/molecules';
 import { AppText, Button, Icon, InputField } from '@/components/ui';
+import { Pressable } from '@/components/ui/pressable';
 import { boardApi } from '@/lib/board-api';
 import { getErrorMessage } from '@/lib/error-messages';
 import { queryKeys } from '@/lib/query-keys';

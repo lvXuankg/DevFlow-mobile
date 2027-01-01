@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { BottomSheetShell } from '@/components/molecules';
 import { AppText, Button, InputField } from '@/components/ui';
+import { Pressable } from '@/components/ui/pressable';
 import { useAgileCopy } from '@/i18n/agile-copy';
 import { useDevFlowTheme } from '@/theme';
 import { RADIUS, SPACING } from '@/theme/tokens';

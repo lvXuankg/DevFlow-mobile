@@ -1,13 +1,13 @@
 import * as Haptics from 'expo-haptics';
-import { useCallback, useEffect, useRef, type ComponentRef } from 'react';
+import { memo, useCallback, useEffect, useRef, type ComponentRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   FlatList,
-  Pressable,
   ScrollView,
   StyleSheet,
   useWindowDimensions,
   View,
+  type LayoutChangeEvent,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native';
@@ -27,6 +27,8 @@ import {
   Icon,
   type BadgeTone,
 } from '@/components/ui';
+import { Pressable } from '@/components/ui/pressable';
+import { useStableCallback } from '@/hooks/use-stable-callback';
 import { useShellCopy, type ShellCopy } from '@/i18n/shell-copy';
 import { buildAssigneeAvatars } from '@/lib/assignee-avatars';
 import { isTaskOverdue } from '@/lib/board-filters';
@@ -47,6 +49,9 @@ import type { WorkspaceMemberSummary } from '@/types/task';
 
 export const KANBAN_COLUMN_GAP = 12;
 export const KANBAN_COLUMN_WIDTH_RATIO = 0.88;
+
+const PILL_HIT_SLOP = { top: 6, bottom: 6 };
+const NO_TASKS: readonly TaskListItem[] = [];
 
 export interface KanbanBoardViewProps {
   boardId: string;
@@ -184,6 +189,283 @@ function mapGitBadges(
   return { pullRequest, ciStatus };
 }
 
+interface KanbanTaskCardProps {
+  task: TaskListItem;
+  membersById: Readonly<Record<string, WorkspaceMemberSummary>>;
+  gitSummary: GitCiTaskSummary | undefined;
+  currentUserId: string | null;
+  onOpenTask: (taskId: string) => void;
+  onLongPressTask: (task: TaskListItem) => void;
+  testID: string;
+}
+
+/** Memoized so paging, refreshing or changing column only renders the cards that changed. */
+const KanbanTaskCard = memo(function KanbanTaskCard({
+  task,
+  membersById,
+  gitSummary,
+  currentUserId,
+  onOpenTask,
+  onLongPressTask,
+  testID,
+}: KanbanTaskCardProps) {
+  const { t } = useTranslation();
+  const shellCopy = useShellCopy();
+
+  const priorityMeta = mapUrgency(task.priority);
+  const priorityLabelKey =
+    task.priority === 'URGENT'
+      ? 'taskDetail.priority.urgent'
+      : task.priority === 'HIGH'
+        ? 'taskDetail.priority.high'
+        : task.priority === 'LOW'
+          ? 'taskDetail.priority.low'
+          : 'taskDetail.priority.medium';
+
+  const labels: TaskCardLabel[] = task.labels.slice(0, 3).map((label) => ({
+    id: label.id,
+    label: label.name,
+    tone: mapLabelTone(label.color),
+  }));
+
+  const assignees = buildAssigneeAvatars(
+    task,
+    (userId) => membersById[userId],
+    (member) =>
+      member.userId === currentUserId
+        ? `${member.fullName} ${t('taskDetail.assigneePicker.meSuffix')}`
+        : member.fullName,
+  );
+
+  const overdue = isTaskOverdue(task);
+  const formattedDue = formatDueDayMonth(task.dueDate);
+  const dueDateLabel = formattedDue
+    ? overdue
+      ? `${formattedDue} · ${t('taskDetail.overdueTag')}`
+      : formattedDue
+    : undefined;
+
+  const { pullRequest, ciStatus } = mapGitBadges(gitSummary, shellCopy);
+
+  const handleLongPress = () => {
+    if (process.env.EXPO_OS !== 'web') {
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    }
+    onLongPressTask(task);
+  };
+
+  return (
+    <TaskCard
+      taskKey={task.taskKey}
+      title={task.title}
+      urgency={priorityMeta.urgency}
+      priorityLabel={t(priorityLabelKey)}
+      priorityTone={priorityMeta.tone}
+      storyPoints={task.storyPoints ?? undefined}
+      isBlocked={task.blocked}
+      blockedLabel={t('taskDetail.blocked')}
+      labels={labels.length > 0 ? labels : undefined}
+      assignees={assignees}
+      checklist={
+        task.checklistTotal > 0
+          ? { completed: task.checklistCompleted, total: task.checklistTotal }
+          : undefined
+      }
+      dueDateLabel={dueDateLabel}
+      isOverdue={overdue}
+      pullRequest={pullRequest}
+      ciStatus={ciStatus}
+      onPress={() => onOpenTask(task.id)}
+      onLongPress={handleLongPress}
+      testID={testID}
+    />
+  );
+});
+
+interface KanbanColumnProps {
+  column: ColumnResponse;
+  index: number;
+  width: number;
+  tasks: readonly TaskListItem[];
+  totalCount: number;
+  loadedCount: number;
+  hasMore: boolean;
+  loadingMore: boolean;
+  membersById: Readonly<Record<string, WorkspaceMemberSummary>>;
+  gitSummariesByTaskId: Readonly<Record<string, GitCiTaskSummary>>;
+  currentUserId: string | null;
+  isInteractive: boolean;
+  refreshing: boolean;
+  onRefresh?: () => void;
+  onLoadMore: (columnId: string) => void;
+  onOpenTask: (taskId: string) => void;
+  onLongPressTask: (task: TaskListItem) => void;
+  onOpenColumnSettings: (column: ColumnResponse, index: number) => void;
+  onQuickAddTask: (columnId: string) => void;
+  prefix: string;
+}
+
+const KanbanColumn = memo(function KanbanColumn({
+  column,
+  index,
+  width,
+  tasks,
+  totalCount,
+  loadedCount,
+  hasMore,
+  loadingMore,
+  membersById,
+  gitSummariesByTaskId,
+  currentUserId,
+  isInteractive,
+  refreshing,
+  onRefresh,
+  onLoadMore,
+  onOpenTask,
+  onLongPressTask,
+  onOpenColumnSettings,
+  onQuickAddTask,
+  prefix,
+}: KanbanColumnProps) {
+  const { colors } = useDevFlowTheme();
+  const { t } = useTranslation();
+  const insets = useSafeAreaInsets();
+
+  const bottomScrollPadding = Math.max(insets.bottom, SPACING.lg) + 84;
+  const remainingCount = Math.max(1, totalCount - loadedCount);
+  const isWipExceeded = column.wipLimit !== null && totalCount > column.wipLimit;
+  const countBadgeLabel =
+    column.wipLimit !== null
+      ? t('board.wipCount', { count: totalCount, limit: column.wipLimit })
+      : String(totalCount);
+
+  const renderTask = useCallback(
+    ({ item }: { item: TaskListItem }) => (
+      <KanbanTaskCard
+        task={item}
+        membersById={membersById}
+        gitSummary={gitSummariesByTaskId[item.id]}
+        currentUserId={currentUserId}
+        onOpenTask={onOpenTask}
+        onLongPressTask={onLongPressTask}
+        testID={`${prefix}-card-${item.taskKey}`}
+      />
+    ),
+    [currentUserId, gitSummariesByTaskId, membersById, onLongPressTask, onOpenTask, prefix],
+  );
+
+  return (
+    <View
+      testID={`${prefix}-column-${column.id}`}
+      style={[
+        styles.columnCard,
+        {
+          width,
+          backgroundColor: colors.bgSurfaceColumn,
+          borderColor: isWipExceeded ? colors.warningFg : colors.borderSubtle,
+        },
+      ]}>
+      <View style={styles.columnHeader}>
+        <View style={styles.columnTitleGroup}>
+          <View
+            style={[
+              styles.statusDot,
+              { backgroundColor: colors[getStatusColorKey(column.statusCategory)] },
+            ]}
+          />
+          <AppText
+            variant="headingSmall"
+            tone="primary"
+            numberOfLines={1}
+            style={styles.columnTitle}>
+            {column.name}
+          </AppText>
+          <Badge
+            label={countBadgeLabel}
+            tone={isWipExceeded ? 'warning' : 'neutral'}
+            size="sm"
+            icon={isWipExceeded ? 'AlertTriangle' : undefined}
+            testID={`${prefix}-column-wip-${column.id}`}
+          />
+        </View>
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${t('board.columnEdit.title')} ${column.name}`}
+          onPress={() => onOpenColumnSettings(column, index)}
+          hitSlop={6}
+          testID={`${prefix}-column-settings-${column.id}`}
+          style={({ pressed }) => [
+            styles.settingsButton,
+            pressed ? { backgroundColor: colors.bgSurfaceInteractive } : null,
+          ]}>
+          <Icon name="Settings" size={19} color={colors.textMuted} />
+        </Pressable>
+      </View>
+
+      <FlatList
+        data={tasks}
+        keyExtractor={getItemId}
+        initialNumToRender={6}
+        maxToRenderPerBatch={6}
+        windowSize={7}
+        nestedScrollEnabled
+        renderItem={renderTask}
+        ItemSeparatorComponent={ColumnItemSeparator}
+        showsVerticalScrollIndicator={false}
+        refreshing={refreshing}
+        onRefresh={onRefresh}
+        contentContainerStyle={[
+          styles.columnListContent,
+          { paddingBottom: bottomScrollPadding },
+        ]}
+        ListEmptyComponent={
+          <View
+            style={[
+              styles.emptyColumnBox,
+              {
+                backgroundColor: colors.bgSurface,
+                borderColor: colors.borderSubtle,
+              },
+            ]}>
+            <AppText variant="bodySmall" tone="muted" align="center">
+              {t('common.empty')}
+            </AppText>
+          </View>
+        }
+        ListFooterComponent={
+          <View style={styles.columnFooter}>
+            {hasMore ? (
+              <Button
+                label={t('board.loadMoreTasks', { count: remainingCount })}
+                variant="secondary"
+                size="md"
+                fullWidth
+                loading={loadingMore}
+                disabled={loadingMore}
+                onPress={() => onLoadMore(column.id)}
+                testID={`${prefix}-load-more-${column.id}`}
+              />
+            ) : null}
+
+            {isInteractive ? (
+              <Button
+                label={t('board.addTaskButton')}
+                variant="primary"
+                size="md"
+                leftIcon="Plus"
+                fullWidth
+                onPress={() => onQuickAddTask(column.id)}
+                testID={`${prefix}-add-task-${column.id}`}
+              />
+            ) : null}
+          </View>
+        }
+      />
+    </View>
+  );
+});
+
 export function KanbanBoardView({
   columns,
   tasksByColumnId,
@@ -210,12 +492,11 @@ export function KanbanBoardView({
 }: KanbanBoardViewProps) {
   const { colors } = useDevFlowTheme();
   const { t } = useTranslation();
-  const shellCopy = useShellCopy();
-  const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
 
   const horizontalListRef = useRef<FlatList<ColumnResponse>>(null);
   const pillScrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const pillLayouts = useRef(new Map<string, { x: number; width: number }>());
 
   const columnWidth = Math.max(240, Math.round(windowWidth * KANBAN_COLUMN_WIDTH_RATIO));
   const snapInterval = columnWidth + KANBAN_COLUMN_GAP;
@@ -223,271 +504,130 @@ export function KanbanBoardView({
     0,
     Math.min(Math.max(0, columns.length - 1), activeColumnIndex),
   );
+  const activeColumnId = columns[clampedActiveIndex]?.id;
 
+  /** Where the list was last sent, by a swipe, a pill or the effect below. */
+  const settledAt = useRef({ index: 0, snapInterval });
+
+  // Only jump when the position changed from outside or the width did. Re-scrolling after every
+  // swipe cuts its animation short.
   useEffect(() => {
     if (columns.length === 0) {
       return;
     }
-    const targetOffset = clampedActiveIndex * snapInterval;
+    const settled = settledAt.current;
+    if (settled.index === clampedActiveIndex && settled.snapInterval === snapInterval) {
+      return;
+    }
+    settledAt.current = { index: clampedActiveIndex, snapInterval };
     horizontalListRef.current?.scrollToOffset({
-      offset: targetOffset,
+      offset: clampedActiveIndex * snapInterval,
       animated: false,
     });
   }, [columns.length, clampedActiveIndex, snapInterval]);
 
-  const handleSelectColumnPill = useCallback(
-    (index: number) => {
-      if (index !== clampedActiveIndex && process.env.EXPO_OS !== 'web') {
-        void Haptics.selectionAsync().catch(() => {});
-      }
-      onActiveColumnIndexChange(index);
-      horizontalListRef.current?.scrollToOffset({
-        offset: index * snapInterval,
+  // Keep the active pill in the middle of the strip, whichever way the column was reached.
+  useEffect(() => {
+    const layout = activeColumnId ? pillLayouts.current.get(activeColumnId) : undefined;
+    if (layout) {
+      pillScrollRef.current?.scrollTo({
+        x: Math.max(0, layout.x + layout.width / 2 - windowWidth / 2),
         animated: true,
       });
-    },
-    [clampedActiveIndex, onActiveColumnIndexChange, snapInterval],
-  );
+    }
+  }, [activeColumnId, windowWidth]);
 
-  const handleHorizontalScrollEnd = useCallback(
-    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-      if (columns.length === 0) {
-        return;
-      }
-      const offsetX = event.nativeEvent.contentOffset.x;
-      const nextIndex = Math.max(
-        0,
-        Math.min(columns.length - 1, Math.round(offsetX / snapInterval)),
-      );
-      if (nextIndex !== clampedActiveIndex) {
-        onActiveColumnIndexChange(nextIndex);
-        pillScrollRef.current?.scrollTo({
-          x: Math.max(0, nextIndex * 100 - 40),
-          animated: true,
-        });
-      }
-    },
-    [clampedActiveIndex, columns.length, onActiveColumnIndexChange, snapInterval],
-  );
+  const handleSelectColumnPill = (index: number) => {
+    if (index !== clampedActiveIndex && process.env.EXPO_OS !== 'web') {
+      void Haptics.selectionAsync().catch(() => {});
+    }
+    settledAt.current = { index, snapInterval };
+    onActiveColumnIndexChange(index);
+    horizontalListRef.current?.scrollToOffset({
+      offset: index * snapInterval,
+      animated: true,
+    });
+  };
 
-  const handleCardLongPress = useCallback(
-    (task: TaskListItem) => {
-      if (process.env.EXPO_OS !== 'web') {
-        void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
-      }
-      onLongPressTask(task);
-    },
-    [onLongPressTask],
-  );
+  const handleHorizontalScrollEnd = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    if (columns.length === 0) {
+      return;
+    }
+    const nextIndex = Math.max(
+      0,
+      Math.min(
+        columns.length - 1,
+        Math.round(event.nativeEvent.contentOffset.x / snapInterval),
+      ),
+    );
+    settledAt.current = { index: nextIndex, snapInterval };
+    if (nextIndex !== clampedActiveIndex) {
+      onActiveColumnIndexChange(nextIndex);
+    }
+  };
+
+  const handlePillLayout = (columnId: string, event: LayoutChangeEvent) => {
+    const { x, width } = event.nativeEvent.layout;
+    pillLayouts.current.set(columnId, { x, width });
+  };
 
   const isInteractive = !readOnly && !offline;
-  const bottomScrollPadding = Math.max(insets.bottom, SPACING.lg) + 84;
   const prefix = testID ?? 'kanban-board-view';
 
-  const renderTaskCard = useCallback(
-    (item: TaskListItem) => {
-      const priorityMeta = mapUrgency(item.priority);
-      const priorityLabelKey =
-        item.priority === 'URGENT'
-          ? 'taskDetail.priority.urgent'
-          : item.priority === 'HIGH'
-            ? 'taskDetail.priority.high'
-            : item.priority === 'LOW'
-              ? 'taskDetail.priority.low'
-              : 'taskDetail.priority.medium';
-
-      const labels: TaskCardLabel[] = item.labels.slice(0, 3).map((label) => ({
-        id: label.id,
-        label: label.name,
-        tone: mapLabelTone(label.color),
-      }));
-
-      const assignees = buildAssigneeAvatars(
-        item,
-        (userId) => membersById[userId],
-        (member) =>
-          member.userId === currentUserId
-            ? `${member.fullName} ${t('taskDetail.assigneePicker.meSuffix')}`
-            : member.fullName,
-      );
-
-      const overdue = isTaskOverdue(item);
-      const formattedDue = formatDueDayMonth(item.dueDate);
-      const dueDateLabel = formattedDue
-        ? overdue
-          ? `${formattedDue} · ${t('taskDetail.overdueTag')}`
-          : formattedDue
-        : undefined;
-
-      const { pullRequest, ciStatus } = mapGitBadges(gitSummariesByTaskId[item.id], shellCopy);
-
-      return (
-        <TaskCard
-          taskKey={item.taskKey}
-          title={item.title}
-          urgency={priorityMeta.urgency}
-          priorityLabel={t(priorityLabelKey)}
-          priorityTone={priorityMeta.tone}
-          storyPoints={item.storyPoints ?? undefined}
-          isBlocked={item.blocked}
-          blockedLabel={t('taskDetail.blocked')}
-          labels={labels.length > 0 ? labels : undefined}
-          assignees={assignees}
-          checklist={
-            item.checklistTotal > 0
-              ? { completed: item.checklistCompleted, total: item.checklistTotal }
-              : undefined
-          }
-          dueDateLabel={dueDateLabel}
-          isOverdue={overdue}
-          pullRequest={pullRequest}
-          ciStatus={ciStatus}
-          onPress={() => onOpenTask(item.id)}
-          onLongPress={() => handleCardLongPress(item)}
-          testID={`${prefix}-card-${item.taskKey}`}
-        />
-      );
-    },
-    [currentUserId, gitSummariesByTaskId, handleCardLongPress, membersById, onOpenTask, prefix, shellCopy, t],
-  );
+  const openTask = useStableCallback(onOpenTask);
+  const longPressTask = useStableCallback(onLongPressTask);
+  const openColumnSettings = useStableCallback(onOpenColumnSettings);
+  const loadMore = useStableCallback(onLoadMore);
+  const quickAddTask = useStableCallback(onQuickAddTask);
+  const refresh = useStableCallback(() => onRefresh?.());
+  const canRefresh = Boolean(onRefresh);
 
   const renderColumn = useCallback(
     ({ item: column, index }: { item: ColumnResponse; index: number }) => {
-      const tasks = tasksByColumnId[column.id] ?? [];
-      const totalCount = totalCountByColumnId[column.id] ?? tasks.length;
-      const loadedCount = loadedCountByColumnId?.[column.id] ?? tasks.length;
-      const hasMore = Boolean(hasMoreByColumnId[column.id]);
-      const loadingMore = Boolean(loadingMoreByColumnId[column.id]);
-      const remainingCount = Math.max(1, totalCount - loadedCount);
-      const isWipExceeded =
-        column.wipLimit !== null && totalCount > column.wipLimit;
-      const countBadgeLabel =
-        column.wipLimit !== null
-          ? t('board.wipCount', { count: totalCount, limit: column.wipLimit })
-          : String(totalCount);
-
+      const tasks = tasksByColumnId[column.id] ?? NO_TASKS;
       return (
-        <View
-          testID={`${prefix}-column-${column.id}`}
-          style={[
-            styles.columnCard,
-            {
-              width: columnWidth,
-              backgroundColor: colors.bgSurfaceColumn,
-              borderColor: isWipExceeded ? colors.warningFg : colors.borderSubtle,
-            },
-          ]}>
-          <View style={styles.columnHeader}>
-            <View style={styles.columnTitleGroup}>
-              <View
-                style={[
-                  styles.statusDot,
-                  { backgroundColor: colors[getStatusColorKey(column.statusCategory)] },
-                ]}
-              />
-              <AppText
-                variant="headingSmall"
-                tone="primary"
-                numberOfLines={1}
-                style={styles.columnTitle}>
-                {column.name}
-              </AppText>
-              <Badge
-                label={countBadgeLabel}
-                tone={isWipExceeded ? 'warning' : 'neutral'}
-                size="sm"
-                icon={isWipExceeded ? 'AlertTriangle' : undefined}
-                testID={`${prefix}-column-wip-${column.id}`}
-              />
-            </View>
-
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`${t('board.columnEdit.title')} ${column.name}`}
-              onPress={() => onOpenColumnSettings(column, index)}
-              testID={`${prefix}-column-settings-${column.id}`}
-              style={({ pressed }) => [
-                styles.settingsButton,
-                pressed ? { backgroundColor: colors.bgSurfaceInteractive } : null,
-              ]}>
-              <Icon name="Settings" size={19} color={colors.textMuted} />
-            </Pressable>
-          </View>
-
-          <FlatList
-            data={tasks}
-            keyExtractor={(task) => task.id}
-            renderItem={({ item }) => renderTaskCard(item)}
-            ItemSeparatorComponent={ColumnItemSeparator}
-            showsVerticalScrollIndicator={false}
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-            contentContainerStyle={[
-              styles.columnListContent,
-              { paddingBottom: bottomScrollPadding },
-            ]}
-            ListEmptyComponent={
-              <View
-                style={[
-                  styles.emptyColumnBox,
-                  {
-                    backgroundColor: colors.bgSurface,
-                    borderColor: colors.borderSubtle,
-                  },
-                ]}>
-                <AppText variant="bodySmall" tone="muted" align="center">
-                  {t('common.empty')}
-                </AppText>
-              </View>
-            }
-            ListFooterComponent={
-              <View style={styles.columnFooter}>
-                {hasMore ? (
-                  <Button
-                    label={t('board.loadMoreTasks', { count: remainingCount })}
-                    variant="secondary"
-                    size="md"
-                    fullWidth
-                    loading={loadingMore}
-                    disabled={loadingMore}
-                    onPress={() => onLoadMore(column.id)}
-                    testID={`${prefix}-load-more-${column.id}`}
-                  />
-                ) : null}
-
-                {isInteractive ? (
-                  <Button
-                    label={t('board.addTaskButton')}
-                    variant="primary"
-                    size="md"
-                    leftIcon="Plus"
-                    fullWidth
-                    onPress={() => onQuickAddTask(column.id)}
-                    testID={`${prefix}-add-task-${column.id}`}
-                  />
-                ) : null}
-              </View>
-            }
-          />
-        </View>
+        <KanbanColumn
+          column={column}
+          index={index}
+          width={columnWidth}
+          tasks={tasks}
+          totalCount={totalCountByColumnId[column.id] ?? tasks.length}
+          loadedCount={loadedCountByColumnId?.[column.id] ?? tasks.length}
+          hasMore={Boolean(hasMoreByColumnId[column.id])}
+          loadingMore={Boolean(loadingMoreByColumnId[column.id])}
+          membersById={membersById}
+          gitSummariesByTaskId={gitSummariesByTaskId}
+          currentUserId={currentUserId}
+          isInteractive={isInteractive}
+          refreshing={refreshing}
+          onRefresh={canRefresh ? refresh : undefined}
+          onLoadMore={loadMore}
+          onOpenTask={openTask}
+          onLongPressTask={longPressTask}
+          onOpenColumnSettings={openColumnSettings}
+          onQuickAddTask={quickAddTask}
+          prefix={prefix}
+        />
       );
     },
     [
-      bottomScrollPadding,
-      colors,
+      canRefresh,
       columnWidth,
+      currentUserId,
+      gitSummariesByTaskId,
       hasMoreByColumnId,
       isInteractive,
+      loadMore,
       loadedCountByColumnId,
       loadingMoreByColumnId,
-      onLoadMore,
-      onOpenColumnSettings,
-      onQuickAddTask,
-      onRefresh,
+      longPressTask,
+      membersById,
+      openColumnSettings,
+      openTask,
       prefix,
+      quickAddTask,
+      refresh,
       refreshing,
-      renderTaskCard,
-      t,
       tasksByColumnId,
       totalCountByColumnId,
     ],
@@ -519,6 +659,8 @@ export function KanbanBoardView({
               accessibilityRole="tab"
               accessibilityLabel={`${column.name} ${countLabel}`}
               accessibilityState={{ selected: isSelected }}
+              hitSlop={PILL_HIT_SLOP}
+              onLayout={(event) => handlePillLayout(column.id, event)}
               onPress={() => handleSelectColumnPill(index)}
               testID={`${prefix}-pill-${column.id}`}
               style={({ pressed }) => [
@@ -559,6 +701,7 @@ export function KanbanBoardView({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t('board.addColumn')}
+            hitSlop={PILL_HIT_SLOP}
             onPress={onAddColumn}
             testID={`${prefix}-add-column-pill`}
             style={({ pressed }) => [
@@ -582,12 +725,17 @@ export function KanbanBoardView({
         ref={horizontalListRef}
         data={columns}
         horizontal
-        keyExtractor={(col) => col.id}
+        keyExtractor={getItemId}
         renderItem={renderColumn}
         showsHorizontalScrollIndicator={false}
         snapToInterval={snapInterval}
         snapToAlignment="start"
         decelerationRate="fast"
+        disableIntervalMomentum
+        directionalLockEnabled
+        initialNumToRender={2}
+        maxToRenderPerBatch={1}
+        windowSize={5}
         getItemLayout={(_data, index) => ({
           length: snapInterval,
           offset: snapInterval * index,
@@ -600,6 +748,10 @@ export function KanbanBoardView({
       />
     </View>
   );
+}
+
+function getItemId(item: { id: string }): string {
+  return item.id;
 }
 
 function ColumnGapSeparator() {

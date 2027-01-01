@@ -17,6 +17,8 @@ import {
   GlobalSyncBannerHost,
   GlobalUndoToastHost,
   MfaFlowHost,
+  PUSHED_STACK_OPTIONS,
+  SwipeBackLayout,
   resolveAuthGuardRedirect,
 } from '@/components/shell';
 import { clearPersistedQueryCache, offlinePersistOptions } from '@/lib/offline-cache';
@@ -61,6 +63,11 @@ function resetPhase4PerUserStores(): void {
 export const unstable_settings = {
   anchor: '(tabs)',
 };
+
+/** Board admin screens and the offline queue; modals and the tab groups keep their own gestures. */
+function isSwipeBackRoute(routeName: string): boolean {
+  return routeName.startsWith('boards/') || routeName === 'offline';
+}
 
 function RootNavigationShell({ isAppReady }: { isAppReady: boolean }) {
   const { colors } = useDevFlowTheme();
@@ -111,17 +118,25 @@ function RootNavigationShell({ isAppReady }: { isAppReady: boolean }) {
       <AppStatusBar />
       <GlobalSyncBannerHost />
       <View style={styles.stackHost}>
-        <Stack screenOptions={{ headerShown: false }}>
-          <Stack.Screen name="index" />
-          <Stack.Screen name="(auth)" />
-          <Stack.Screen name="(tabs)" />
+        <Stack
+          screenOptions={PUSHED_STACK_OPTIONS}
+          screenLayout={(props) =>
+            isSwipeBackRoute(props.route.name) ? (
+              <SwipeBackLayout {...props} />
+            ) : (
+              <>{props.children}</>
+            )
+          }>
+          <Stack.Screen name="index" options={{ animation: 'fade' }} />
+          <Stack.Screen name="(auth)" options={{ animation: 'fade' }} />
+          <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
           <Stack.Screen
             name="tasks/[taskId]"
-            options={{ presentation: 'modal' }}
+            options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
           />
           <Stack.Screen
             name="ai-chat"
-            options={{ presentation: 'modal' }}
+            options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
           />
           <Stack.Screen name="offline" />
           <Stack.Screen name="dev/error-gallery" />

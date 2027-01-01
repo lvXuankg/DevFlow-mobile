@@ -9,6 +9,7 @@ import { StateCard } from './state-card';
 import { useActiveWorkspace } from './use-active-workspace';
 import { ModalDialogShell, TopAppBar } from '@/components/molecules';
 import { AppText, Badge, Button, ToggleSwitch } from '@/components/ui';
+import { usePullRefresh } from '@/hooks/use-pull-refresh';
 import { useWorkspaceAccountCopy } from '@/i18n/workspace-account-copy';
 import { useWorkspaceAdminCopy } from '@/i18n/workspace-admin-copy';
 import { getErrorMessage } from '@/lib/error-messages';
@@ -247,6 +248,10 @@ export function ChatWebhooksScreen() {
     );
   };
 
+  const pullRefresh = usePullRefresh(webhooksQuery.isRefetching && busy === null, () => {
+    void webhooksQuery.refetch();
+  });
+
   return (
     <View style={[styles.screen, { backgroundColor: colors.bgCanvas }]}>
       <TopAppBar
@@ -258,10 +263,8 @@ export function ChatWebhooksScreen() {
       <ScrollView
         refreshControl={
           <RefreshControl
-            refreshing={webhooksQuery.isRefetching && busy === null}
-            onRefresh={() => {
-              void webhooksQuery.refetch();
-            }}
+            refreshing={pullRefresh.refreshing}
+            onRefresh={pullRefresh.onRefresh}
             tintColor={colors.brandPrimary}
           />
         }

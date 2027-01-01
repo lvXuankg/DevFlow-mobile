@@ -1,7 +1,8 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { BottomSheetShell } from '@/components/molecules';
 import { AppText, Badge, Icon } from '@/components/ui';
+import { Pressable } from '@/components/ui/pressable';
 import { useWorkspaceAccountCopy } from '@/i18n/workspace-account-copy';
 import { RADIUS, SPACING, useDevFlowTheme } from '@/theme';
 import type { WorkspaceSummary } from '@/types/auth';

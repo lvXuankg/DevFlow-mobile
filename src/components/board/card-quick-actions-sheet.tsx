@@ -1,8 +1,9 @@
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { BottomSheetShell } from '@/components/molecules';
 import { AppText, Icon, type IconName } from '@/components/ui';
+import { Pressable } from '@/components/ui/pressable';
 import { readAssigneeIds } from '@/lib/assignees';
 import { RADIUS, SPACING, useDevFlowTheme } from '@/theme';
 import type { CardQuickActionsSheetProps } from '@/types/phase3-contracts';

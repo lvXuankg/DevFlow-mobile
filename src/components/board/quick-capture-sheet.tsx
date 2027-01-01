@@ -1,11 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { ApiErrorCard, hasMutationProblemCard } from '@/components/error/api-error-card';
 import { BottomSheetShell } from '@/components/molecules';
 import { AppText, Avatar, Button, InputField } from '@/components/ui';
+import { Pressable } from '@/components/ui/pressable';
 import { addAssigneeId } from '@/lib/assignees';
 import { getErrorMessage } from '@/lib/error-messages';
 import { ApiError } from '@/lib/problem-detail';

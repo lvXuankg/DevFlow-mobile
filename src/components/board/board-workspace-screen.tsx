@@ -4,19 +4,20 @@ import {
   useQuery,
   useQueryClient,
   type QueryKey,
+  type UseQueryResult,
 } from '@tanstack/react-query';
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
-  Pressable,
   ScrollView,
   StyleSheet,
   TextInput,
   View,
 } from 'react-native';
+import Animated, { FadeInUp, FadeOutUp } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BoardCalendarView } from '@/components/board/board-calendar-view';
@@ -38,6 +39,7 @@ import { QuickCaptureSheet } from '@/components/board/quick-capture-sheet';
 import { ApiErrorCard } from '@/components/error/api-error-card';
 import {
   BoardSubNav,
+  SwipeNavigator,
   SyncBanner,
   TopAppBar,
   type BoardSubNavKey,
@@ -49,6 +51,7 @@ import {
   Button,
   Icon,
 } from '@/components/ui';
+import { Pressable } from '@/components/ui/pressable';
 import { authApi } from '@/lib/api-client';
 import { addAssigneeId, MAX_TASK_ASSIGNEES, readAssigneeIds } from '@/lib/assignees';
 import { boardApi } from '@/lib/board-api';
@@ -107,6 +110,19 @@ const BOARD_VIEW_MODES: readonly {
   { key: 'timeline', labelKey: 'nav.boardViews.timeline' },
   { key: 'calendar', labelKey: 'nav.boardViews.calendar' },
 ];
+
+/** Views whose content has no horizontal gesture of its own. Kanban pages columns, calendar months. */
+const SWIPEABLE_BOARD_VIEWS: readonly BoardViewMode[] = ['list', 'timeline'];
+
+interface TaskPageState {
+  data: TaskPageResponse | undefined;
+  isFetching: boolean;
+}
+
+/** Module-level so `useQueries` can reuse the combined result when no page changed. */
+function combineTaskPages(results: UseQueryResult<TaskPageResponse>[]): TaskPageState[] {
+  return results.map(({ data, isFetching }) => ({ data, isFetching }));
+}
 
 type BoardAdminDestination = Exclude<
   BoardMoreMenuDestination,
@@ -184,6 +200,10 @@ export function BoardWorkspaceScreen({
   const activeBoardId = useBoardStore((state) => state.activeBoardId);
   const activeView = useBoardStore((state) => state.activeView);
   const activeFilters = useBoardStore((state) => state.activeFilters);
+  // Filtering can lag a frame behind, so typing in the search box never stutters.
+  const deferredFilters = useDeferredValue(activeFilters);
+  // Swapping views is heavy, so the tab lights up first and the content follows.
+  const shownView = useDeferredValue(activeView);
   const activeColumnIndex = useBoardStore((state) => state.activeColumnIndex);
   const selectedTaskIds = useBoardStore((state) => state.selectedTaskIds);
   const setActiveBoard = useBoardStore((state) => state.setActiveBoard);
@@ -201,6 +221,7 @@ export function BoardWorkspaceScreen({
   const [seedingColumns, setSeedingColumns] = useState(false);
   const [restoringBoard, setRestoringBoard] = useState(false);
   const [reconnecting, setReconnecting] = useState(false);
+  const [pullRefreshing, setPullRefreshing] = useState(false);
 
   // Modal / Sheet visibility state
   const [switcherOpen, setSwitcherOpen] = useState(false);
@@ -453,6 +474,7 @@ export function BoardWorkspaceScreen({
         ),
       enabled: Boolean(isAuthenticated && effectiveBoardId),
     })),
+    combine: combineTaskPages,
   });
 
   const {
@@ -521,7 +543,7 @@ export function BoardWorkspaceScreen({
         maxLoadedPage + 1 < (totalPagesByCol[col.id] ?? 1) &&
         rawTasks.length < (totalByCol[col.id] ?? rawTasks.length);
 
-      const filtered = filterBoardTasks(rawTasks, activeFilters, {
+      const filtered = filterBoardTasks(rawTasks, deferredFilters, {
         currentUserId,
       });
       filteredByCol[col.id] = filtered;
@@ -547,7 +569,7 @@ export function BoardWorkspaceScreen({
       allLoadedTaskIds: allIds,
       allFilteredTasks: combinedFiltered,
     };
-  }, [activeFilters, boardColumnPages, columns, currentUserId, pageQuerySpecs, taskPageQueries]);
+  }, [boardColumnPages, columns, currentUserId, deferredFilters, pageQuerySpecs, taskPageQueries]);
 
   // 6. Batch Git/PR/CI enrichment (max 50 UUIDs per request, no N+1!)
   const gitSummariesQuery = useQuery({
@@ -658,6 +680,22 @@ export function BoardWorkspaceScreen({
     presenceQuery,
     queryClient,
   ]);
+
+  const handlePullToRefresh = async () => {
+    setPullRefreshing(true);
+    try {
+      await Promise.allSettled([
+        handleRefreshAll(),
+        effectiveBoardId
+          ? queryClient.invalidateQueries({
+              queryKey: queryKeys.boards.scheduleRoot(effectiveBoardId),
+            })
+          : undefined,
+      ]);
+    } finally {
+      setPullRefreshing(false);
+    }
+  };
 
   const handleReconnect = useCallback(async () => {
     setReconnecting(true);
@@ -1110,6 +1148,17 @@ export function BoardWorkspaceScreen({
     setActiveView(nextView);
   };
 
+  const shownViewIndex = BOARD_VIEW_MODES.findIndex((mode) => mode.key === shownView);
+  const handleSwipeView = (nextIndex: number) => {
+    const nextView = BOARD_VIEW_MODES[nextIndex];
+    if (nextView) {
+      handleSelectView(nextView.key);
+    }
+  };
+
+  // Refetches pause without a network, which would leave the spinner hanging.
+  const isPullRefreshing = pullRefreshing && !isOffline;
+
   const activeFilterCount = countActiveBoardFilters(activeFilters);
   const isUrgentQuickFilterActive = activeFilters.priority === 'URGENT';
   const presenceUserIds = presenceQuery.data?.activeUserIds ?? [];
@@ -1140,7 +1189,9 @@ export function BoardWorkspaceScreen({
             : 'infoFg';
 
     return (
-      <View
+      <Animated.View
+        entering={FadeInUp.duration(180)}
+        exiting={FadeOutUp.duration(140)}
         accessibilityRole="alert"
         testID="board-inline-notice"
         style={[
@@ -1157,7 +1208,7 @@ export function BoardWorkspaceScreen({
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
           <Icon name="X" size={16} color={colors[fgKey]} />
         </Pressable>
-      </View>
+      </Animated.View>
     );
   };
 
@@ -1454,89 +1505,108 @@ export function BoardWorkspaceScreen({
         </View>
 
         {/* Active Board View */}
-        {activeView === 'kanban' && effectiveBoardId ? (
-          <KanbanBoardView
-            boardId={effectiveBoardId}
-            columns={columns}
-            tasksByColumnId={tasksByColumnId}
-            totalCountByColumnId={totalCountByColumnId}
-            loadedCountByColumnId={rawLoadedCountByColumnId}
-            hasMoreByColumnId={hasMoreByColumnId}
-            loadingMoreByColumnId={loadingMoreByColumnId}
-            membersById={membersById}
-            gitSummariesByTaskId={gitSummariesByTaskId}
-            currentUserId={currentUserId}
-            activeColumnIndex={activeColumnIndex}
-            readOnly={isReadOnly}
-            offline={isOffline}
-            refreshing={boardDetailQuery.isRefetching}
-            onRefresh={() => {
-              void handleRefreshAll();
-            }}
-            onActiveColumnIndexChange={setActiveColumnIndex}
-            onLoadMore={handleLoadMore}
-            onOpenTask={onOpenTask}
-            onLongPressTask={(task) => setActionTask(task)}
-            onOpenColumnSettings={(column, index) =>
-              setColumnSheetState({ visible: true, column, index })
-            }
-            onAddColumn={() =>
-              setColumnSheetState({ visible: true, column: null, index: columns.length })
-            }
-            onQuickAddTask={(columnId) => {
-              setQuickCreateColumnId(columnId);
-              setQuickCreateOpen(true);
-            }}
-            testID="board-kanban-view"
-          />
-        ) : null}
+        <SwipeNavigator
+          index={shownViewIndex}
+          count={BOARD_VIEW_MODES.length}
+          enabled={SWIPEABLE_BOARD_VIEWS.includes(shownView)}
+          onIndexChange={handleSwipeView}
+          testID="board-view-swipe-area">
+          {shownView === 'kanban' && effectiveBoardId ? (
+            <KanbanBoardView
+              boardId={effectiveBoardId}
+              columns={columns}
+              tasksByColumnId={tasksByColumnId}
+              totalCountByColumnId={totalCountByColumnId}
+              loadedCountByColumnId={rawLoadedCountByColumnId}
+              hasMoreByColumnId={hasMoreByColumnId}
+              loadingMoreByColumnId={loadingMoreByColumnId}
+              membersById={membersById}
+              gitSummariesByTaskId={gitSummariesByTaskId}
+              currentUserId={currentUserId}
+              activeColumnIndex={activeColumnIndex}
+              readOnly={isReadOnly}
+              offline={isOffline}
+              refreshing={isPullRefreshing}
+              onRefresh={() => {
+                void handlePullToRefresh();
+              }}
+              onActiveColumnIndexChange={setActiveColumnIndex}
+              onLoadMore={handleLoadMore}
+              onOpenTask={onOpenTask}
+              onLongPressTask={(task) => setActionTask(task)}
+              onOpenColumnSettings={(column, index) =>
+                setColumnSheetState({ visible: true, column, index })
+              }
+              onAddColumn={() =>
+                setColumnSheetState({ visible: true, column: null, index: columns.length })
+              }
+              onQuickAddTask={(columnId) => {
+                setQuickCreateColumnId(columnId);
+                setQuickCreateOpen(true);
+              }}
+              testID="board-kanban-view"
+            />
+          ) : null}
 
-        {activeView === 'list' && effectiveBoardId ? (
-          <BoardListView
-            boardId={effectiveBoardId}
-            columns={columns}
-            tasks={allFilteredTasks}
-            members={members}
-            gitSummariesByTaskId={gitSummariesByTaskId}
-            readOnly={isReadOnly}
-            offline={isOffline}
-            onOpenTask={onOpenTask}
-            onOpenBulkAction={(action) => {
-              setLastBulkResult(null);
-              setBulkActionSheet(action);
-            }}
-            testID="board-list-view"
-          />
-        ) : null}
+          {shownView === 'list' && effectiveBoardId ? (
+            <BoardListView
+              boardId={effectiveBoardId}
+              columns={columns}
+              tasks={allFilteredTasks}
+              members={members}
+              gitSummariesByTaskId={gitSummariesByTaskId}
+              readOnly={isReadOnly}
+              offline={isOffline}
+              refreshing={isPullRefreshing}
+              onRefresh={() => {
+                void handlePullToRefresh();
+              }}
+              onOpenTask={onOpenTask}
+              onOpenBulkAction={(action) => {
+                setLastBulkResult(null);
+                setBulkActionSheet(action);
+              }}
+              testID="board-list-view"
+            />
+          ) : null}
 
-        {activeView === 'timeline' && effectiveBoardId ? (
-          <BoardTimelineView
-            boardId={effectiveBoardId}
-            columns={columns}
-            members={members}
-            filters={activeFilters}
-            readOnly={isReadOnly}
-            offline={isOffline}
-            onOpenTask={onOpenTask}
-            onEditSchedule={(taskId) => {
-              void handleOpenScheduleEditor(taskId);
-            }}
-            testID="board-timeline-view"
-          />
-        ) : null}
+          {shownView === 'timeline' && effectiveBoardId ? (
+            <BoardTimelineView
+              boardId={effectiveBoardId}
+              columns={columns}
+              members={members}
+              filters={deferredFilters}
+              readOnly={isReadOnly}
+              offline={isOffline}
+              refreshing={isPullRefreshing}
+              onRefresh={() => {
+                void handlePullToRefresh();
+              }}
+              onOpenTask={onOpenTask}
+              onEditSchedule={(taskId) => {
+                void handleOpenScheduleEditor(taskId);
+              }}
+              testID="board-timeline-view"
+            />
+          ) : null}
 
-        {activeView === 'calendar' && effectiveBoardId ? (
-          <BoardCalendarView
-            boardId={effectiveBoardId}
-            columns={columns}
-            members={members}
-            filters={activeFilters}
-            readOnly={isReadOnly}
-            offline={isOffline}
-            onOpenTask={onOpenTask}
-            testID="board-calendar-view"
-          />
-        ) : null}
+          {shownView === 'calendar' && effectiveBoardId ? (
+            <BoardCalendarView
+              boardId={effectiveBoardId}
+              columns={columns}
+              members={members}
+              filters={deferredFilters}
+              readOnly={isReadOnly}
+              offline={isOffline}
+              refreshing={isPullRefreshing}
+              onRefresh={() => {
+                void handlePullToRefresh();
+              }}
+              onOpenTask={onOpenTask}
+              testID="board-calendar-view"
+            />
+          ) : null}
+        </SwipeNavigator>
       </View>
     );
   };

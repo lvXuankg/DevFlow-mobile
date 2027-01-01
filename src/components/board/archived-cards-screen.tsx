@@ -2,7 +2,6 @@ import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-q
 import { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -15,7 +14,9 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { InputField } from '@/components/ui/input-field';
+import { Pressable } from '@/components/ui/pressable';
 import { AppText } from '@/components/ui/text';
+import { usePullRefresh } from '@/hooks/use-pull-refresh';
 import { useBoardAdminCopy } from '@/i18n/board-admin-copy';
 import { formatElapsedTime } from '@/i18n/formatters';
 import { boardApi } from '@/lib/board-api';
@@ -135,6 +136,8 @@ export function ArchivedCardsScreen({
   const loadError = archivedQuery.error ? resolveErrorDescriptor(archivedQuery.error) : null;
   const screenTitle = copy.archived.titleCount(totalElements);
 
+  const pullRefresh = usePullRefresh(archivedQuery.isRefetching, () => archivedQuery.refetch());
+
   if (!boardId) {
     return (
       <View style={[styles.screen, { backgroundColor: colors.bgCanvas }]} testID={testID}>
@@ -157,8 +160,8 @@ export function ArchivedCardsScreen({
         keyboardShouldPersistTaps="handled"
         refreshControl={
           <RefreshControl
-            refreshing={archivedQuery.isRefetching}
-            onRefresh={() => void archivedQuery.refetch()}
+            refreshing={pullRefresh.refreshing}
+            onRefresh={pullRefresh.onRefresh}
             tintColor={colors.brandPrimary}
           />
         }

@@ -1,14 +1,9 @@
 import * as Haptics from 'expo-haptics';
 import { useTranslation } from 'react-i18next';
-import {
-  Pressable,
-  StyleSheet,
-  View,
-  type StyleProp,
-  type ViewStyle,
-} from 'react-native';
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import '@/i18n';
+import { Pressable } from '@/components/ui/pressable';
 import { AppText } from '@/components/ui/text';
 import { useDevFlowTheme } from '@/theme/theme-provider';
 import { COMPONENT_RADIUS, FONT_FAMILIES, SPACING } from '@/theme/tokens';

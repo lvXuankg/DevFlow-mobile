@@ -3,7 +3,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ProblemDetailCard, resolveProblemCardKind } from '@/components/error/problem-detail-card';
@@ -32,6 +32,7 @@ import {
   type AttachmentUploadPhase,
 } from '@/components/task-detail/s3-attachment-uploader';
 import { AppText, Badge, Button, Icon, InputField, type BadgeTone } from '@/components/ui';
+import { Pressable } from '@/components/ui/pressable';
 import { formatBytes } from '@/i18n/formatters';
 import { translate } from '@/i18n';
 import { useAiToolsCopy } from '@/i18n/ai-tools-copy';

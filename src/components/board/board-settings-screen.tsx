@@ -17,6 +17,7 @@ import { InputField } from '@/components/ui/input-field';
 import { AppText } from '@/components/ui/text';
 import { ToggleSwitch } from '@/components/ui/toggle-switch';
 import { useDockedBottomPadding } from '@/hooks/use-keyboard-bottom-inset';
+import { usePullRefresh } from '@/hooks/use-pull-refresh';
 import { useBoardAdminCopy } from '@/i18n/board-admin-copy';
 import { boardApi } from '@/lib/board-api';
 import { subscribeToBoardRealtime } from '@/lib/board-realtime';
@@ -225,6 +226,8 @@ export function BoardSettingsScreen({
     deleteMutation.mutate();
   };
 
+  const pullRefresh = usePullRefresh(boardQuery.isRefetching, () => boardQuery.refetch());
+
   if (!boardId) {
     return (
       <View style={[styles.screen, { backgroundColor: colors.bgCanvas }]} testID={testID}>
@@ -250,8 +253,8 @@ export function BoardSettingsScreen({
           keyboardShouldPersistTaps="handled"
           refreshControl={
             <RefreshControl
-              refreshing={boardQuery.isRefetching}
-              onRefresh={() => void boardQuery.refetch()}
+              refreshing={pullRefresh.refreshing}
+              onRefresh={pullRefresh.onRefresh}
               tintColor={colors.brandPrimary}
             />
           }

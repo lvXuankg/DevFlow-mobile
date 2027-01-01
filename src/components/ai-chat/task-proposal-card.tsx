@@ -1,8 +1,9 @@
 import { useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { ProposalChecklistNotice } from '@/components/ai-chat/proposal-checklist-notice';
 import { AppText, Badge, Button, Icon } from '@/components/ui';
+import { Pressable } from '@/components/ui/pressable';
 import { useDiscoveryAiCopy } from '@/i18n/discovery-ai-copy';
 import { RADIUS, SPACING, useDevFlowTheme } from '@/theme';
 import type { ProposalTaskState } from '@/types/ai-chat';

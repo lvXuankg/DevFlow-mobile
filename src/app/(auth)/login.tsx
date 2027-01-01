@@ -2,13 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  KeyboardAvoidingView,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  View,
-} from 'react-native';
+import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import '@/i18n';
@@ -20,6 +14,7 @@ import { ProblemDetailCard } from '@/components/error/problem-detail-card';
 import { DawnHeroArtwork } from '@/components/illustrations';
 import { AppStatusBar } from '@/components/molecules';
 import { AppText, BrandMark, Button, Icon, InputField } from '@/components/ui';
+import { Pressable } from '@/components/ui/pressable';
 import { useOfflineCopy } from '@/i18n/offline-copy';
 import { authFlowApi } from '@/lib/auth-api';
 import * as env from '@/lib/env';

@@ -3,7 +3,6 @@ import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -13,6 +12,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { TopAppBar } from '@/components/molecules';
 import { AppText, Avatar, Badge, Button, Icon, InputField } from '@/components/ui';
+import { Pressable } from '@/components/ui/pressable';
+import { usePullRefresh } from '@/hooks/use-pull-refresh';
 import { useWorkspaceAccountCopy } from '@/i18n/workspace-account-copy';
 import { getErrorMessage } from '@/lib/error-messages';
 import { ApiError } from '@/lib/problem-detail';
@@ -237,6 +238,8 @@ export function MembersScreen() {
   const invitationsForbidden =
     invitationsQuery.error instanceof ApiError && invitationsQuery.error.status === 403;
 
+  const pullRefresh = usePullRefresh(membersQuery.isRefetching || invitationsQuery.isRefetching, handleRefresh);
+
   return (
     <View style={[styles.screen, { backgroundColor: colors.bgCanvas }]}>
       <TopAppBar
@@ -264,8 +267,8 @@ export function MembersScreen() {
         style={styles.flexOne}
         refreshControl={
           <RefreshControl
-            refreshing={membersQuery.isRefetching || invitationsQuery.isRefetching}
-            onRefresh={handleRefresh}
+            refreshing={pullRefresh.refreshing}
+            onRefresh={pullRefresh.onRefresh}
             tintColor={colors.brandPrimary}
           />
         }

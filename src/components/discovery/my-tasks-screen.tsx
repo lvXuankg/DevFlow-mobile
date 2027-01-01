@@ -3,7 +3,6 @@ import { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
-  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -19,6 +18,8 @@ import {
   Icon,
   type BadgeTone,
 } from '@/components/ui';
+import { Pressable } from '@/components/ui/pressable';
+import { usePullRefresh } from '@/hooks/use-pull-refresh';
 import { useDiscoveryAiCopy } from '@/i18n/discovery-ai-copy';
 import { authApi } from '@/lib/api-client';
 import {
@@ -415,6 +416,10 @@ export function MyTasksScreen({
     );
   };
 
+  const pullRefresh = usePullRefresh(myTasksQuery.isRefetching && !myTasksQuery.isFetchingNextPage, () => {
+    void myTasksQuery.refetch();
+  });
+
   return (
     <View
       testID="my-tasks-screen"
@@ -587,16 +592,17 @@ export function MyTasksScreen({
           data={visibleItems}
           keyExtractor={(item) => item.taskId}
           renderItem={renderTaskCard}
+          initialNumToRender={8}
+          maxToRenderPerBatch={6}
+          windowSize={9}
           contentContainerStyle={[
             styles.listContent,
             visibleItems.length === 0 ? styles.emptyContainer : null,
           ]}
           refreshControl={
             <RefreshControl
-              refreshing={myTasksQuery.isRefetching && !myTasksQuery.isFetchingNextPage}
-              onRefresh={() => {
-                void myTasksQuery.refetch();
-              }}
+              refreshing={pullRefresh.refreshing}
+              onRefresh={pullRefresh.onRefresh}
               tintColor={colors.brandPrimary}
             />
           }

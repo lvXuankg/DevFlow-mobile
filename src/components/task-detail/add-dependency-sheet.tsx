@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { BottomSheetShell } from '@/components/molecules/bottom-sheet-shell';
 import { AppText, Badge, Button, Icon, InputField, type BadgeTone } from '@/components/ui';
+import { Pressable } from '@/components/ui/pressable';
 import { translate } from '@/i18n';
 import { useTaskFilesCopy } from '@/i18n/task-files-copy';
 import { validateSearchQuery } from '@/lib/discovery-api';

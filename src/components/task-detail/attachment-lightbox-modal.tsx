@@ -3,13 +3,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Modal,
-  Pressable,
   StyleSheet,
   useWindowDimensions,
   View,
 } from 'react-native';
-import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, {
+  runOnJS,
   useAnimatedStyle,
   useSharedValue,
   withTiming,
@@ -20,6 +20,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ModalDialogShell } from '@/components/molecules/modal-dialog-shell';
 import { getAttachmentKindLabel, isImageAttachment } from '@/components/task-detail/s3-attachment-uploader';
 import { AppText, Badge, Button, Icon } from '@/components/ui';
+import { Pressable } from '@/components/ui/pressable';
+import { useStableCallback } from '@/hooks/use-stable-callback';
 import { formatBytes, formatShortDate } from '@/i18n/formatters';
 import { useTaskFilesCopy } from '@/i18n/task-files-copy';
 import { useLocaleStore } from '@/stores/locale-store';
@@ -47,6 +49,7 @@ export interface AttachmentLightboxModalProps {
 const MIN_ZOOM = 1;
 const MAX_ZOOM = 4;
 const DOUBLE_TAP_WINDOW_MS = 280;
+const SWIPE_CLOSE_DISTANCE = 96;
 
 function supportsPinchAndPan(): boolean {
   return (
@@ -65,6 +68,10 @@ function buildZoomGesture(
   savedTranslateX: SharedValue<number>,
   translateY: SharedValue<number>,
   savedTranslateY: SharedValue<number>,
+  frameWidth: number,
+  frameHeight: number,
+  onZoomSettled: (scale: number) => void,
+  onSwipeClose: () => void,
 ): ZoomGesture | null {
   if (!supportsPinchAndPan()) {
     return null;
@@ -76,6 +83,7 @@ function buildZoomGesture(
     .onEnd(() => {
       const clamped = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, scale.value));
       savedScale.value = clamped;
+      runOnJS(onZoomSettled)(clamped);
       if (clamped <= 1.01) {
         translateX.value = withTiming(0, { duration: 150 });
         translateY.value = withTiming(0, { duration: 150 });
@@ -87,12 +95,30 @@ function buildZoomGesture(
   const pan = Gesture.Pan()
     .onUpdate((event) => {
       if (scale.value <= 1.01) {
+        // At normal size a downward drag closes the viewer instead of panning the image.
+        translateY.value = Math.max(0, event.translationY);
         return;
       }
-      translateX.value = savedTranslateX.value + event.translationX;
-      translateY.value = savedTranslateY.value + event.translationY;
+      const maxX = (frameWidth * (scale.value - 1)) / 2;
+      const maxY = (frameHeight * (scale.value - 1)) / 2;
+      translateX.value = Math.min(
+        maxX,
+        Math.max(-maxX, savedTranslateX.value + event.translationX),
+      );
+      translateY.value = Math.min(
+        maxY,
+        Math.max(-maxY, savedTranslateY.value + event.translationY),
+      );
     })
-    .onEnd(() => {
+    .onEnd((event) => {
+      if (scale.value <= 1.01) {
+        if (event.translationY > SWIPE_CLOSE_DISTANCE) {
+          runOnJS(onSwipeClose)();
+        } else {
+          translateY.value = withTiming(0, { duration: 150 });
+        }
+        return;
+      }
       savedTranslateX.value = translateX.value;
       savedTranslateY.value = translateY.value;
     });
@@ -173,6 +199,10 @@ function AttachmentLightboxBody({
     lastTapRef.current = now;
   }, []);
 
+  const previewWidth = Math.max(240, screenWidth - SPACING.xl * 2);
+  const previewHeight = Math.max(220, Math.round(screenHeight * 0.56));
+  const closeFromSwipe = useStableCallback(onClose);
+
   const zoomGesture = useMemo<ZoomGesture | null>(
     () =>
       buildZoomGesture(
@@ -182,8 +212,22 @@ function AttachmentLightboxBody({
         savedTranslateX,
         translateY,
         savedTranslateY,
+        previewWidth,
+        previewHeight,
+        setZoomScale,
+        closeFromSwipe,
       ),
-    [savedScale, savedTranslateX, savedTranslateY, scale, translateX, translateY],
+    [
+      closeFromSwipe,
+      previewHeight,
+      previewWidth,
+      savedScale,
+      savedTranslateX,
+      savedTranslateY,
+      scale,
+      translateX,
+      translateY,
+    ],
   );
 
   const animatedImageStyle = useAnimatedStyle(() => ({
@@ -204,8 +248,6 @@ function AttachmentLightboxBody({
     uploaderName && uploaderName.trim().length > 0
       ? uploaderName.trim()
       : `${attachment.uploaderId.slice(0, 8)}…`;
-  const previewWidth = Math.max(240, screenWidth - SPACING.xl * 2);
-  const previewHeight = Math.max(220, Math.round(screenHeight * 0.56));
 
   const imageNode = (
     <Pressable
@@ -214,7 +256,8 @@ function AttachmentLightboxBody({
       accessibilityHint={copy.lightbox.zoomHint}
       onPress={handleImagePress}
       testID={`${testID}-image-surface`}
-      style={[styles.imageSurface, { width: previewWidth, height: previewHeight }]}>
+      // A function style opts out of the press dimming, which would flicker on double tap.
+      style={() => [styles.imageSurface, { width: previewWidth, height: previewHeight }]}>
       <Animated.View style={[styles.imageAnimatedFrame, animatedImageStyle]}>
         <Image
           source={{ uri: downloadUrl ?? '' }}
@@ -237,7 +280,8 @@ function AttachmentLightboxBody({
         animationType="fade"
         statusBarTranslucent
         onRequestClose={onClose}>
-        <View
+        {/* A Modal is its own native window, so the app-level gesture root does not reach it. */}
+        <GestureHandlerRootView
           accessibilityViewIsModal
           testID={testID}
           style={[
@@ -504,7 +548,7 @@ function AttachmentLightboxBody({
               />
             </View>
           </View>
-        </View>
+        </GestureHandlerRootView>
       </Modal>
 
       <ModalDialogShell

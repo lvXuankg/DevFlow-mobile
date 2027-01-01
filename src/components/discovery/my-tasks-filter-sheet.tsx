@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { BottomSheetShell } from '@/components/molecules';
 import { AppText, Button, Icon, InputField, ToggleSwitch } from '@/components/ui';
+import { Pressable } from '@/components/ui/pressable';
 import { useDiscoveryAiCopy } from '@/i18n/discovery-ai-copy';
 import { isValidIsoDateString } from '@/lib/discovery-api';
 import { createDefaultMyTasksFilters } from '@/stores/discovery-store';
