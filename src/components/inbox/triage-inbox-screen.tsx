@@ -7,14 +7,7 @@ import {
 import type { TFunction } from 'i18next';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Animated,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  View,
-} from 'react-native';
+import { Animated, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ApiErrorCard } from '@/components/error/api-error-card';
@@ -33,6 +26,7 @@ import {
 import { TopAppBar } from '@/components/molecules';
 import { useDefaultWorkspace } from '@/components/shell/use-default-workspace';
 import { AppText, Badge, Button, Icon } from '@/components/ui';
+import { Pressable } from '@/components/ui/pressable';
 import { formatElapsedTime, formatRelativeTime } from '@/i18n';
 import { discoveryApi } from '@/lib/discovery-api';
 import { gitciApi } from '@/lib/gitci-api';
@@ -926,6 +920,7 @@ export function TriageInboxScreen({
                   size="sm"
                   leftIcon="Bell"
                   onPress={onOpenNotifications}
+                  style={styles.centeredAction}
                   testID="triage-empty-notifications-button"
                 />
               </View>
@@ -1388,6 +1383,9 @@ const styles = StyleSheet.create({
   },
   skeletonStack: {
     gap: SPACING.md,
+  },
+  centeredAction: {
+    alignSelf: 'center',
   },
   stateCard: {
     borderRadius: 16,

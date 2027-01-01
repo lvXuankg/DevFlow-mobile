@@ -1,8 +1,7 @@
-import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   View,
@@ -11,10 +10,12 @@ import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
+  addLocalDays,
   buildCalendarMonthGrid,
   buildCalendarWeekGrid,
   CALENDAR_WEEKDAY_LABELS_EN,
   CALENDAR_WEEKDAY_LABELS_VI,
+  diffLocalCalendarDays,
   formatAgendaDayLabel,
   formatDateRangeLabel,
   formatLocalDateKey,
@@ -26,14 +27,15 @@ import {
   toLocalDayStart,
   type CalendarMode,
 } from '@/components/board/board-schedule-math';
+import { useBoardScheduleQuery } from '@/components/board/use-board-schedule-query';
+import { SwipeNavigator } from '@/components/molecules/swipe-navigator';
 import { TaskListRow } from '@/components/molecules/task-list-row';
 import { AppText, Badge, Button, Icon, type BadgeTone } from '@/components/ui';
+import { Pressable } from '@/components/ui/pressable';
 import { formatShortDate, getCurrentLocale } from '@/i18n';
 import { buildAssigneeAvatars } from '@/lib/assignee-avatars';
-import { boardApi } from '@/lib/board-api';
 import { filterBoardTasks, isTaskOverdue } from '@/lib/board-filters';
 import { getErrorMessage } from '@/lib/error-messages';
-import { queryKeys } from '@/lib/query-keys';
 import { COMPONENT_RADIUS, RADIUS, SPACING, useDevFlowTheme } from '@/theme';
 import type {
   ActiveBoardFilters,
@@ -44,6 +46,9 @@ import type {
 } from '@/types/board';
 import type { WorkspaceMemberSummary } from '@/types/task';
 
+/** Cards drawn at once for a day, so stepping through busy days stays quick. */
+const AGENDA_PAGE_SIZE = 12;
+
 export interface BoardCalendarViewProps {
   boardId: string;
   columns: readonly ColumnResponse[];
@@ -51,6 +56,8 @@ export interface BoardCalendarViewProps {
   filters: ActiveBoardFilters;
   readOnly?: boolean;
   offline?: boolean;
+  refreshing?: boolean;
+  onRefresh?: () => void;
   onOpenTask: (taskId: string) => void;
   testID?: string;
 }
@@ -103,11 +110,20 @@ function getTaskDotColor(
   }
 }
 
+/** A Monday. */
+const CALENDAR_EPOCH = new Date(1970, 0, 5);
+
+function isSameMonth(a: Date, b: Date): boolean {
+  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth();
+}
+
 export function BoardCalendarView({
   boardId,
   columns,
   members,
   filters,
+  refreshing = false,
+  onRefresh,
   onOpenTask,
   testID = 'board-calendar-view',
 }: BoardCalendarViewProps) {
@@ -120,6 +136,7 @@ export function BoardCalendarView({
   const [mode, setMode] = useState<CalendarMode>('month');
   const [anchorDate, setAnchorDate] = useState<Date>(today);
   const [selectedDate, setSelectedDate] = useState<Date>(today);
+  const [expandedDayKey, setExpandedDayKey] = useState<string | null>(null);
 
   const grid = useMemo(
     () =>
@@ -130,17 +147,7 @@ export function BoardCalendarView({
   );
 
   const allGridDays = useMemo(() => grid.weeks.flat(), [grid.weeks]);
-  const scheduleQuery = useQuery({
-    queryKey: queryKeys.boards.schedule(boardId, grid.fromIso, grid.toIso),
-    queryFn: ({ signal }) =>
-      boardApi.getBoardSchedule(
-        boardId,
-        { from: grid.fromIso, to: grid.toIso },
-        signal,
-      ),
-    enabled: Boolean(boardId),
-    staleTime: 30_000,
-  });
+  const scheduleQuery = useBoardScheduleQuery(boardId, grid.fromIso, grid.toIso);
 
   const columnById = useMemo(() => {
     const map = new Map<string, ColumnResponse>();
@@ -199,6 +206,16 @@ export function BoardCalendarView({
     return out.get(selectedDayKey) ?? [];
   }, [filteredTasks, selectedDate, selectedDayKey, tasksByDayKey]);
 
+  const visibleDayTasks =
+    expandedDayKey === selectedDayKey
+      ? selectedDayTasks
+      : selectedDayTasks.slice(0, AGENDA_PAGE_SIZE);
+  const hiddenTaskCount = selectedDayTasks.length - visibleDayTasks.length;
+  // "No tasks" would be a guess until the period has loaded.
+  const isDayUnknown =
+    selectedDayTasks.length === 0 &&
+    (scheduleQuery.isPending || scheduleQuery.isPlaceholderData || scheduleQuery.isError);
+
   const weekdayLabels =
     locale === 'en' ? CALENDAR_WEEKDAY_LABELS_EN : CALENDAR_WEEKDAY_LABELS_VI;
 
@@ -207,8 +224,30 @@ export function BoardCalendarView({
       ? formatMonthYearLabel(anchorDate, locale)
       : formatDateRangeLabel(grid.fromDate, grid.toDate, locale);
 
+  // Whole days, weeks or months since a fixed Monday, so a swipe moves the index by exactly one.
+  const selectedDayIndex = diffLocalCalendarDays(CALENDAR_EPOCH, selectedDate);
+  const periodIndex =
+    mode === 'month'
+      ? anchorDate.getFullYear() * 12 + anchorDate.getMonth()
+      : Math.floor(diffLocalCalendarDays(CALENDAR_EPOCH, anchorDate) / 7);
+
   const handleShift = (direction: -1 | 1) => {
-    setAnchorDate((current) => shiftCalendarAnchor(current, mode, direction));
+    const nextAnchor = shiftCalendarAnchor(anchorDate, mode, direction);
+    setAnchorDate(nextAnchor);
+    // Tasks are only loaded for the period on screen, so the agenda has to follow it.
+    if (mode === 'week') {
+      setSelectedDate(addLocalDays(selectedDate, direction * 7));
+    } else {
+      setSelectedDate(isSameMonth(nextAnchor, today) ? today : nextAnchor);
+    }
+  };
+
+  const handleSelectDay = (nextDate: Date) => {
+    setSelectedDate(nextDate);
+    const isOnScreen = allGridDays.some((cell) => isSameLocalDay(cell.date, nextDate));
+    if (!isOnScreen) {
+      setAnchorDate(nextDate);
+    }
   };
 
   const handleToday = () => {
@@ -237,10 +276,17 @@ export function BoardCalendarView({
     <ScrollView
       testID={testID}
       showsVerticalScrollIndicator={false}
-      contentContainerStyle={[
-        styles.container,
-        { paddingBottom: 32 + Math.max(insets.bottom, SPACING.md) },
-      ]}>
+      refreshControl={
+        onRefresh ? (
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={colors.brandPrimary}
+            colors={[colors.brandPrimary]}
+          />
+        ) : undefined
+      }
+      contentContainerStyle={styles.container}>
       <View style={styles.toolbarRow}>
         <View
           style={[
@@ -331,6 +377,14 @@ export function BoardCalendarView({
             {headerLabel}
           </AppText>
 
+          {scheduleQuery.isPlaceholderData ? (
+            <ActivityIndicator
+              size="small"
+              color={colors.brandPrimary}
+              testID={`${testID}-period-loading`}
+            />
+          ) : null}
+
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t('board.calendar.nextPeriod')}
@@ -347,109 +401,119 @@ export function BoardCalendarView({
           </Pressable>
         </View>
 
-        <View style={styles.weekdayRow} testID={`${testID}-weekdays`}>
-          {weekdayLabels.map((label, idx) => (
-            <View key={label} style={styles.weekdayCell}>
-              <AppText
-                variant="microCaption"
-                color={idx >= 5 ? colors.textDisabled : colors.textMuted}
-                testID={`${testID}-weekday-${idx}`}>
-                {label}
-              </AppText>
-            </View>
-          ))}
-        </View>
+        <SwipeNavigator
+          key={mode}
+          index={periodIndex}
+          count={Infinity}
+          onIndexChange={(nextIndex) => handleShift(nextIndex > periodIndex ? 1 : -1)}
+          style={[styles.swipeArea, styles.gridSwipeArea]}
+          testID={`${testID}-period-swipe-area`}>
+          <View style={styles.weekdayRow} testID={`${testID}-weekdays`}>
+            {weekdayLabels.map((label, idx) => (
+              <View key={label} style={styles.weekdayCell}>
+                <AppText
+                  variant="microCaption"
+                  color={idx >= 5 ? colors.textDisabled : colors.textMuted}
+                  testID={`${testID}-weekday-${idx}`}>
+                  {label}
+                </AppText>
+              </View>
+            ))}
+          </View>
 
-        <View style={styles.weeksStack}>
-          {grid.weeks.map((week, weekIdx) => (
-            <View
-              key={`week-${weekIdx}-${week[0]?.key ?? weekIdx}`}
-              testID={`${testID}-week-row-${weekIdx}`}
-              style={styles.weekRow}>
-              {week.map((cell) => {
-                const isSelected = isSameLocalDay(cell.date, selectedDate);
-                const dayTasks = tasksByDayKey.get(cell.key) ?? [];
-                const visibleDots = dayTasks.slice(0, 3);
-                const overflowCount = Math.max(0, dayTasks.length - 3);
+          <View style={styles.weeksStack}>
+            {grid.weeks.map((week, weekIdx) => (
+              <View
+                key={`week-${weekIdx}-${week[0]?.key ?? weekIdx}`}
+                testID={`${testID}-week-row-${weekIdx}`}
+                style={styles.weekRow}>
+                {week.map((cell) => {
+                  const isSelected = isSameLocalDay(cell.date, selectedDate);
+                  const dayTasks = tasksByDayKey.get(cell.key) ?? [];
+                  const visibleDots = dayTasks.slice(0, 3);
+                  const overflowCount = Math.max(0, dayTasks.length - 3);
 
-                return (
-                  <Pressable
-                    key={cell.key}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${cell.key}, ${dayTasks.length}`}
-                    accessibilityState={{ selected: isSelected }}
-                    onPress={() => setSelectedDate(cell.date)}
-                    testID={`${testID}-day-${cell.key}`}
-                    style={[
-                      styles.dayCell,
-                      {
-                        backgroundColor: isSelected
-                          ? colors.brandPrimarySubtle
-                          : 'transparent',
-                        borderColor: isSelected
-                          ? colors.brandPrimary
-                          : cell.isToday
-                            ? colors.borderStrong
-                            : 'transparent',
-                        opacity: mode === 'month' && !cell.inCurrentMonth ? 0.42 : 1,
-                      },
-                    ]}>
-                    <View
+                  return (
+                    <Pressable
+                      key={cell.key}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${cell.key}, ${dayTasks.length}`}
+                      accessibilityState={{ selected: isSelected }}
+                      onPress={() => handleSelectDay(cell.date)}
+                      testID={`${testID}-day-${cell.key}`}
                       style={[
-                        styles.dayNumberCircle,
-                        cell.isToday && !isSelected
-                          ? {
-                              backgroundColor: colors.bgSurfaceInteractive,
-                              borderColor: colors.brandPrimary,
-                              borderWidth: 1,
-                            }
-                          : isSelected
-                            ? { backgroundColor: colors.brandPrimary }
-                            : null,
-                      ]}>
-                      <AppText
-                        variant="labelSmall"
-                        color={
-                          isSelected
-                            ? colors.textOnBrand
+                        styles.dayCell,
+                        {
+                          backgroundColor: isSelected
+                            ? colors.brandPrimarySubtle
+                            : 'transparent',
+                          borderColor: isSelected
+                            ? colors.brandPrimary
                             : cell.isToday
-                              ? colors.brandPrimary
-                              : cell.isWeekend
-                                ? colors.textMuted
-                                : colors.textPrimary
-                        }
-                        style={styles.tabularText}>
-                        {cell.dayOfMonth}
-                      </AppText>
-                    </View>
-
-                    <View style={styles.dotsRow}>
-                      {visibleDots.map((task) => (
-                        <View
-                          key={`${cell.key}-${task.id}`}
-                          testID={`${testID}-dot-${cell.key}-${task.id}`}
-                          style={[
-                            styles.dot,
-                            { backgroundColor: getTaskDotColor(task, colors) },
-                          ]}
-                        />
-                      ))}
-                      {overflowCount > 0 ? (
+                              ? colors.borderStrong
+                              : 'transparent',
+                          opacity: mode === 'month' && !cell.inCurrentMonth ? 0.42 : 1,
+                        },
+                      ]}>
+                      {/* Flattened views lose their radius on Android once a fill is added later. */}
+                      <View
+                        collapsable={false}
+                        style={[
+                          styles.dayNumberCircle,
+                          cell.isToday && !isSelected
+                            ? {
+                                backgroundColor: colors.bgSurfaceInteractive,
+                                borderColor: colors.brandPrimary,
+                                borderWidth: 1,
+                              }
+                            : isSelected
+                              ? { backgroundColor: colors.brandPrimary }
+                              : null,
+                        ]}>
                         <AppText
-                          variant="eyebrow"
-                          color={colors.textMuted}
-                          style={styles.overflowText}
-                          testID={`${testID}-overflow-${cell.key}`}>
-                          +{overflowCount}
+                          variant="labelSmall"
+                          color={
+                            isSelected
+                              ? colors.textOnBrand
+                              : cell.isToday
+                                ? colors.brandPrimary
+                                : cell.isWeekend
+                                  ? colors.textMuted
+                                  : colors.textPrimary
+                          }
+                          style={styles.tabularText}>
+                          {cell.dayOfMonth}
                         </AppText>
-                      ) : null}
-                    </View>
-                  </Pressable>
-                );
-              })}
-            </View>
-          ))}
-        </View>
+                      </View>
+
+                      <View style={styles.dotsRow}>
+                        {visibleDots.map((task) => (
+                          <View
+                            key={`${cell.key}-${task.id}`}
+                            testID={`${testID}-dot-${cell.key}-${task.id}`}
+                            style={[
+                              styles.dot,
+                              { backgroundColor: getTaskDotColor(task, colors) },
+                            ]}
+                          />
+                        ))}
+                        {overflowCount > 0 ? (
+                          <AppText
+                            variant="eyebrow"
+                            color={colors.textMuted}
+                            style={styles.overflowText}
+                            testID={`${testID}-overflow-${cell.key}`}>
+                            +{overflowCount}
+                          </AppText>
+                        ) : null}
+                      </View>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ))}
+          </View>
+        </SwipeNavigator>
       </View>
 
       {scheduleQuery.isLoading ? (
@@ -487,79 +551,104 @@ export function BoardCalendarView({
         </View>
       ) : null}
 
-      <View style={styles.agendaSection} testID={`${testID}-agenda`}>
-        <View style={styles.agendaHeader}>
-          <AppText
-            variant="headingSmall"
-            tone="primary"
-            testID={`${testID}-agenda-title`}>
-            {formatAgendaDayLabel(selectedDate, locale)}
-          </AppText>
-          <Badge
-            label={t('board.switcher.taskCount', { count: selectedDayTasks.length })}
-            tone={selectedDayTasks.length > 0 ? 'brand' : 'neutral'}
-            size="sm"
-            testID={`${testID}-agenda-count`}
-          />
-        </View>
-
-        {selectedDayTasks.length === 0 ? (
-          <View
-            testID={`${testID}-agenda-empty`}
-            style={[
-              styles.emptyAgendaCard,
-              {
-                backgroundColor: colors.bgSurface,
-                borderColor: colors.borderSubtle,
-              },
-            ]}>
-            <Icon name="Calendar" size={24} color={colors.textMuted} />
-            <AppText variant="bodySmall" tone="muted" style={styles.centerText}>
-              {t('board.calendar.emptyDay')}
+      <SwipeNavigator
+        index={selectedDayIndex}
+        count={Infinity}
+        onIndexChange={(nextIndex) =>
+          handleSelectDay(addLocalDays(selectedDate, nextIndex - selectedDayIndex))
+        }
+        // The bottom spacing sits inside the swipe area, so it takes swipes too.
+        style={[
+          styles.swipeArea,
+          { paddingBottom: 32 + Math.max(insets.bottom, SPACING.md) },
+        ]}
+        testID={`${testID}-agenda-swipe-area`}>
+        <View style={styles.agendaSection} testID={`${testID}-agenda`}>
+          <View style={styles.agendaHeader}>
+            <AppText
+              variant="headingSmall"
+              tone="primary"
+              testID={`${testID}-agenda-title`}>
+              {formatAgendaDayLabel(selectedDate, locale)}
             </AppText>
+            {isDayUnknown ? null : (
+              <Badge
+                label={t('board.switcher.taskCount', { count: selectedDayTasks.length })}
+                tone={selectedDayTasks.length > 0 ? 'brand' : 'neutral'}
+                size="sm"
+                testID={`${testID}-agenda-count`}
+              />
+            )}
           </View>
-        ) : (
-          <View style={styles.agendaList}>
-            {selectedDayTasks.map((task) => {
-              const column = columnById.get(task.columnId);
-              const assignees = buildAssigneeAvatars(task, (userId) => memberById.get(userId));
-              const overdue = isTaskOverdue({
-                dueDate: task.dueDate,
-                statusCategory: task.statusCategory,
-              });
-              const dueLabel = task.dueDate ? formatShortDate(task.dueDate, locale) : '';
-              const subtitle = dueLabel
-                ? overdue
-                  ? `${dueLabel} · ${t('taskDetail.overdueTag')}`
-                  : t('taskDetail.dueDate', { date: dueLabel })
-                : undefined;
 
-              return (
-                <TaskListRow
-                  key={task.id}
-                  taskKey={task.taskKey}
-                  title={task.title}
-                  statusLabel={column?.name ?? task.columnName}
-                  statusTone={getStatusBadgeTone(task.statusCategory)}
-                  priorityLabel={priorityLabel(task.priority)}
-                  priorityTone={getPriorityBadgeTone(task.priority)}
-                  subtitle={subtitle}
-                  isOverdue={overdue}
-                  assignees={assignees}
-                  onPress={() => onOpenTask(task.id)}
-                  testID={`${testID}-agenda-row-${task.id}`}
+          {isDayUnknown ? null : selectedDayTasks.length === 0 ? (
+            <View
+              testID={`${testID}-agenda-empty`}
+              style={[
+                styles.emptyAgendaCard,
+                {
+                  backgroundColor: colors.bgSurface,
+                  borderColor: colors.borderSubtle,
+                },
+              ]}>
+              <Icon name="Calendar" size={24} color={colors.textMuted} />
+              <AppText variant="bodySmall" tone="muted" style={styles.centerText}>
+                {t('board.calendar.emptyDay')}
+              </AppText>
+            </View>
+          ) : (
+            <View style={styles.agendaList}>
+              {visibleDayTasks.map((task) => {
+                const column = columnById.get(task.columnId);
+                const assignees = buildAssigneeAvatars(task, (userId) => memberById.get(userId));
+                const overdue = isTaskOverdue({
+                  dueDate: task.dueDate,
+                  statusCategory: task.statusCategory,
+                });
+                const dueLabel = task.dueDate ? formatShortDate(task.dueDate, locale) : '';
+                const subtitle = dueLabel
+                  ? overdue
+                    ? `${dueLabel} · ${t('taskDetail.overdueTag')}`
+                    : t('taskDetail.dueDate', { date: dueLabel })
+                  : undefined;
+
+                return (
+                  <TaskListRow
+                    key={task.id}
+                    taskKey={task.taskKey}
+                    title={task.title}
+                    statusLabel={column?.name ?? task.columnName}
+                    statusTone={getStatusBadgeTone(task.statusCategory)}
+                    priorityLabel={priorityLabel(task.priority)}
+                    priorityTone={getPriorityBadgeTone(task.priority)}
+                    subtitle={subtitle}
+                    isOverdue={overdue}
+                    assignees={assignees}
+                    onPress={() => onOpenTask(task.id)}
+                    testID={`${testID}-agenda-row-${task.id}`}
+                  />
+                );
+              })}
+              {hiddenTaskCount > 0 ? (
+                <Button
+                  variant="secondary"
+                  label={t('board.loadMoreTasks', { count: hiddenTaskCount })}
+                  onPress={() => setExpandedDayKey(selectedDayKey)}
+                  testID={`${testID}-agenda-more`}
                 />
-              );
-            })}
-          </View>
-        )}
-      </View>
+              ) : null}
+            </View>
+          )}
+        </View>
+      </SwipeNavigator>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
+    // Lets the agenda take swipes down to the bottom of the screen on a quiet day.
+    flexGrow: 1,
     paddingHorizontal: SPACING.lg,
     paddingTop: SPACING.sm,
     gap: SPACING.md,
@@ -713,6 +802,13 @@ const styles = StyleSheet.create({
   },
   centerText: {
     textAlign: 'center',
+  },
+  gridSwipeArea: {
+    gap: 10,
+  },
+  swipeArea: {
+    flexBasis: 'auto',
+    flexShrink: 0,
   },
   tabularText: {
     fontVariant: ['tabular-nums'],

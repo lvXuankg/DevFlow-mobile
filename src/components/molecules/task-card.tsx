@@ -1,5 +1,5 @@
+import { memo } from 'react';
 import {
-  Pressable,
   StyleSheet,
   View,
   type GestureResponderEvent,
@@ -16,6 +16,7 @@ import {
   type BadgeTone,
   type IconName,
 } from '@/components/ui';
+import { Pressable } from '@/components/ui/pressable';
 import { useShellCopy, type ShellCopy } from '@/i18n/shell-copy';
 import { RADIUS, SPACING, useDevFlowTheme } from '@/theme';
 
@@ -109,7 +110,7 @@ function formatChecklist(checklist: TaskCardChecklist | string | undefined): str
   return `${checklist.completed}/${checklist.total}`;
 }
 
-export function TaskCard({
+export const TaskCard = memo(function TaskCard({
   taskKey,
   title,
   urgency = 'normal',
@@ -352,7 +353,7 @@ export function TaskCard({
       </View>
     </Pressable>
   );
-}
+});
 
 const styles = StyleSheet.create({
   shell: {

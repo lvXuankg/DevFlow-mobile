@@ -3,7 +3,6 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
-  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -21,6 +20,8 @@ import {
   type BadgeTone,
   type IconName,
 } from '@/components/ui';
+import { Pressable } from '@/components/ui/pressable';
+import { usePullRefresh } from '@/hooks/use-pull-refresh';
 import { formatElapsedTime } from '@/i18n';
 import { resolveCiStatusMeta } from '@/lib/ci-status-meta';
 import { getErrorMessage } from '@/lib/error-messages';
@@ -314,6 +315,8 @@ export function TaskGitCiTab({
     return null;
   };
 
+  const pullRefresh = usePullRefresh(isRefreshing, handleRefresh);
+
   if (pullRequestsQuery.isLoading && activityQuery.isLoading) {
     return (
       <View style={styles.centerState} testID={`${testID}-loading`}>
@@ -361,8 +364,8 @@ export function TaskGitCiTab({
         contentContainerStyle={styles.scrollContent}
         refreshControl={
           <RefreshControl
-            refreshing={isRefreshing}
-            onRefresh={handleRefresh}
+            refreshing={pullRefresh.refreshing}
+            onRefresh={pullRefresh.onRefresh}
             tintColor={colors.brandPrimary}
           />
         }
@@ -411,8 +414,8 @@ export function TaskGitCiTab({
         contentContainerStyle={styles.scrollContent}
         refreshControl={
           <RefreshControl
-            refreshing={isRefreshing}
-            onRefresh={handleRefresh}
+            refreshing={pullRefresh.refreshing}
+            onRefresh={pullRefresh.onRefresh}
             tintColor={colors.brandPrimary}
           />
         }>

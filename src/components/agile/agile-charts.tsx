@@ -1,8 +1,9 @@
 import { useMemo } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Svg, { Line, Path, Polyline, Rect } from 'react-native-svg';
 
 import { AppText, Badge } from '@/components/ui';
+import { Pressable } from '@/components/ui/pressable';
 import { useAgileCopy, type AgileCopy } from '@/i18n/agile-copy';
 import { useDevFlowTheme } from '@/theme';
 import { FONT_FAMILIES, RADIUS, SPACING } from '@/theme/tokens';

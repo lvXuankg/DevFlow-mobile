@@ -4,7 +4,6 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
-  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -15,6 +14,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ModalDialogShell, TopAppBar } from '@/components/molecules';
 import { LocaleSelector } from '@/components/shell/locale-selector';
 import { AppText, Avatar, Badge, Button, Icon } from '@/components/ui';
+import { Pressable } from '@/components/ui/pressable';
+import { usePullRefresh } from '@/hooks/use-pull-refresh';
 import { useWorkspaceAccountCopy } from '@/i18n/workspace-account-copy';
 import { accountApi, accountQueryKeys } from '@/lib/account-api';
 import { getErrorMessage } from '@/lib/error-messages';
@@ -168,6 +169,12 @@ export function ProfileScreen() {
 
   const displayName = user?.fullName || user?.email || 'DevFlow';
 
+  const pullRefresh = usePullRefresh(meQuery.isRefetching || signInMethodsQuery.isRefetching, () => {
+    void meQuery.refetch();
+    void signInMethodsQuery.refetch();
+    void workspacesQuery.refetch();
+  });
+
   return (
     <View style={[styles.screen, { backgroundColor: colors.bgCanvas }]}>
       <TopAppBar
@@ -181,12 +188,8 @@ export function ProfileScreen() {
         style={styles.flexOne}
         refreshControl={
           <RefreshControl
-            refreshing={meQuery.isRefetching || signInMethodsQuery.isRefetching}
-            onRefresh={() => {
-              void meQuery.refetch();
-              void signInMethodsQuery.refetch();
-              void workspacesQuery.refetch();
-            }}
+            refreshing={pullRefresh.refreshing}
+            onRefresh={pullRefresh.onRefresh}
             tintColor={colors.brandPrimary}
           />
         }

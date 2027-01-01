@@ -175,6 +175,16 @@ export function useAgileBoardContext(
     };
   }, [effectiveBoardId, options.invalidateReportsOnRealtime, queryClient]);
 
+  // The board stays mounted under these screens. Return to it instead of stacking a second copy,
+  // which would rebuild every column and lose the scroll position.
+  const onBackToBoard = useCallback(() => {
+    router.dismissTo(
+      effectiveBoardId
+        ? { pathname: '/(tabs)/board', params: { boardId: effectiveBoardId } }
+        : '/(tabs)/board',
+    );
+  }, [effectiveBoardId, router]);
+
   const onSelectSubNav = useCallback(
     (section: BoardSubNavKey) => {
       const qs = effectiveBoardId
@@ -182,7 +192,7 @@ export function useAgileBoardContext(
         : '';
       switch (section) {
         case 'board':
-          router.replace(`/(tabs)/board${qs}` as Href);
+          onBackToBoard();
           break;
         case 'plan':
           router.replace(`/(tabs)/board/planning${qs}` as Href);
@@ -195,16 +205,8 @@ export function useAgileBoardContext(
           break;
       }
     },
-    [effectiveBoardId, router],
+    [effectiveBoardId, onBackToBoard, router],
   );
-
-  const onBackToBoard = useCallback(() => {
-    router.replace(
-      effectiveBoardId
-        ? { pathname: '/(tabs)/board', params: { boardId: effectiveBoardId } }
-        : '/(tabs)/board',
-    );
-  }, [effectiveBoardId, router]);
 
   const onOpenTask = useCallback(
     (taskId: string) => {

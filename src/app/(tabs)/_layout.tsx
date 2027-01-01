@@ -28,7 +28,7 @@ export default function TabsLayout() {
 
   return (
     <Tabs
-      screenOptions={{ headerShown: false }}
+      screenOptions={{ headerShown: false, animation: 'fade', freezeOnBlur: true }}
       tabBar={(props) => (
         <ExpoRouterBottomTabBar
           {...props}

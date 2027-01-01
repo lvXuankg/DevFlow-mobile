@@ -3,7 +3,6 @@ import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import {
   ActivityIndicator,
   FlatList,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -19,6 +18,7 @@ import {
   Icon,
   type BadgeTone,
 } from '@/components/ui';
+import { Pressable } from '@/components/ui/pressable';
 import { useDiscoveryAiCopy } from '@/i18n/discovery-ai-copy';
 import { authApi } from '@/lib/api-client';
 import {
@@ -583,6 +583,10 @@ export function GlobalSearchScreen({
           data={otherResults}
           keyExtractor={(item) => item.taskId}
           keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          initialNumToRender={8}
+          maxToRenderPerBatch={6}
+          windowSize={9}
           contentContainerStyle={[
             styles.listContent,
             !exactMatch && otherResults.length === 0 ? styles.emptyContainer : null,

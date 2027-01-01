@@ -15,6 +15,7 @@ import { StateCard } from './state-card';
 import { useActiveWorkspace } from './use-active-workspace';
 import { TopAppBar } from '@/components/molecules';
 import { AppText, Button } from '@/components/ui';
+import { usePullRefresh } from '@/hooks/use-pull-refresh';
 import { formatDateTime } from '@/i18n/formatters';
 import { useWorkspaceAccountCopy } from '@/i18n/workspace-account-copy';
 import { useWorkspaceAdminCopy, type WorkspaceAdminCopy } from '@/i18n/workspace-admin-copy';
@@ -198,6 +199,10 @@ export function AuditLogScreen() {
     );
   };
 
+  const pullRefresh = usePullRefresh(logQuery.isRefetching && !logQuery.isFetchingNextPage, () => {
+    void logQuery.refetch();
+  });
+
   return (
     <View style={[styles.screen, { backgroundColor: colors.bgCanvas }]}>
       <TopAppBar
@@ -212,10 +217,8 @@ export function AuditLogScreen() {
         keyExtractor={(item) => item.id}
         refreshControl={
           <RefreshControl
-            refreshing={logQuery.isRefetching && !logQuery.isFetchingNextPage}
-            onRefresh={() => {
-              void logQuery.refetch();
-            }}
+            refreshing={pullRefresh.refreshing}
+            onRefresh={pullRefresh.onRefresh}
             tintColor={colors.brandPrimary}
           />
         }

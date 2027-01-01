@@ -18,7 +18,7 @@ export default function BoardSettingsRoute() {
   };
 
   const handleDeleted = () => {
-    router.replace('/(tabs)/board');
+    router.dismissTo('/(tabs)/board');
   };
 
   return (

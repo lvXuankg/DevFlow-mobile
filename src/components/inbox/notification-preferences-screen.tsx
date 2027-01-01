@@ -3,7 +3,6 @@ import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
-  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -12,6 +11,7 @@ import {
 
 import { BottomSheetShell, TopAppBar } from '@/components/molecules';
 import { AppText, Button, Icon, ToggleSwitch } from '@/components/ui';
+import { Pressable } from '@/components/ui/pressable';
 import { formatDateTime } from '@/i18n/formatters';
 import { getErrorMessage } from '@/lib/error-messages';
 import { notificationApi } from '@/lib/notification-api';

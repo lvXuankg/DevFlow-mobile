@@ -1,8 +1,7 @@
-import { useQuery } from '@tanstack/react-query';
 import { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   View,
@@ -25,13 +24,13 @@ import {
   toLocalDayStart,
   type TimelineZoom,
 } from '@/components/board/board-schedule-math';
+import { useBoardScheduleQuery } from '@/components/board/use-board-schedule-query';
 import { AppText, AvatarGroup, Badge, Button, Icon, type BadgeTone } from '@/components/ui';
+import { Pressable } from '@/components/ui/pressable';
 import { getCurrentLocale, type TranslationKey } from '@/i18n';
 import { buildAssigneeAvatars } from '@/lib/assignee-avatars';
-import { boardApi } from '@/lib/board-api';
 import { filterBoardTasks, isTaskOverdue } from '@/lib/board-filters';
 import { getErrorMessage } from '@/lib/error-messages';
-import { queryKeys } from '@/lib/query-keys';
 import { COMPONENT_RADIUS, RADIUS, SPACING, useDevFlowTheme } from '@/theme';
 import type {
   ActiveBoardFilters,
@@ -48,6 +47,8 @@ export interface BoardTimelineViewProps {
   filters: ActiveBoardFilters;
   readOnly?: boolean;
   offline?: boolean;
+  refreshing?: boolean;
+  onRefresh?: () => void;
   onOpenTask: (taskId: string) => void;
   onEditSchedule?: (taskId: string) => void;
   testID?: string;
@@ -102,6 +103,8 @@ export function BoardTimelineView({
   filters,
   readOnly = false,
   offline = false,
+  refreshing = false,
+  onRefresh,
   onOpenTask,
   onEditSchedule,
   testID = 'board-timeline-view',
@@ -123,17 +126,7 @@ export function BoardTimelineView({
     [dayWidth, today, window.fromDate, window.totalDays],
   );
 
-  const scheduleQuery = useQuery({
-    queryKey: queryKeys.boards.schedule(boardId, window.fromIso, window.toIso),
-    queryFn: ({ signal }) =>
-      boardApi.getBoardSchedule(
-        boardId,
-        { from: window.fromIso, to: window.toIso },
-        signal,
-      ),
-    enabled: Boolean(boardId),
-    staleTime: 30_000,
-  });
+  const scheduleQuery = useBoardScheduleQuery(boardId, window.fromIso, window.toIso);
 
   const columnById = useMemo(() => {
     const map = new Map<string, ColumnResponse>();
@@ -236,6 +229,16 @@ export function BoardTimelineView({
     <ScrollView
       testID={testID}
       showsVerticalScrollIndicator={false}
+      refreshControl={
+        onRefresh ? (
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={colors.brandPrimary}
+            colors={[colors.brandPrimary]}
+          />
+        ) : undefined
+      }
       contentContainerStyle={[
         styles.container,
         { paddingBottom: 32 + Math.max(insets.bottom, SPACING.md) },
@@ -273,6 +276,14 @@ export function BoardTimelineView({
             testID={`${testID}-range-label`}>
             {rangeLabel}
           </AppText>
+
+          {scheduleQuery.isPlaceholderData ? (
+            <ActivityIndicator
+              size="small"
+              color={colors.brandPrimary}
+              testID={`${testID}-range-loading`}
+            />
+          ) : null}
 
           <Pressable
             accessibilityRole="button"

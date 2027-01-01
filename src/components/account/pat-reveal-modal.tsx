@@ -1,9 +1,10 @@
 import * as Clipboard from 'expo-clipboard';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { BottomSheetShell } from '@/components/molecules';
 import { AppText, Button, Icon, InputField } from '@/components/ui';
+import { Pressable } from '@/components/ui/pressable';
 import { useWorkspaceAccountCopy } from '@/i18n/workspace-account-copy';
 import { accountApi, buildMcpJsonConfig } from '@/lib/account-api';
 import { promptBiometricVerification } from '@/lib/biometric-lock';

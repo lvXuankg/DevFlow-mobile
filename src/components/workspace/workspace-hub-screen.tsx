@@ -1,12 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRouter, type Href } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DawnHeroArtwork } from '@/components/illustrations';
 import { TopAppBar } from '@/components/molecules';
 import { AppText, Avatar, Badge, Button, Icon, type IconName } from '@/components/ui';
+import { Pressable } from '@/components/ui/pressable';
 import { useWorkspaceAccountCopy } from '@/i18n/workspace-account-copy';
 import { useWorkspaceAdminCopy } from '@/i18n/workspace-admin-copy';
 import { boardApi } from '@/lib/board-api';
@@ -113,8 +114,8 @@ export function WorkspaceHubScreen({ onOpenDevKit }: WorkspaceHubScreenProps) {
   });
 
   const failedOutboxCount = outboxCountQuery.data?.totalElements ?? 0;
-  const memberCount = membersCountQuery.data?.totalElements ?? 0;
-  const boardCount = boardsCountQuery.data?.totalElements ?? 0;
+  const memberCount = membersCountQuery.data?.totalElements;
+  const boardCount = boardsCountQuery.data?.totalElements;
   const activeRole = normalizeWorkspaceRole(activeWorkspace?.role);
   const displayName = user?.fullName || user?.email || 'DevFlow';
 
@@ -354,20 +355,24 @@ export function WorkspaceHubScreen({ onOpenDevKit }: WorkspaceHubScreenProps) {
 
             {activeWorkspace ? (
               <View style={styles.heroCountsRow}>
-                <Badge
-                  label={copy.hub.membersCount(memberCount)}
-                  tone="neutral"
-                  icon="Users"
-                  size="sm"
-                  testID="hub-member-count"
-                />
-                <Badge
-                  label={copy.hub.boardsCount(boardCount)}
-                  tone="neutral"
-                  icon="Kanban"
-                  size="sm"
-                  testID="hub-board-count"
-                />
+                {memberCount !== undefined ? (
+                  <Badge
+                    label={copy.hub.membersCount(memberCount)}
+                    tone="neutral"
+                    icon="Users"
+                    size="sm"
+                    testID="hub-member-count"
+                  />
+                ) : null}
+                {boardCount !== undefined ? (
+                  <Badge
+                    label={copy.hub.boardsCount(boardCount)}
+                    tone="neutral"
+                    icon="Kanban"
+                    size="sm"
+                    testID="hub-board-count"
+                  />
+                ) : null}
               </View>
             ) : null}
           </View>

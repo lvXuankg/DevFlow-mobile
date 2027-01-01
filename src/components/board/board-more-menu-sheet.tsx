@@ -1,8 +1,9 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { BottomSheetShell } from '@/components/molecules/bottom-sheet-shell';
 import { Badge } from '@/components/ui/badge';
 import { Icon, type IconName } from '@/components/ui/icon';
+import { Pressable } from '@/components/ui/pressable';
 import { AppText } from '@/components/ui/text';
 import { useBoardAdminCopy, type BoardAdminCopy } from '@/i18n/board-admin-copy';
 import { useDevFlowTheme } from '@/theme/theme-provider';

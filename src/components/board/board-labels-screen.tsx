@@ -2,7 +2,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -17,8 +16,10 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { InputField } from '@/components/ui/input-field';
+import { Pressable } from '@/components/ui/pressable';
 import { AppText } from '@/components/ui/text';
 import { useDockedBottomPadding } from '@/hooks/use-keyboard-bottom-inset';
+import { usePullRefresh } from '@/hooks/use-pull-refresh';
 import { useBoardAdminCopy, type BoardAdminCopy } from '@/i18n/board-admin-copy';
 import { boardApi } from '@/lib/board-api';
 import { subscribeToBoardRealtime } from '@/lib/board-realtime';
@@ -328,6 +329,11 @@ export function BoardLabelsScreen({
   const screenTitle = copy.labels.titleCount(labels.length, BOARD_LIMITS.MAX_LABELS_PER_BOARD);
   const loadError = labelsQuery.error ? resolveErrorDescriptor(labelsQuery.error) : null;
 
+  const pullRefresh = usePullRefresh(labelsQuery.isRefetching, () => {
+    void labelsQuery.refetch();
+    void usageCountsQuery.refetch();
+  });
+
   if (!boardId) {
     return (
       <View style={[styles.screen, { backgroundColor: colors.bgCanvas }]} testID={testID}>
@@ -351,11 +357,8 @@ export function BoardLabelsScreen({
           keyboardShouldPersistTaps="handled"
           refreshControl={
             <RefreshControl
-              refreshing={labelsQuery.isRefetching}
-              onRefresh={() => {
-                void labelsQuery.refetch();
-                void usageCountsQuery.refetch();
-              }}
+              refreshing={pullRefresh.refreshing}
+              onRefresh={pullRefresh.onRefresh}
               tintColor={colors.brandPrimary}
             />
           }

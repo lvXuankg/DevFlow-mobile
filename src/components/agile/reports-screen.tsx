@@ -2,7 +2,6 @@ import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -20,6 +19,8 @@ import { ReportsFilterSheet } from '@/components/agile/reports-filter-sheet';
 import { useAgileBoardContext } from '@/components/agile/use-agile-board-context';
 import { BoardSubNav, TopAppBar } from '@/components/molecules';
 import { AppText, Button, Icon } from '@/components/ui';
+import { Pressable } from '@/components/ui/pressable';
+import { usePullRefresh } from '@/hooks/use-pull-refresh';
 import { resolveAgileErrorMessage, useAgileCopy } from '@/i18n/agile-copy';
 import { agileApi } from '@/lib/agile-api';
 import { agileQueryKeys } from '@/lib/agile-query-keys';
@@ -179,6 +180,8 @@ export function ReportsScreen({ boardId }: ReportsScreenProps) {
     void workloadQuery.refetch();
   };
 
+  const pullRefresh = usePullRefresh(isRefreshing, refetchAll);
+
   if (!effectiveBoardId) {
     return (
       <View style={[styles.root, { backgroundColor: colors.bgCanvas }]}>
@@ -230,8 +233,8 @@ export function ReportsScreen({ boardId }: ReportsScreenProps) {
         ]}
         refreshControl={
           <RefreshControl
-            refreshing={isRefreshing}
-            onRefresh={refetchAll}
+            refreshing={pullRefresh.refreshing}
+            onRefresh={pullRefresh.onRefresh}
             tintColor={colors.brandPrimary}
           />
         }>

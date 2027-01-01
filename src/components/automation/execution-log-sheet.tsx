@@ -1,9 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { formatShortTimestamp } from '@/components/automation/automation-helpers';
 import { BottomSheetShell } from '@/components/molecules';
 import { AppText, Badge, Button, Icon } from '@/components/ui';
+import { Pressable } from '@/components/ui/pressable';
 import { resolveAgileErrorMessage, useAgileCopy } from '@/i18n/agile-copy';
 import { agileQueryKeys } from '@/lib/agile-query-keys';
 import { automationApi } from '@/lib/automation-api';

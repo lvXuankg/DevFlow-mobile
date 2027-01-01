@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
-  Pressable,
   ScrollView,
   StyleSheet,
   TextInput,
@@ -26,6 +25,7 @@ import {
 import { ScheduleEstimationSheet } from '@/components/task-detail/schedule-estimation-sheet';
 import { TaskLabelsPickerSheet } from '@/components/task-detail/task-labels-picker-sheet';
 import { AppText, AvatarGroup, Badge, Button, Icon, InputField } from '@/components/ui';
+import { Pressable } from '@/components/ui/pressable';
 import { useDockedBottomPadding } from '@/hooks/use-keyboard-bottom-inset';
 import { useRestoredDraft } from '@/hooks/use-session-draft';
 import { formatShortDate } from '@/i18n';

@@ -142,8 +142,8 @@ export function DevFlowThemeProvider({
   );
 }
 
-export function useDevFlowTheme(): DevFlowThemeContextValue {
-  const context = useContext(DevFlowThemeContext);
+/** Theme read straight from the stores, for components rendered without the provider. */
+function useStandaloneTheme(): DevFlowThemeContextValue {
   const preference = useThemeStore((state) => state.preference);
   const setPreference = useThemeStore((state) => state.setPreference);
   const systemScheme = useColorScheme();
@@ -162,5 +162,16 @@ export function useDevFlowTheme(): DevFlowThemeContextValue {
     };
   }, [fallbackScheme, preference, setPreference]);
 
-  return context ?? fallbackValue;
+  return fallbackValue;
+}
+
+export function useDevFlowTheme(): DevFlowThemeContextValue {
+  const context = useContext(DevFlowThemeContext);
+  if (context) {
+    return context;
+  }
+  // A component never gains or loses its provider while mounted, so the hook order is stable.
+  // Returning early spares every text and icon three store subscriptions.
+  // eslint-disable-next-line react-hooks/rules-of-hooks
+  return useStandaloneTheme();
 }

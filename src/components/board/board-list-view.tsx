@@ -1,19 +1,22 @@
 import type { TFunction } from 'i18next';
 import * as Haptics from 'expo-haptics';
-import { useCallback, useMemo, useState } from 'react';
+import { memo, useCallback, useMemo, useState } from 'react';
 import {
   FlatList,
-  Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   View,
   type ListRenderItemInfo,
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import Animated, { FadeInDown, FadeOutDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { TaskListRow } from '@/components/molecules/task-list-row';
 import { AppText, Badge, Button, Icon, type BadgeTone } from '@/components/ui';
+import { Pressable } from '@/components/ui/pressable';
+import { useStableCallback } from '@/hooks/use-stable-callback';
 import { formatShortDate, getCurrentLocale, type TranslationKey } from '@/i18n';
 import { buildAssigneeAvatars } from '@/lib/assignee-avatars';
 import { isTaskOverdue, sortBoardTasks } from '@/lib/board-filters';
@@ -39,6 +42,8 @@ export interface BoardListViewProps {
   gitSummariesByTaskId?: Record<string, GitCiTaskSummary>;
   readOnly?: boolean;
   offline?: boolean;
+  refreshing?: boolean;
+  onRefresh?: () => void;
   onOpenTask: (taskId: string) => void;
   onOpenBulkAction: (action: BoardBulkActionType) => void;
   testID?: string;
@@ -122,6 +127,97 @@ function formatGitSummaryInline(
   return parts.length > 0 ? parts.join(' · ') : null;
 }
 
+const PRIORITY_LABEL_KEYS: Record<TaskPriority, TranslationKey> = {
+  URGENT: 'taskDetail.priority.urgent',
+  HIGH: 'taskDetail.priority.high',
+  MEDIUM: 'taskDetail.priority.medium',
+  LOW: 'taskDetail.priority.low',
+};
+
+interface BoardListRowProps {
+  task: TaskListItem;
+  columnName: string | undefined;
+  memberById: ReadonlyMap<string, WorkspaceMemberSummary>;
+  gitSummary: GitCiTaskSummary | undefined;
+  selectable: boolean;
+  selected: boolean;
+  onToggleSelect: (taskId: string) => void;
+  onOpenTask: (taskId: string) => void;
+  testID: string;
+}
+
+/** Memoized so ticking one task does not render every row again. */
+const BoardListRow = memo(function BoardListRow({
+  task,
+  columnName,
+  memberById,
+  gitSummary,
+  selectable,
+  selected,
+  onToggleSelect,
+  onOpenTask,
+  testID,
+}: BoardListRowProps) {
+  const { colors } = useDevFlowTheme();
+  const { t } = useTranslation();
+
+  const assignees = buildAssigneeAvatars(task, (userId) => memberById.get(userId));
+  const overdue = isTaskOverdue(task);
+  const dueStr = task.dueDate ? formatShortDate(task.dueDate, getCurrentLocale()) : '';
+  const gitInline = formatGitSummaryInline(gitSummary, t);
+
+  const subtitleParts: string[] = [];
+  if (dueStr) {
+    subtitleParts.push(
+      overdue
+        ? `${dueStr} · ${t('taskDetail.overdueTag')}`
+        : t('taskDetail.dueDate', { date: dueStr }),
+    );
+  }
+  if (task.blocked) {
+    subtitleParts.push(t('taskDetail.blocked'));
+  }
+  if (gitInline) {
+    subtitleParts.push(gitInline);
+  }
+
+  const handleToggle = () => onToggleSelect(task.id);
+
+  return (
+    <TaskListRow
+      taskKey={task.taskKey}
+      title={task.title}
+      statusLabel={columnName ?? task.statusCategory}
+      statusTone={getStatusBadgeTone(task.statusCategory)}
+      priorityLabel={t(PRIORITY_LABEL_KEYS[task.priority])}
+      priorityTone={getPriorityBadgeTone(task.priority)}
+      subtitle={subtitleParts.length > 0 ? subtitleParts.join(' · ') : undefined}
+      isOverdue={overdue}
+      assignees={assignees}
+      selectable={selectable}
+      selected={selected}
+      onToggleSelect={handleToggle}
+      onPress={() => onOpenTask(task.id)}
+      onLongPress={selectable ? handleToggle : undefined}
+      showChevron
+      testID={testID}
+      style={
+        selected
+          ? { backgroundColor: colors.brandPrimarySubtle, borderColor: colors.brandPrimary }
+          : undefined
+      }
+    />
+  );
+});
+
+function RowSeparator() {
+  return <View style={styles.rowSeparator} />;
+}
+
+function getTaskId(task: TaskListItem): string {
+  return task.id;
+}
+
 export function BoardListView({
   columns,
   tasks,
@@ -129,13 +225,14 @@ export function BoardListView({
   gitSummariesByTaskId,
   readOnly = false,
   offline = false,
+  refreshing = false,
+  onRefresh,
   onOpenTask,
   onOpenBulkAction,
   testID = 'board-list-view',
 }: BoardListViewProps) {
   const { colors, shadows } = useDevFlowTheme();
   const { t } = useTranslation();
-  const locale = getCurrentLocale();
   const insets = useSafeAreaInsets();
 
   const selectedTaskIds = useBoardStore((state) => state.selectedTaskIds);
@@ -186,22 +283,6 @@ export function BoardListView({
     [columnPositionById, listSortBy, listSortDirection, tasks],
   );
 
-  const priorityLabel = useCallback(
-    (priority: TaskPriority): string => {
-      switch (priority) {
-        case 'URGENT':
-          return t('taskDetail.priority.urgent');
-        case 'HIGH':
-          return t('taskDetail.priority.high');
-        case 'MEDIUM':
-          return t('taskDetail.priority.medium');
-        case 'LOW':
-          return t('taskDetail.priority.low');
-      }
-    },
-    [t],
-  );
-
   const handleToggleSelect = useCallback(
     (taskId: string) => {
       if (selectionDisabled) {
@@ -247,76 +328,30 @@ export function BoardListView({
     selectedCount >= targetSelectCount &&
     sortedTasks.slice(0, targetSelectCount).every((task) => selectedSet.has(task.id));
 
+  const openTask = useStableCallback(onOpenTask);
+
   const renderTaskItem = useCallback(
-    ({ item }: ListRenderItemInfo<TaskListItem>) => {
-      const column = columnById.get(item.columnId);
-      const statusLabel = column?.name ?? item.statusCategory;
-      const assignees = buildAssigneeAvatars(item, (userId) => memberById.get(userId));
-
-      const overdue = isTaskOverdue(item);
-      const dueStr = item.dueDate ? formatShortDate(item.dueDate, locale) : '';
-      const gitInline = formatGitSummaryInline(
-        gitSummariesByTaskId?.[item.id],
-        t,
-      );
-
-      const subtitleParts: string[] = [];
-      if (dueStr) {
-        subtitleParts.push(
-          overdue ? `${dueStr} · ${t('taskDetail.overdueTag')}` : t('taskDetail.dueDate', { date: dueStr }),
-        );
-      }
-      if (item.blocked) {
-        subtitleParts.push(t('taskDetail.blocked'));
-      }
-      if (gitInline) {
-        subtitleParts.push(gitInline);
-      }
-
-      const isSelected = selectedSet.has(item.id);
-
-      return (
-        <TaskListRow
-          taskKey={item.taskKey}
-          title={item.title}
-          statusLabel={statusLabel}
-          statusTone={getStatusBadgeTone(item.statusCategory)}
-          priorityLabel={priorityLabel(item.priority)}
-          priorityTone={getPriorityBadgeTone(item.priority)}
-          subtitle={subtitleParts.length > 0 ? subtitleParts.join(' · ') : undefined}
-          isOverdue={overdue}
-          assignees={assignees}
-          selectable={!selectionDisabled}
-          selected={isSelected}
-          onToggleSelect={() => handleToggleSelect(item.id)}
-          onPress={() => onOpenTask(item.id)}
-          onLongPress={selectionDisabled ? undefined : () => handleToggleSelect(item.id)}
-          showChevron
-          testID={`${testID}-row-${item.id}`}
-          style={
-            isSelected
-              ? {
-                  backgroundColor: colors.brandPrimarySubtle,
-                  borderColor: colors.brandPrimary,
-                }
-              : undefined
-          }
-        />
-      );
-    },
+    ({ item }: ListRenderItemInfo<TaskListItem>) => (
+      <BoardListRow
+        task={item}
+        columnName={columnById.get(item.columnId)?.name}
+        memberById={memberById}
+        gitSummary={gitSummariesByTaskId?.[item.id]}
+        selectable={!selectionDisabled}
+        selected={selectedSet.has(item.id)}
+        onToggleSelect={handleToggleSelect}
+        onOpenTask={openTask}
+        testID={`${testID}-row-${item.id}`}
+      />
+    ),
     [
-      colors.brandPrimary,
-      colors.brandPrimarySubtle,
       columnById,
       gitSummariesByTaskId,
       handleToggleSelect,
-      locale,
       memberById,
-      onOpenTask,
-      priorityLabel,
+      openTask,
       selectedSet,
       selectionDisabled,
-      t,
       testID,
     ],
   );
@@ -445,7 +480,7 @@ export function BoardListView({
     <View testID={testID} style={styles.container}>
       <FlatList
         data={sortedTasks}
-        keyExtractor={(item) => item.id}
+        keyExtractor={getTaskId}
         renderItem={renderTaskItem}
         ListHeaderComponent={listHeader}
         ListEmptyComponent={
@@ -464,14 +499,30 @@ export function BoardListView({
             </AppText>
           </View>
         }
-        ItemSeparatorComponent={() => <View style={styles.rowSeparator} />}
+        ItemSeparatorComponent={RowSeparator}
         contentContainerStyle={[styles.listContent, { paddingBottom: bottomPadding }]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        initialNumToRender={10}
+        maxToRenderPerBatch={8}
+        windowSize={9}
+        refreshControl={
+          onRefresh ? (
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              tintColor={colors.brandPrimary}
+              colors={[colors.brandPrimary]}
+            />
+          ) : undefined
+        }
       />
 
       {showBulkBar ? (
-        <View
+        <Animated.View
+          entering={FadeInDown.duration(200)}
+          exiting={FadeOutDown.duration(160)}
           testID={`${testID}-bulk-bar`}
           style={[
             styles.bulkBar,
@@ -515,7 +566,7 @@ export function BoardListView({
               />
             ))}
           </View>
-        </View>
+        </Animated.View>
       ) : null}
     </View>
   );

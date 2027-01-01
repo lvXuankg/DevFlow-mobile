@@ -1,10 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import {
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  View,
-} from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
@@ -39,6 +34,7 @@ import {
   ToggleSwitch,
   type BadgeTone,
 } from '@/components/ui';
+import { Pressable } from '@/components/ui/pressable';
 import {
   COLOR_CSS_VAR_MAP,
   COMPONENT_RADIUS,

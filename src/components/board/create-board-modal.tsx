@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { AiBoardDraftSheet } from '@/components/board/ai-board-draft-sheet';
 import { BottomSheetShell } from '@/components/molecules/bottom-sheet-shell';
@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { InputField } from '@/components/ui/input-field';
+import { Pressable } from '@/components/ui/pressable';
 import { AppText } from '@/components/ui/text';
 import { useAiToolsCopy } from '@/i18n/ai-tools-copy';
 import { useBoardAdminCopy } from '@/i18n/board-admin-copy';

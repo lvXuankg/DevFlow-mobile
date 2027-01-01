@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ModalDialogShell, TopAppBar } from '@/components/molecules';
 import { AppText, Badge, Button, Icon } from '@/components/ui';
+import { usePullRefresh } from '@/hooks/use-pull-refresh';
 import { formatShortDate } from '@/i18n/formatters';
 import { useWorkspaceAccountCopy } from '@/i18n/workspace-account-copy';
 import {
@@ -79,6 +80,10 @@ export function PatMcpScreen() {
     }
   };
 
+  const pullRefresh = usePullRefresh(tokensQuery.isRefetching, () => {
+    void tokensQuery.refetch();
+  });
+
   return (
     <View style={[styles.screen, { backgroundColor: colors.bgCanvas }]}>
       <TopAppBar
@@ -92,10 +97,8 @@ export function PatMcpScreen() {
         style={styles.flexOne}
         refreshControl={
           <RefreshControl
-            refreshing={tokensQuery.isRefetching}
-            onRefresh={() => {
-              void tokensQuery.refetch();
-            }}
+            refreshing={pullRefresh.refreshing}
+            onRefresh={pullRefresh.onRefresh}
             tintColor={colors.brandPrimary}
           />
         }

@@ -11,7 +11,6 @@ import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
-  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -37,7 +36,9 @@ import {
   type ActiveMentionToken,
 } from '@/components/task-detail/mention-and-conflict-modals';
 import { AppText, Avatar, Button, Icon } from '@/components/ui';
+import { Pressable } from '@/components/ui/pressable';
 import { useDockedBottomPadding } from '@/hooks/use-keyboard-bottom-inset';
+import { usePullRefresh } from '@/hooks/use-pull-refresh';
 import { useRestoredDraft } from '@/hooks/use-session-draft';
 import { formatElapsedTime } from '@/i18n';
 import { formatChangedFields } from '@/lib/changed-field-labels';
@@ -862,6 +863,14 @@ export function TaskCommentsTab({
   const isRefreshing =
     filter === 'comments' ? commentsQuery.isRefetching : activityQuery.isRefetching;
 
+  const pullRefresh = usePullRefresh(isRefreshing, () => {
+    if (filter === 'comments') {
+      void commentsQuery.refetch();
+    } else {
+      void activityQuery.refetch();
+    }
+  });
+
   return (
     <KeyboardAvoidingContent
       style={styles.root}
@@ -979,14 +988,8 @@ export function TaskCommentsTab({
         contentContainerStyle={styles.scrollContent}
         refreshControl={
           <RefreshControl
-            refreshing={isRefreshing}
-            onRefresh={() => {
-              if (filter === 'comments') {
-                void commentsQuery.refetch();
-              } else {
-                void activityQuery.refetch();
-              }
-            }}
+            refreshing={pullRefresh.refreshing}
+            onRefresh={pullRefresh.onRefresh}
             tintColor={colors.brandPrimary}
           />
         }>

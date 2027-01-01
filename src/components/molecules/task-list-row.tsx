@@ -1,5 +1,5 @@
+import { memo } from 'react';
 import {
-  Pressable,
   StyleSheet,
   View,
   type GestureResponderEvent,
@@ -15,6 +15,7 @@ import {
   type AvatarGroupPerson,
   type BadgeTone,
 } from '@/components/ui';
+import { Pressable } from '@/components/ui/pressable';
 import { useShellCopy } from '@/i18n/shell-copy';
 import { RADIUS, SPACING, useDevFlowTheme } from '@/theme';
 
@@ -43,7 +44,7 @@ export interface TaskListRowProps {
   style?: StyleProp<ViewStyle>;
 }
 
-export function TaskListRow({
+export const TaskListRow = memo(function TaskListRow({
   taskKey,
   title,
   statusLabel,
@@ -214,7 +215,7 @@ export function TaskListRow({
       ) : null}
     </Pressable>
   );
-}
+});
 
 const styles = StyleSheet.create({
   container: {

@@ -1,10 +1,11 @@
 import type { TFunction } from 'i18next';
 import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { BottomSheetShell } from '@/components/molecules/bottom-sheet-shell';
 import { AppText, Avatar, Badge, Button, Icon, InputField } from '@/components/ui';
+import { Pressable } from '@/components/ui/pressable';
 import { useEnumLabels } from '@/i18n/enum-labels';
 import { getAvatarToneForId } from '@/lib/assignee-avatars';
 import { addAssigneeId, MAX_TASK_ASSIGNEES } from '@/lib/assignees';

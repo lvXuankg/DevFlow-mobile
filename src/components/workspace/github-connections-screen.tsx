@@ -4,7 +4,6 @@ import { useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
 import {
   ActivityIndicator,
-  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -15,6 +14,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ModalDialogShell, TopAppBar } from '@/components/molecules';
 import { AppText, Badge, Button, Icon, type BadgeTone } from '@/components/ui';
+import { Pressable } from '@/components/ui/pressable';
+import { usePullRefresh } from '@/hooks/use-pull-refresh';
 import { formatDateTime } from '@/i18n/formatters';
 import { useWorkspaceAccountCopy } from '@/i18n/workspace-account-copy';
 import { boardApi } from '@/lib/board-api';
@@ -175,6 +176,8 @@ export function GitHubConnectionsScreen() {
   const isForbidden =
     reposQuery.error instanceof ApiError && reposQuery.error.status === 403;
 
+  const pullRefresh = usePullRefresh(reposQuery.isRefetching, handleRefresh);
+
   return (
     <View style={[styles.screen, { backgroundColor: colors.bgCanvas }]}>
       <TopAppBar
@@ -188,8 +191,8 @@ export function GitHubConnectionsScreen() {
         style={styles.flexOne}
         refreshControl={
           <RefreshControl
-            refreshing={reposQuery.isRefetching}
-            onRefresh={handleRefresh}
+            refreshing={pullRefresh.refreshing}
+            onRefresh={pullRefresh.onRefresh}
             tintColor={colors.brandPrimary}
           />
         }

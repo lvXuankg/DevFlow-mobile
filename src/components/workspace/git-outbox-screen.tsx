@@ -3,7 +3,6 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import {
   ActivityIndicator,
-  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -13,6 +12,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { TopAppBar } from '@/components/molecules';
 import { AppText, Badge, Button, Icon, type BadgeTone } from '@/components/ui';
+import { Pressable } from '@/components/ui/pressable';
+import { usePullRefresh } from '@/hooks/use-pull-refresh';
 import { formatDateTime } from '@/i18n/formatters';
 import { useWorkspaceAccountCopy } from '@/i18n/workspace-account-copy';
 import { getErrorMessage } from '@/lib/error-messages';
@@ -180,6 +181,10 @@ export function GitOutboxScreen() {
   const isForbidden =
     outboxQuery.error instanceof ApiError && outboxQuery.error.status === 403;
 
+  const pullRefresh = usePullRefresh(outboxQuery.isRefetching, () => {
+    void outboxQuery.refetch();
+  });
+
   return (
     <View style={[styles.screen, { backgroundColor: colors.bgCanvas }]}>
       <TopAppBar
@@ -193,10 +198,8 @@ export function GitOutboxScreen() {
         style={styles.flexOne}
         refreshControl={
           <RefreshControl
-            refreshing={outboxQuery.isRefetching}
-            onRefresh={() => {
-              void outboxQuery.refetch();
-            }}
+            refreshing={pullRefresh.refreshing}
+            onRefresh={pullRefresh.onRefresh}
             tintColor={colors.brandPrimary}
           />
         }

@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { BottomSheetShell } from '@/components/molecules';
 import { AppText, Badge, Button, Icon, InputField } from '@/components/ui';
+import { Pressable } from '@/components/ui/pressable';
 import { useWorkspaceAccountCopy } from '@/i18n/workspace-account-copy';
 import { getErrorMessage } from '@/lib/error-messages';
 import { normalizeEmail } from '@/lib/password-validation';

@@ -1,5 +1,5 @@
 import * as WebBrowser from 'expo-web-browser';
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, memo, type ReactNode } from 'react';
 import { StyleSheet, Text, View, type TextStyle } from 'react-native';
 
 import { AppText } from '@/components/ui';
@@ -349,7 +349,8 @@ export interface SafeMarkdownPreviewProps {
  * blockquotes, and strictly allowlisted `https://` links via `expo-web-browser`.
  * Never renders raw HTML or executes `javascript:` / `data:` / non-HTTPS URLs.
  */
-export function SafeMarkdownPreview({
+/** Memoized: parsing is the expensive part of a chat or comment list. */
+export const SafeMarkdownPreview = memo(function SafeMarkdownPreview({
   content,
   emptyText = '—',
   onOpenUrl,
@@ -555,7 +556,7 @@ export function SafeMarkdownPreview({
       })}
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   container: {

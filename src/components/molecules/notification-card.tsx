@@ -1,5 +1,4 @@
 import {
-  Pressable,
   StyleSheet,
   View,
   type GestureResponderEvent,
@@ -8,6 +7,7 @@ import {
 } from 'react-native';
 
 import { AppText, Icon, type IconName } from '@/components/ui';
+import { Pressable } from '@/components/ui/pressable';
 import { useShellCopy } from '@/i18n/shell-copy';
 import {
   RADIUS,

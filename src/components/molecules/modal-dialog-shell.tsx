@@ -1,15 +1,17 @@
 import type { ReactNode } from 'react';
 import {
   Modal,
-  Pressable,
+  ScrollView,
   StyleSheet,
   View,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/ui/button';
 import { Icon, type IconName } from '@/components/ui/icon';
+import { Pressable } from '@/components/ui/pressable';
 import { AppText } from '@/components/ui/text';
 import { useShellCopy } from '@/i18n/shell-copy';
 import { useDevFlowTheme } from '@/theme/theme-provider';
@@ -69,6 +71,7 @@ export function ModalDialogShell({
 }: ModalDialogShellProps) {
   const { colors, shadows } = useDevFlowTheme();
   const copy = useShellCopy();
+  const insets = useSafeAreaInsets();
   const cancelLabel = cancelLabelProp ?? copy.common.cancel;
   const confirmLabel = confirmLabelProp ?? copy.common.confirm;
 
@@ -83,7 +86,14 @@ export function ModalDialogShell({
       animationType="fade"
       statusBarTranslucent
       onRequestClose={onCancel}>
-      <View style={styles.root}>
+      <View
+        style={[
+          styles.root,
+          {
+            paddingTop: insets.top + SPACING.lg,
+            paddingBottom: insets.bottom + SPACING.lg,
+          },
+        ]}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={cancelLabel}
@@ -119,13 +129,21 @@ export function ModalDialogShell({
             </AppText>
           </View>
 
-          {body ? (
-            <AppText variant="bodySmall" tone="secondary">
-              {body}
-            </AppText>
+          {/* Long content scrolls so the title and the buttons always stay on screen. */}
+          {body || children ? (
+            <ScrollView
+              alwaysBounceVertical={false}
+              keyboardShouldPersistTaps="handled"
+              style={styles.scroll}
+              contentContainerStyle={styles.scrollContent}>
+              {body ? (
+                <AppText variant="bodySmall" tone="secondary">
+                  {body}
+                </AppText>
+              ) : null}
+              {children}
+            </ScrollView>
           ) : null}
-
-          {children}
 
           {!hideCancel || onConfirm ? (
             <View style={styles.actions}>
@@ -168,6 +186,7 @@ const styles = StyleSheet.create({
   card: {
     width: '100%',
     maxWidth: 342,
+    maxHeight: '100%',
     borderRadius: RADIUS.xl,
     borderWidth: 1,
     padding: SPACING.xl,
@@ -180,6 +199,13 @@ const styles = StyleSheet.create({
   },
   title: {
     flex: 1,
+  },
+  scroll: {
+    flexGrow: 0,
+    flexShrink: 1,
+  },
+  scrollContent: {
+    gap: 14,
   },
   actions: {
     minHeight: 42,

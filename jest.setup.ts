@@ -80,8 +80,17 @@ jest.mock('react-native-reanimated', () => {
     default: Animated,
     ...Animated,
     useSharedValue: <T,>(initial: T) => {
-      const ref = ReactLib.useRef({ value: initial });
-      return ref.current;
+      const [shared] = ReactLib.useState(() => {
+        const box = {
+          value: initial,
+          get: () => box.value,
+          set: (next: T) => {
+            box.value = next;
+          },
+        };
+        return box;
+      });
+      return shared;
     },
     useAnimatedStyle: (updater: () => Record<string, unknown>) => updater(),
     useAnimatedProps: (updater: () => Record<string, unknown>) => updater(),
@@ -151,20 +160,23 @@ jest.mock('react-native-reanimated', () => {
 
 jest.mock('react-native-gesture-handler', () => {
   const { View } = require('react-native');
+  // Every builder method returns the gesture itself, like the real chainable API.
+  const createGestureMock = (): object => {
+    const gesture: object = new Proxy({}, { get: () => () => gesture });
+    return gesture;
+  };
   return {
     GestureHandlerRootView: View,
     GestureDetector: ({ children }: { children?: ReactNode }) => children ?? null,
     Gesture: {
-      Pan: () => ({
-        onBegin: () => ({}),
-        onUpdate: () => ({}),
-        onEnd: () => ({}),
-        onFinalize: () => ({}),
-      }),
-      Tap: () => ({
-        onStart: () => ({}),
-        onEnd: () => ({}),
-      }),
+      Pan: createGestureMock,
+      Tap: createGestureMock,
+      Pinch: createGestureMock,
+      LongPress: createGestureMock,
+      Native: createGestureMock,
+      Simultaneous: createGestureMock,
+      Race: createGestureMock,
+      Exclusive: createGestureMock,
     },
     Directions: {},
     State: {},

@@ -1,19 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import {
-  KeyboardAvoidingView,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  View,
-} from 'react-native';
+import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AuthAlertModal } from '@/components/auth/auth-alert-modal';
 import { BotChallengeModal } from '@/components/auth/bot-challenge-modal';
 import { AppStatusBar } from '@/components/molecules';
 import { AppText, Button, Icon, InputField } from '@/components/ui';
+import { Pressable } from '@/components/ui/pressable';
 import { authFlowApi } from '@/lib/auth-api';
 import { TURNSTILE_SITE_KEY } from '@/lib/env';
 import { getErrorMessage } from '@/lib/error-messages';

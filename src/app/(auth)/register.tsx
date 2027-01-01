@@ -1,13 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  KeyboardAvoidingView,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  View,
-} from 'react-native';
+import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import '@/i18n';
@@ -17,6 +11,7 @@ import { BotChallengeRow } from '@/components/auth/bot-challenge-row';
 import { PasswordChecklist } from '@/components/auth/password-checklist';
 import { AppStatusBar } from '@/components/molecules';
 import { AppText, Button, Icon, InputField } from '@/components/ui';
+import { Pressable } from '@/components/ui/pressable';
 import { authFlowApi } from '@/lib/auth-api';
 import * as env from '@/lib/env';
 import { getErrorMessage } from '@/lib/error-messages';

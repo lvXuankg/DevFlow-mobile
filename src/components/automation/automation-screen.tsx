@@ -2,7 +2,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import {
   ActivityIndicator,
-  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -32,6 +31,7 @@ import {
   BoardSubNav,
   BottomSheetShell,
   ModalDialogShell,
+  SwipeNavigator,
   TopAppBar,
 } from '@/components/molecules';
 import {
@@ -41,6 +41,8 @@ import {
   Icon,
   ToggleSwitch,
 } from '@/components/ui';
+import { Pressable } from '@/components/ui/pressable';
+import { usePullRefresh } from '@/hooks/use-pull-refresh';
 import { resolveAgileErrorMessage, useAgileCopy } from '@/i18n/agile-copy';
 import { useEnumLabels } from '@/i18n/enum-labels';
 import { agileQueryKeys } from '@/lib/agile-query-keys';
@@ -61,6 +63,8 @@ import {
 export interface AutomationScreenProps {
   boardId?: string;
 }
+
+const SUB_TABS: readonly AutomationSubTab[] = ['rules', 'templates', 'recurring'];
 
 /** `SCR-23` Board Automation Rules, Task Templates & Recurring Tasks screen. */
 export function AutomationScreen({ boardId }: AutomationScreenProps) {
@@ -408,6 +412,12 @@ export function AutomationScreen({ boardId }: AutomationScreenProps) {
     }
   };
 
+  const pullRefresh = usePullRefresh(isRefreshing, () => {
+    void rulesQuery.refetch();
+    void templatesQuery.refetch();
+    void recurringQuery.refetch();
+  });
+
   if (!effectiveBoardId) {
     return (
       <View style={[styles.root, { backgroundColor: colors.bgCanvas }]}>
@@ -473,12 +483,8 @@ export function AutomationScreen({ boardId }: AutomationScreenProps) {
         ]}
         refreshControl={
           <RefreshControl
-            refreshing={isRefreshing}
-            onRefresh={() => {
-              void rulesQuery.refetch();
-              void templatesQuery.refetch();
-              void recurringQuery.refetch();
-            }}
+            refreshing={pullRefresh.refreshing}
+            onRefresh={pullRefresh.onRefresh}
             tintColor={colors.brandPrimary}
           />
         }>
@@ -628,9 +634,10 @@ export function AutomationScreen({ boardId }: AutomationScreenProps) {
                 accessibilityState={{ selected: active }}
                 onPress={() => setSubTab(tab.key)}
                 testID={`automation-tab-${tab.key}`}
-                style={[
+                hitSlop={{ top: 6, bottom: 6 }}
+                style={({ pressed }) => [
                   styles.subTabPill,
-                  active ? { backgroundColor: colors.bgSurfaceInteractive } : null,
+                  active || pressed ? { backgroundColor: colors.bgSurfaceInteractive } : null,
                 ]}>
                 <AppText
                   variant="microCaption"
@@ -643,44 +650,232 @@ export function AutomationScreen({ boardId }: AutomationScreenProps) {
           })}
         </View>
 
-        {isLoading ? (
-          <View style={styles.centerState}>
-            <ActivityIndicator color={colors.brandPrimary} />
-          </View>
-        ) : loadError ? (
-          <View style={styles.centerState}>
-            <Icon name="AlertTriangle" size={28} color={colors.dangerFg} />
-            <AppText variant="bodySmall" tone="danger">
-              {resolveAgileErrorMessage(loadError, locale)}
-            </AppText>
-            <Button
-              variant="secondary"
-              label={copy.common.retry}
-              onPress={() => {
-                void rulesQuery.refetch();
-                void templatesQuery.refetch();
-                void recurringQuery.refetch();
-              }}
-            />
-          </View>
-        ) : subTab === 'rules' ? (
-          rules.length === 0 ? (
+        <SwipeNavigator
+          index={SUB_TABS.indexOf(subTab)}
+          count={SUB_TABS.length}
+          onIndexChange={(nextIndex) => setSubTab(SUB_TABS[nextIndex])}
+          style={styles.swipeArea}
+          testID="automation-swipe-area">
+          {isLoading ? (
+            <View style={styles.centerState}>
+              <ActivityIndicator color={colors.brandPrimary} />
+            </View>
+          ) : loadError ? (
+            <View style={styles.centerState}>
+              <Icon name="AlertTriangle" size={28} color={colors.dangerFg} />
+              <AppText variant="bodySmall" tone="danger">
+                {resolveAgileErrorMessage(loadError, locale)}
+              </AppText>
+              <Button
+                variant="secondary"
+                label={copy.common.retry}
+                onPress={() => {
+                  void rulesQuery.refetch();
+                  void templatesQuery.refetch();
+                  void recurringQuery.refetch();
+                }}
+              />
+            </View>
+          ) : subTab === 'rules' ? (
+            rules.length === 0 ? (
+              <View
+                style={[
+                  styles.emptyCard,
+                  { backgroundColor: colors.bgSurface, borderColor: colors.borderSubtle },
+                ]}
+                testID="automation-rules-empty">
+                <AppText variant="bodySmall" tone="muted">
+                  {copy.automation.emptyRules}
+                </AppText>
+              </View>
+            ) : (
+              <View style={styles.list}>
+                {rules.map((rule) => (
+                  <View
+                    key={rule.id}
+                    testID={`automation-rule-card-${rule.id}`}
+                    style={[
+                      styles.card,
+                      { backgroundColor: colors.bgSurface, borderColor: colors.borderSubtle },
+                    ]}>
+                    <View style={styles.cardTopRow}>
+                      <Pressable
+                        disabled={!canEdit}
+                        onPress={() => {
+                          setEditingRule(rule);
+                          setRuleFormError(null);
+                          setRuleBuilderOpen(true);
+                        }}
+                        style={styles.flexOne}>
+                        <AppText variant="cardTitle" tone="primary" numberOfLines={2}>
+                          {rule.name}
+                        </AppText>
+                      </Pressable>
+                      <ToggleSwitch
+                        value={rule.enabled}
+                        disabled={!canEdit}
+                        onValueChange={(next) =>
+                          toggleRuleMutation.mutate({ ruleId: rule.id, enabled: next })
+                        }
+                        accessibilityLabel={`${rule.name} ${
+                          rule.enabled ? copy.automation.enabledLabel : copy.automation.disabledLabel
+                        }`}
+                        testID={`automation-rule-toggle-${rule.id}`}
+                      />
+                    </View>
+
+                    <View style={styles.badgeFlowRow}>
+                      <Badge
+                        label={copy.automation.triggers[rule.triggerType] ?? rule.triggerType}
+                        tone="info"
+                        size="sm"
+                      />
+                      <Icon name="ArrowRight" size={14} color={colors.textMuted} />
+                      <Badge
+                        label={copy.automation.actions[rule.actionType] ?? rule.actionType}
+                        tone="brand"
+                        size="sm"
+                      />
+                    </View>
+
+                    {canEdit ? (
+                      <View style={styles.cardActionsRow}>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          label={copy.common.edit}
+                          onPress={() => {
+                            setEditingRule(rule);
+                            setRuleFormError(null);
+                            setRuleBuilderOpen(true);
+                          }}
+                          testID={`automation-rule-edit-${rule.id}`}
+                        />
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          leftIcon="Trash"
+                          label={copy.common.delete}
+                          onPress={() =>
+                            setDeleteConfirm({
+                              kind: 'rule',
+                              id: rule.id,
+                              label: rule.name,
+                            })
+                          }
+                          testID={`automation-rule-delete-${rule.id}`}
+                        />
+                      </View>
+                    ) : null}
+                  </View>
+                ))}
+              </View>
+            )
+          ) : subTab === 'templates' ? (
+            templates.length === 0 ? (
+              <View
+                style={[
+                  styles.emptyCard,
+                  { backgroundColor: colors.bgSurface, borderColor: colors.borderSubtle },
+                ]}>
+                <AppText variant="bodySmall" tone="muted">
+                  {copy.automation.emptyTemplates}
+                </AppText>
+              </View>
+            ) : (
+              <View style={styles.list}>
+                {templates.map((tpl) => (
+                  <View
+                    key={tpl.id}
+                    testID={`automation-template-card-${tpl.id}`}
+                    style={[
+                      styles.card,
+                      { backgroundColor: colors.bgSurface, borderColor: colors.borderSubtle },
+                    ]}>
+                    <Pressable
+                      onPress={() => {
+                        setEditingTemplate(tpl);
+                        setTemplateFormError(null);
+                        setTemplateEditorOpen(true);
+                      }}
+                      style={styles.cardHeaderTap}>
+                      <View style={styles.cardTopRow}>
+                        <AppText variant="cardTitle" tone="primary" style={styles.flexOne}>
+                          {tpl.name}
+                        </AppText>
+                        {tpl.builtIn ? (
+                          <Badge
+                            label={copy.automation.builtInBadge}
+                            tone="info"
+                            size="sm"
+                          />
+                        ) : null}
+                      </View>
+                      <View style={styles.badgeFlowRow}>
+                        <Badge label={enumLabels.issueType(tpl.defaultIssueType)} tone="neutral" size="sm" />
+                        <Badge label={enumLabels.priority(tpl.defaultPriority)} tone="warning" size="sm" />
+                        {tpl.defaultStoryPoints !== null ? (
+                          <Badge
+                            label={`${tpl.defaultStoryPoints} ${copy.common.pointsShort}`}
+                            tone="info"
+                            size="sm"
+                          />
+                        ) : null}
+                        <Badge
+                          label={copy.automation.checklistCount(tpl.checklistItems.length)}
+                          tone="success"
+                          size="sm"
+                        />
+                      </View>
+                    </Pressable>
+
+                    <View style={styles.cardActionsRow}>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        leftIcon="Plus"
+                        label={copy.automation.useTemplate}
+                        disabled={ctx.isBoardArchived || ctx.columns.length === 0}
+                        onPress={() => setInstantiateTemplate(tpl)}
+                        testID={`automation-template-use-${tpl.id}`}
+                      />
+                      {canEdit && !tpl.builtIn ? (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          leftIcon="Trash"
+                          label={copy.common.delete}
+                          onPress={() =>
+                            setDeleteConfirm({
+                              kind: 'template',
+                              id: tpl.id,
+                              label: tpl.name,
+                            })
+                          }
+                          testID={`automation-template-delete-${tpl.id}`}
+                        />
+                      ) : null}
+                    </View>
+                  </View>
+                ))}
+              </View>
+            )
+          ) : recurring.length === 0 ? (
             <View
               style={[
                 styles.emptyCard,
                 { backgroundColor: colors.bgSurface, borderColor: colors.borderSubtle },
-              ]}
-              testID="automation-rules-empty">
+              ]}>
               <AppText variant="bodySmall" tone="muted">
-                {copy.automation.emptyRules}
+                {copy.automation.emptyRecurring}
               </AppText>
             </View>
           ) : (
             <View style={styles.list}>
-              {rules.map((rule) => (
+              {recurring.map((sched) => (
                 <View
-                  key={rule.id}
-                  testID={`automation-rule-card-${rule.id}`}
+                  key={sched.id}
+                  testID={`automation-recurring-card-${sched.id}`}
                   style={[
                     styles.card,
                     { backgroundColor: colors.bgSurface, borderColor: colors.borderSubtle },
@@ -689,41 +884,37 @@ export function AutomationScreen({ boardId }: AutomationScreenProps) {
                     <Pressable
                       disabled={!canEdit}
                       onPress={() => {
-                        setEditingRule(rule);
-                        setRuleFormError(null);
-                        setRuleBuilderOpen(true);
+                        setEditingRecurring(sched);
+                        setRecurringFormError(null);
+                        setRecurringEditorOpen(true);
                       }}
                       style={styles.flexOne}>
                       <AppText variant="cardTitle" tone="primary" numberOfLines={2}>
-                        {rule.name}
+                        {sched.title}
                       </AppText>
                     </Pressable>
                     <ToggleSwitch
-                      value={rule.enabled}
+                      value={sched.enabled}
                       disabled={!canEdit}
                       onValueChange={(next) =>
-                        toggleRuleMutation.mutate({ ruleId: rule.id, enabled: next })
+                        toggleRecurringMutation.mutate({
+                          recurringTaskId: sched.id,
+                          enabled: next,
+                        })
                       }
-                      accessibilityLabel={`${rule.name} ${
-                        rule.enabled ? copy.automation.enabledLabel : copy.automation.disabledLabel
-                      }`}
-                      testID={`automation-rule-toggle-${rule.id}`}
+                      accessibilityLabel={sched.title}
+                      testID={`automation-recurring-toggle-${sched.id}`}
                     />
                   </View>
 
                   <View style={styles.badgeFlowRow}>
-                    <Badge
-                      label={copy.automation.triggers[rule.triggerType] ?? rule.triggerType}
-                      tone="info"
-                      size="sm"
-                    />
-                    <Icon name="ArrowRight" size={14} color={colors.textMuted} />
-                    <Badge
-                      label={copy.automation.actions[rule.actionType] ?? rule.actionType}
-                      tone="brand"
-                      size="sm"
-                    />
+                    <Badge label={formatCadence(sched)} tone="brand" size="sm" />
+                    <Badge label={enumLabels.priority(sched.priority)} tone="neutral" size="sm" />
                   </View>
+
+                  <AppText variant="microCaption" tone="muted">
+                    {copy.automation.nextRunPrefix}: {formatShortTimestamp(sched.nextRunAt)}
+                  </AppText>
 
                   {canEdit ? (
                     <View style={styles.cardActionsRow}>
@@ -732,11 +923,10 @@ export function AutomationScreen({ boardId }: AutomationScreenProps) {
                         size="sm"
                         label={copy.common.edit}
                         onPress={() => {
-                          setEditingRule(rule);
-                          setRuleFormError(null);
-                          setRuleBuilderOpen(true);
+                          setEditingRecurring(sched);
+                          setRecurringFormError(null);
+                          setRecurringEditorOpen(true);
                         }}
-                        testID={`automation-rule-edit-${rule.id}`}
                       />
                       <Button
                         variant="ghost"
@@ -745,195 +935,19 @@ export function AutomationScreen({ boardId }: AutomationScreenProps) {
                         label={copy.common.delete}
                         onPress={() =>
                           setDeleteConfirm({
-                            kind: 'rule',
-                            id: rule.id,
-                            label: rule.name,
+                            kind: 'recurring',
+                            id: sched.id,
+                            label: sched.title,
                           })
                         }
-                        testID={`automation-rule-delete-${rule.id}`}
                       />
                     </View>
                   ) : null}
                 </View>
               ))}
             </View>
-          )
-        ) : subTab === 'templates' ? (
-          templates.length === 0 ? (
-            <View
-              style={[
-                styles.emptyCard,
-                { backgroundColor: colors.bgSurface, borderColor: colors.borderSubtle },
-              ]}>
-              <AppText variant="bodySmall" tone="muted">
-                {copy.automation.emptyTemplates}
-              </AppText>
-            </View>
-          ) : (
-            <View style={styles.list}>
-              {templates.map((tpl) => (
-                <View
-                  key={tpl.id}
-                  testID={`automation-template-card-${tpl.id}`}
-                  style={[
-                    styles.card,
-                    { backgroundColor: colors.bgSurface, borderColor: colors.borderSubtle },
-                  ]}>
-                  <Pressable
-                    onPress={() => {
-                      setEditingTemplate(tpl);
-                      setTemplateFormError(null);
-                      setTemplateEditorOpen(true);
-                    }}
-                    style={styles.cardHeaderTap}>
-                    <View style={styles.cardTopRow}>
-                      <AppText variant="cardTitle" tone="primary" style={styles.flexOne}>
-                        {tpl.name}
-                      </AppText>
-                      {tpl.builtIn ? (
-                        <Badge
-                          label={copy.automation.builtInBadge}
-                          tone="info"
-                          size="sm"
-                        />
-                      ) : null}
-                    </View>
-                    <View style={styles.badgeFlowRow}>
-                      <Badge label={enumLabels.issueType(tpl.defaultIssueType)} tone="neutral" size="sm" />
-                      <Badge label={enumLabels.priority(tpl.defaultPriority)} tone="warning" size="sm" />
-                      {tpl.defaultStoryPoints !== null ? (
-                        <Badge
-                          label={`${tpl.defaultStoryPoints} ${copy.common.pointsShort}`}
-                          tone="info"
-                          size="sm"
-                        />
-                      ) : null}
-                      <Badge
-                        label={copy.automation.checklistCount(tpl.checklistItems.length)}
-                        tone="success"
-                        size="sm"
-                      />
-                    </View>
-                  </Pressable>
-
-                  <View style={styles.cardActionsRow}>
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      leftIcon="Plus"
-                      label={copy.automation.useTemplate}
-                      disabled={ctx.isBoardArchived || ctx.columns.length === 0}
-                      onPress={() => setInstantiateTemplate(tpl)}
-                      testID={`automation-template-use-${tpl.id}`}
-                    />
-                    {canEdit && !tpl.builtIn ? (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        leftIcon="Trash"
-                        label={copy.common.delete}
-                        onPress={() =>
-                          setDeleteConfirm({
-                            kind: 'template',
-                            id: tpl.id,
-                            label: tpl.name,
-                          })
-                        }
-                        testID={`automation-template-delete-${tpl.id}`}
-                      />
-                    ) : null}
-                  </View>
-                </View>
-              ))}
-            </View>
-          )
-        ) : recurring.length === 0 ? (
-          <View
-            style={[
-              styles.emptyCard,
-              { backgroundColor: colors.bgSurface, borderColor: colors.borderSubtle },
-            ]}>
-            <AppText variant="bodySmall" tone="muted">
-              {copy.automation.emptyRecurring}
-            </AppText>
-          </View>
-        ) : (
-          <View style={styles.list}>
-            {recurring.map((sched) => (
-              <View
-                key={sched.id}
-                testID={`automation-recurring-card-${sched.id}`}
-                style={[
-                  styles.card,
-                  { backgroundColor: colors.bgSurface, borderColor: colors.borderSubtle },
-                ]}>
-                <View style={styles.cardTopRow}>
-                  <Pressable
-                    disabled={!canEdit}
-                    onPress={() => {
-                      setEditingRecurring(sched);
-                      setRecurringFormError(null);
-                      setRecurringEditorOpen(true);
-                    }}
-                    style={styles.flexOne}>
-                    <AppText variant="cardTitle" tone="primary" numberOfLines={2}>
-                      {sched.title}
-                    </AppText>
-                  </Pressable>
-                  <ToggleSwitch
-                    value={sched.enabled}
-                    disabled={!canEdit}
-                    onValueChange={(next) =>
-                      toggleRecurringMutation.mutate({
-                        recurringTaskId: sched.id,
-                        enabled: next,
-                      })
-                    }
-                    accessibilityLabel={sched.title}
-                    testID={`automation-recurring-toggle-${sched.id}`}
-                  />
-                </View>
-
-                <View style={styles.badgeFlowRow}>
-                  <Badge label={formatCadence(sched)} tone="brand" size="sm" />
-                  <Badge label={enumLabels.priority(sched.priority)} tone="neutral" size="sm" />
-                </View>
-
-                <AppText variant="microCaption" tone="muted">
-                  {copy.automation.nextRunPrefix}: {formatShortTimestamp(sched.nextRunAt)}
-                </AppText>
-
-                {canEdit ? (
-                  <View style={styles.cardActionsRow}>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      label={copy.common.edit}
-                      onPress={() => {
-                        setEditingRecurring(sched);
-                        setRecurringFormError(null);
-                        setRecurringEditorOpen(true);
-                      }}
-                    />
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      leftIcon="Trash"
-                      label={copy.common.delete}
-                      onPress={() =>
-                        setDeleteConfirm({
-                          kind: 'recurring',
-                          id: sched.id,
-                          label: sched.title,
-                        })
-                      }
-                    />
-                  </View>
-                ) : null}
-              </View>
-            ))}
-          </View>
-        )}
+          )}
+        </SwipeNavigator>
       </ScrollView>
 
       {/* MOD-32 Rule Builder */}
@@ -1075,7 +1089,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.lg,
     paddingBottom: SPACING.sm,
   },
+  swipeArea: {
+    flexBasis: 'auto',
+    flexShrink: 0,
+  },
   scrollContent: {
+    flexGrow: 1,
     paddingHorizontal: SPACING.lg,
     paddingTop: SPACING.sm,
     gap: SPACING.md,

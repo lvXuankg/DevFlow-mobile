@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { AppText, Icon } from '@/components/ui';
+import { Pressable } from '@/components/ui/pressable';
 import { isValidCommentReactionEmoji } from '@/lib/task-api';
 import { useLocaleStore } from '@/stores/locale-store';
 import {

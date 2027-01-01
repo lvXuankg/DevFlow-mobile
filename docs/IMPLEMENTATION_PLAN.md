@@ -59,6 +59,8 @@ Repo `DevFlow-mobile` hiện ở nhánh `main` (commit gốc `ec6e21e Initial co
 | **Tổng cộng** | **5 tài liệu Phase** | **20 tickets** | **35 `SCR` (+14 biến thể)** | **44 `MOD`** | **Đủ 11 trang Figma `DevFlow Dawn`, 100% kiểm chứng trên Android & Web.** |
 
 > **Giai đoạn 6 (bổ sung sau audit 2026-12-25):** [Đối xứng API với backend & xóa mock](./plans/phase-06-api-parity-and-mock-removal.md) — 22 phát hiện (5 P0), 2 ticket [`M-021`](https://trello.com/c/9Um9yvk8) và [`M-022`](https://trello.com/c/JqsjZfZJ).
+>
+> **Giai đoạn 7 (bổ sung 2027-01-01):** [Cử chỉ, chuyển động & hiệu năng cảm nhận](./plans/phase-07-gesture-motion-and-performance.md) — vuốt trên nội dung, kéo đóng sheet, giảm render thừa.
 
 ---
 

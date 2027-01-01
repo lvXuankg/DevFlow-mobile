@@ -4,7 +4,6 @@ import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -15,6 +14,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MfaCard } from '@/components/account/mfa-card';
 import { ModalDialogShell, TopAppBar } from '@/components/molecules';
 import { AppText, Badge, Button, Icon, ToggleSwitch } from '@/components/ui';
+import { Pressable } from '@/components/ui/pressable';
+import { usePullRefresh } from '@/hooks/use-pull-refresh';
 import { formatDateTime } from '@/i18n/formatters';
 import { useWorkspaceAccountCopy } from '@/i18n/workspace-account-copy';
 import { accountApi, accountQueryKeys } from '@/lib/account-api';
@@ -142,6 +143,10 @@ export function SecurityScreen() {
 
   const appVersion = Constants.expoConfig?.version ?? '1.0.0';
 
+  const pullRefresh = usePullRefresh(sessionsQuery.isRefetching, () => {
+    void sessionsQuery.refetch();
+  });
+
   return (
     <View style={[styles.screen, { backgroundColor: colors.bgCanvas }]}>
       <TopAppBar
@@ -155,10 +160,8 @@ export function SecurityScreen() {
         style={styles.flexOne}
         refreshControl={
           <RefreshControl
-            refreshing={sessionsQuery.isRefetching}
-            onRefresh={() => {
-              void sessionsQuery.refetch();
-            }}
+            refreshing={pullRefresh.refreshing}
+            onRefresh={pullRefresh.onRefresh}
             tintColor={colors.brandPrimary}
           />
         }

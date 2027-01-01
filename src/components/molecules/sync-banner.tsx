@@ -1,13 +1,8 @@
 import * as Haptics from 'expo-haptics';
-import {
-  Pressable,
-  StyleSheet,
-  View,
-  type StyleProp,
-  type ViewStyle,
-} from 'react-native';
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { AppText, Icon, type IconName } from '@/components/ui';
+import { Pressable } from '@/components/ui/pressable';
 import { useShellCopy, type ShellCopy } from '@/i18n/shell-copy';
 import { SPACING, useDevFlowTheme, type DevFlowColors } from '@/theme';
 

@@ -3,7 +3,6 @@ import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
-  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -11,11 +10,14 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { SwipeNavigator } from '@/components/molecules/swipe-navigator';
 import { TopAppBar } from '@/components/molecules/top-app-bar';
 import { Badge, type BadgeTone } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
+import { Pressable } from '@/components/ui/pressable';
 import { AppText } from '@/components/ui/text';
+import { usePullRefresh } from '@/hooks/use-pull-refresh';
 import { useBoardAdminCopy, type BoardAdminCopy } from '@/i18n/board-admin-copy';
 import { formatElapsedTime } from '@/i18n/formatters';
 import { boardApi } from '@/lib/board-api';
@@ -234,6 +236,8 @@ export function BoardInsightsScreen({
     }
   };
 
+  const pullRefresh = usePullRefresh(isRefreshing, handleRefresh);
+
   if (!boardId) {
     return (
       <View style={[styles.screen, { backgroundColor: colors.bgCanvas }]} testID={testID}>
@@ -269,8 +273,8 @@ export function BoardInsightsScreen({
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
-            refreshing={isRefreshing}
-            onRefresh={handleRefresh}
+            refreshing={pullRefresh.refreshing}
+            onRefresh={pullRefresh.onRefresh}
             tintColor={colors.brandPrimary}
           />
         }
@@ -299,11 +303,15 @@ export function BoardInsightsScreen({
                 accessibilityState={{ selected: active }}
                 onPress={() => setActiveTab(tab.key)}
                 testID={`${testID}-tab-${tab.key}`}
-                style={[
+                style={({ pressed }) => [
                   styles.segmentButton,
-                  active
-                    ? { backgroundColor: colors.brandPrimary }
-                    : { backgroundColor: 'transparent' },
+                  {
+                    backgroundColor: active
+                      ? colors.brandPrimary
+                      : pressed
+                        ? colors.bgSurfaceInteractive
+                        : 'transparent',
+                  },
                 ]}>
                 <AppText
                   variant="labelSmall"
@@ -344,409 +352,416 @@ export function BoardInsightsScreen({
           </View>
         ) : null}
 
-        {activeTab === 'progress' ? (
-          <View style={styles.sectionGap}>
-            {/* Range chips */}
-            <View style={styles.chipRow}>
-              {PROGRESS_RANGE_OPTIONS.map((option) => {
-                const selected = days === option;
-                return (
-                  <Pressable
-                    key={option}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected }}
-                    onPress={() => setDays(option)}
-                    testID={`${testID}-range-${option}`}
-                    style={[
-                      styles.rangeChip,
-                      {
-                        backgroundColor: selected
-                          ? colors.brandPrimarySubtle
-                          : colors.bgSurface,
-                        borderColor: selected
-                          ? colors.brandPrimary
-                          : colors.borderSubtle,
-                      },
-                    ]}>
-                    <AppText
-                      variant="labelSmall"
-                      color={selected ? colors.brandPrimary : colors.textSecondary}
-                      style={styles.tabular}>
-                      {option} {copy.common.daysUnit}
-                    </AppText>
-                  </Pressable>
-                );
-              })}
-            </View>
-
-            {progressQuery.isLoading ? (
-              <View style={styles.centeredState}>
-                <ActivityIndicator color={colors.brandPrimary} />
-                <AppText variant="bodySmall" tone="muted">
-                  {copy.insights.loadingProgress}
-                </AppText>
-              </View>
-            ) : progress ? (
-              <>
-                {/* 4 KPI Cards */}
-                <View style={styles.kpiGrid}>
-                  <View
-                    testID={`${testID}-kpi-done`}
-                    style={[
-                      styles.kpiCard,
-                      { backgroundColor: colors.bgSurface, borderColor: colors.borderSubtle },
-                    ]}>
-                    <AppText variant="microCaption" tone="muted">
-                      {copy.insights.kpiDone}
-                    </AppText>
-                    <AppText
-                      variant="displayMedium"
-                      color={colors.successFg}
-                      selectable
-                      style={styles.tabular}>
-                      {progress.completionRatePercent}%
-                    </AppText>
-                    <AppText variant="microCaption" tone="secondary" style={styles.tabular}>
-                      {progress.doneTasks}/{progress.totalTasks} {copy.common.cardsUnit}
-                    </AppText>
-                  </View>
-
-                  <View
-                    testID={`${testID}-kpi-in-progress`}
-                    style={[
-                      styles.kpiCard,
-                      { backgroundColor: colors.bgSurface, borderColor: colors.borderSubtle },
-                    ]}>
-                    <AppText variant="microCaption" tone="muted">
-                      {copy.insights.kpiInProgress}
-                    </AppText>
-                    <AppText
-                      variant="displayMedium"
-                      color={colors.infoFg}
-                      selectable
-                      style={styles.tabular}>
-                      {progress.inProgressTasks + progress.inReviewTasks}
-                    </AppText>
-                    <AppText variant="microCaption" tone="secondary" style={styles.tabular}>
-                      {progress.inProgressTasks} {copy.insights.doingUnit} {progress.inReviewTasks} {copy.insights.reviewUnit}
-                    </AppText>
-                  </View>
-
-                  <View
-                    testID={`${testID}-kpi-todo`}
-                    style={[
-                      styles.kpiCard,
-                      { backgroundColor: colors.bgSurface, borderColor: colors.borderSubtle },
-                    ]}>
-                    <AppText variant="microCaption" tone="muted">
-                      {copy.insights.kpiTodo}
-                    </AppText>
-                    <AppText
-                      variant="displayMedium"
-                      color={colors.statusTodo}
-                      selectable
-                      style={styles.tabular}>
-                      {progress.todoTasks}
-                    </AppText>
-                    <AppText variant="microCaption" tone="secondary" style={styles.tabular}>
-                      {progress.pendingTasks} {copy.insights.openUnit}
-                    </AppText>
-                  </View>
-
-                  <View
-                    testID={`${testID}-kpi-attention`}
-                    style={[
-                      styles.kpiCard,
-                      { backgroundColor: colors.bgSurface, borderColor: colors.borderSubtle },
-                    ]}>
-                    <AppText variant="microCaption" tone="muted">
-                      {copy.insights.kpiAttention}
-                    </AppText>
-                    <AppText
-                      variant="displayMedium"
-                      color={progress.overdueTasks > 0 ? colors.dangerFg : colors.warningFg}
-                      selectable
-                      style={styles.tabular}>
-                      {progress.overdueTasks + progress.unassignedTasks}
-                    </AppText>
-                    <AppText variant="microCaption" tone="secondary" style={styles.tabular}>
-                      {progress.overdueTasks} {copy.insights.overdueUnit} {progress.unassignedTasks} {copy.insights.unassignedUnit}
-                    </AppText>
-                  </View>
-                </View>
-
-                {/* Stacked status bar */}
-                <View
-                  testID={`${testID}-status-bar`}
-                  style={[
-                    styles.card,
-                    { backgroundColor: colors.bgSurface, borderColor: colors.borderSubtle },
-                  ]}>
-                  <AppText variant="headingSmall" tone="primary">
-                    {copy.insights.statusHeading}
-                  </AppText>
-
-                  <View
-                    style={[
-                      styles.stackedTrack,
-                      { backgroundColor: colors.bgSurfaceInteractive },
-                    ]}>
-                    {totalForBar > 0
-                      ? statusSegments
-                          .filter((seg) => seg.count > 0)
-                          .map((seg) => (
-                            <View
-                              key={seg.key}
-                              style={[
-                                styles.stackedSegment,
-                                {
-                                  flex: seg.count,
-                                  backgroundColor: seg.color,
-                                },
-                              ]}
-                            />
-                          ))
-                      : null}
-                  </View>
-
-                  <View style={styles.legendWrap}>
-                    {statusSegments.map((seg) => (
-                      <View key={seg.key} style={styles.legendItem}>
-                        <View
-                          style={[styles.legendDot, { backgroundColor: seg.color }]}
-                        />
-                        <AppText
-                          variant="microCaption"
-                          tone="secondary"
-                          style={styles.tabular}>
-                          {seg.label} {seg.percent}%
-                        </AppText>
-                      </View>
-                    ))}
-                  </View>
-                </View>
-
-                {/* Created-vs-completed bar chart */}
-                <View
-                  testID={`${testID}-daily-chart`}
-                  style={[
-                    styles.card,
-                    { backgroundColor: colors.bgSurface, borderColor: colors.borderSubtle },
-                  ]}>
-                  <View style={styles.cardHeaderRow}>
-                    <AppText variant="headingSmall" tone="primary" style={styles.flexText}>
-                      {copy.insights.seriesHeading} {days} {copy.common.daysUnit}
-                    </AppText>
-                    <AppText variant="microCaption" tone="muted" style={styles.tabular}>
-                      {copy.insights.maxLabel} {maxDailyValue}
-                    </AppText>
-                  </View>
-
-                  <View style={styles.legendWrap}>
-                    <View style={styles.legendItem}>
-                      <View style={[styles.legendDot, { backgroundColor: colors.brandCyan }]} />
-                      <AppText variant="microCaption" tone="secondary">
-                        {copy.insights.legendCreated}
+        <SwipeNavigator
+          index={activeTab === 'progress' ? 0 : 1}
+          count={2}
+          onIndexChange={(nextIndex) => setActiveTab(nextIndex === 0 ? 'progress' : 'activity')}
+          style={styles.swipeArea}
+          testID={`${testID}-swipe-area`}>
+          {activeTab === 'progress' ? (
+            <View style={styles.sectionGap}>
+              {/* Range chips */}
+              <View style={styles.chipRow}>
+                {PROGRESS_RANGE_OPTIONS.map((option) => {
+                  const selected = days === option;
+                  return (
+                    <Pressable
+                      key={option}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected }}
+                      onPress={() => setDays(option)}
+                      testID={`${testID}-range-${option}`}
+                      style={[
+                        styles.rangeChip,
+                        {
+                          backgroundColor: selected
+                            ? colors.brandPrimarySubtle
+                            : colors.bgSurface,
+                          borderColor: selected
+                            ? colors.brandPrimary
+                            : colors.borderSubtle,
+                        },
+                      ]}>
+                      <AppText
+                        variant="labelSmall"
+                        color={selected ? colors.brandPrimary : colors.textSecondary}
+                        style={styles.tabular}>
+                        {option} {copy.common.daysUnit}
                       </AppText>
-                    </View>
-                    <View style={styles.legendItem}>
-                      <View style={[styles.legendDot, { backgroundColor: colors.statusDone }]} />
-                      <AppText variant="microCaption" tone="secondary">
+                    </Pressable>
+                  );
+                })}
+              </View>
+
+              {progressQuery.isLoading ? (
+                <View style={styles.centeredState}>
+                  <ActivityIndicator color={colors.brandPrimary} />
+                  <AppText variant="bodySmall" tone="muted">
+                    {copy.insights.loadingProgress}
+                  </AppText>
+                </View>
+              ) : progress ? (
+                <>
+                  {/* 4 KPI Cards */}
+                  <View style={styles.kpiGrid}>
+                    <View
+                      testID={`${testID}-kpi-done`}
+                      style={[
+                        styles.kpiCard,
+                        { backgroundColor: colors.bgSurface, borderColor: colors.borderSubtle },
+                      ]}>
+                      <AppText variant="microCaption" tone="muted">
                         {copy.insights.kpiDone}
                       </AppText>
+                      <AppText
+                        variant="displayMedium"
+                        color={colors.successFg}
+                        selectable
+                        style={styles.tabular}>
+                        {progress.completionRatePercent}%
+                      </AppText>
+                      <AppText variant="microCaption" tone="secondary" style={styles.tabular}>
+                        {progress.doneTasks}/{progress.totalTasks} {copy.common.cardsUnit}
+                      </AppText>
                     </View>
-                    {totalGitAutoMoves > 0 ? (
-                      <Badge
-                        label={copy.insights.gitAutoMoves(totalGitAutoMoves)}
-                        tone="violet"
-                        size="sm"
-                      />
-                    ) : null}
+
+                    <View
+                      testID={`${testID}-kpi-in-progress`}
+                      style={[
+                        styles.kpiCard,
+                        { backgroundColor: colors.bgSurface, borderColor: colors.borderSubtle },
+                      ]}>
+                      <AppText variant="microCaption" tone="muted">
+                        {copy.insights.kpiInProgress}
+                      </AppText>
+                      <AppText
+                        variant="displayMedium"
+                        color={colors.infoFg}
+                        selectable
+                        style={styles.tabular}>
+                        {progress.inProgressTasks + progress.inReviewTasks}
+                      </AppText>
+                      <AppText variant="microCaption" tone="secondary" style={styles.tabular}>
+                        {progress.inProgressTasks} {copy.insights.doingUnit} {progress.inReviewTasks} {copy.insights.reviewUnit}
+                      </AppText>
+                    </View>
+
+                    <View
+                      testID={`${testID}-kpi-todo`}
+                      style={[
+                        styles.kpiCard,
+                        { backgroundColor: colors.bgSurface, borderColor: colors.borderSubtle },
+                      ]}>
+                      <AppText variant="microCaption" tone="muted">
+                        {copy.insights.kpiTodo}
+                      </AppText>
+                      <AppText
+                        variant="displayMedium"
+                        color={colors.statusTodo}
+                        selectable
+                        style={styles.tabular}>
+                        {progress.todoTasks}
+                      </AppText>
+                      <AppText variant="microCaption" tone="secondary" style={styles.tabular}>
+                        {progress.pendingTasks} {copy.insights.openUnit}
+                      </AppText>
+                    </View>
+
+                    <View
+                      testID={`${testID}-kpi-attention`}
+                      style={[
+                        styles.kpiCard,
+                        { backgroundColor: colors.bgSurface, borderColor: colors.borderSubtle },
+                      ]}>
+                      <AppText variant="microCaption" tone="muted">
+                        {copy.insights.kpiAttention}
+                      </AppText>
+                      <AppText
+                        variant="displayMedium"
+                        color={progress.overdueTasks > 0 ? colors.dangerFg : colors.warningFg}
+                        selectable
+                        style={styles.tabular}>
+                        {progress.overdueTasks + progress.unassignedTasks}
+                      </AppText>
+                      <AppText variant="microCaption" tone="secondary" style={styles.tabular}>
+                        {progress.overdueTasks} {copy.insights.overdueUnit} {progress.unassignedTasks} {copy.insights.unassignedUnit}
+                      </AppText>
+                    </View>
                   </View>
 
-                  {series.length === 0 ? (
-                    <AppText variant="bodySmall" tone="muted">
-                      {copy.insights.seriesEmpty}
-                    </AppText>
-                  ) : (
-                    <ScrollView
-                      ref={chartRef}
-                      horizontal
-                      // Newest days sit at the right edge: open the chart there.
-                      onContentSizeChange={() => chartRef.current?.scrollToEnd({ animated: false })}
-                      showsHorizontalScrollIndicator={false}
-                      contentContainerStyle={styles.chartScroll}>
-                      {series.map((point) => {
-                        const createdHeight =
-                          point.createdCount > 0
-                            ? Math.max(4, Math.round((point.createdCount / maxDailyValue) * BAR_CHART_HEIGHT))
-                            : 0;
-                        const completedHeight =
-                          point.completedCount > 0
-                            ? Math.max(4, Math.round((point.completedCount / maxDailyValue) * BAR_CHART_HEIGHT))
-                            : 0;
-                        return (
-                          <View
-                            key={point.date}
-                            accessibilityLabel={copy.insights.dayAccessibilityLabel(formatShortDay(point.date), point.createdCount, point.completedCount)}
-                            style={styles.barGroup}>
-                            <View
-                              style={[
-                                styles.barTrack,
-                                {
-                                  height: BAR_CHART_HEIGHT,
-                                  borderBottomColor: colors.borderStrong,
-                                },
-                              ]}>
-                              <View
-                                style={[
-                                  styles.bar,
-                                  {
-                                    height: createdHeight,
-                                    backgroundColor: colors.brandCyan,
-                                  },
-                                ]}
-                              />
-                              <View
-                                style={[
-                                  styles.bar,
-                                  {
-                                    height: completedHeight,
-                                    backgroundColor: colors.statusDone,
-                                  },
-                                ]}
-                              />
-                            </View>
-                            <AppText
-                              variant="microCaption"
-                              tone="muted"
-                              numberOfLines={1}
-                              style={styles.tabular}>
-                              {formatShortDay(point.date)}
-                            </AppText>
-                          </View>
-                        );
-                      })}
-                    </ScrollView>
-                  )}
-                </View>
-
-                {/* Priority breakdown */}
-                {progress.priorities.length > 0 ? (
+                  {/* Stacked status bar */}
                   <View
+                    testID={`${testID}-status-bar`}
                     style={[
                       styles.card,
                       { backgroundColor: colors.bgSurface, borderColor: colors.borderSubtle },
                     ]}>
                     <AppText variant="headingSmall" tone="primary">
-                      {copy.insights.priorityHeading}
+                      {copy.insights.statusHeading}
                     </AppText>
-                    <View style={styles.breakdownList}>
-                      {progress.priorities.map((metric) => (
-                        <View key={metric.priority} style={styles.breakdownRow}>
-                          <Badge
-                            label={formatPriorityLabel(metric.priority, copy)}
-                            tone={priorityTone(metric.priority)}
-                            size="sm"
+
+                    <View
+                      style={[
+                        styles.stackedTrack,
+                        { backgroundColor: colors.bgSurfaceInteractive },
+                      ]}>
+                      {totalForBar > 0
+                        ? statusSegments
+                            .filter((seg) => seg.count > 0)
+                            .map((seg) => (
+                              <View
+                                key={seg.key}
+                                style={[
+                                  styles.stackedSegment,
+                                  {
+                                    flex: seg.count,
+                                    backgroundColor: seg.color,
+                                  },
+                                ]}
+                              />
+                            ))
+                        : null}
+                    </View>
+
+                    <View style={styles.legendWrap}>
+                      {statusSegments.map((seg) => (
+                        <View key={seg.key} style={styles.legendItem}>
+                          <View
+                            style={[styles.legendDot, { backgroundColor: seg.color }]}
                           />
                           <AppText
-                            variant="bodySmall"
+                            variant="microCaption"
                             tone="secondary"
                             style={styles.tabular}>
-                            {metric.doneCount}/{metric.totalCount} {copy.insights.doneUnit} {metric.pendingCount} {copy.insights.openShortUnit}
+                            {seg.label} {seg.percent}%
                           </AppText>
                         </View>
                       ))}
                     </View>
                   </View>
-                ) : null}
-              </>
-            ) : null}
-          </View>
-        ) : (
-          <View style={styles.sectionGap}>
-            {activityQuery.isLoading ? (
-              <View style={styles.centeredState}>
-                <ActivityIndicator color={colors.brandPrimary} />
-                <AppText variant="bodySmall" tone="muted">
-                  {copy.insights.loadingActivity}
-                </AppText>
-              </View>
-            ) : activityItems.length === 0 ? (
-              <View
-                style={[
-                  styles.emptyCard,
-                  { backgroundColor: colors.bgSurface, borderColor: colors.borderSubtle },
-                ]}>
-                <Icon name="Clock" size={28} color={colors.textMuted} />
-                <AppText variant="bodyMedium" tone="muted">
-                  {copy.insights.activityEmpty}
-                </AppText>
-              </View>
-            ) : (
-              <View
-                testID={`${testID}-activity-list`}
-                style={[
-                  styles.activityCard,
-                  { backgroundColor: colors.bgSurface, borderColor: colors.borderSubtle },
-                ]}>
-                {activityItems.map((item, idx) => {
-                  const isLast = idx === activityItems.length - 1;
-                  return (
-                    <View
-                      key={item.id}
-                      style={[
-                        styles.activityRow,
-                        !isLast
-                          ? {
-                              borderBottomWidth: StyleSheet.hairlineWidth,
-                              borderBottomColor: colors.borderSubtle,
-                            }
-                          : null,
-                      ]}>
-                      <View
-                        style={[
-                          styles.activityDot,
-                          { backgroundColor: colors.brandPrimary },
-                        ]}
-                      />
-                      <View style={styles.activityBody}>
-                        <AppText variant="bodySmall" tone="primary">
-                          {formatActivityAction(item, copy)}
+
+                  {/* Created-vs-completed bar chart */}
+                  <View
+                    testID={`${testID}-daily-chart`}
+                    style={[
+                      styles.card,
+                      { backgroundColor: colors.bgSurface, borderColor: colors.borderSubtle },
+                    ]}>
+                    <View style={styles.cardHeaderRow}>
+                      <AppText variant="headingSmall" tone="primary" style={styles.flexText}>
+                        {copy.insights.seriesHeading} {days} {copy.common.daysUnit}
+                      </AppText>
+                      <AppText variant="microCaption" tone="muted" style={styles.tabular}>
+                        {copy.insights.maxLabel} {maxDailyValue}
+                      </AppText>
+                    </View>
+
+                    <View style={styles.legendWrap}>
+                      <View style={styles.legendItem}>
+                        <View style={[styles.legendDot, { backgroundColor: colors.brandCyan }]} />
+                        <AppText variant="microCaption" tone="secondary">
+                          {copy.insights.legendCreated}
                         </AppText>
-                        {item.changedFields.length > 0 ? (
-                          <AppText variant="microCaption" tone="muted">
-                            {copy.insights.changedFields} {formatChangedFields(item.changedFields, t)}
-                          </AppText>
-                        ) : null}
-                        <View style={styles.activityMeta}>
-                          <AppText variant="microCaption" tone="muted">
-                            {formatElapsedTime(item.createdAt, locale)}
-                          </AppText>
-                          {item.cause ? (
-                            <Badge label={item.cause} tone="neutral" size="sm" />
-                          ) : null}
-                        </View>
+                      </View>
+                      <View style={styles.legendItem}>
+                        <View style={[styles.legendDot, { backgroundColor: colors.statusDone }]} />
+                        <AppText variant="microCaption" tone="secondary">
+                          {copy.insights.kpiDone}
+                        </AppText>
+                      </View>
+                      {totalGitAutoMoves > 0 ? (
+                        <Badge
+                          label={copy.insights.gitAutoMoves(totalGitAutoMoves)}
+                          tone="violet"
+                          size="sm"
+                        />
+                      ) : null}
+                    </View>
+
+                    {series.length === 0 ? (
+                      <AppText variant="bodySmall" tone="muted">
+                        {copy.insights.seriesEmpty}
+                      </AppText>
+                    ) : (
+                      <ScrollView
+                        ref={chartRef}
+                        horizontal
+                        // Newest days sit at the right edge: open the chart there.
+                        onContentSizeChange={() => chartRef.current?.scrollToEnd({ animated: false })}
+                        showsHorizontalScrollIndicator={false}
+                        contentContainerStyle={styles.chartScroll}>
+                        {series.map((point) => {
+                          const createdHeight =
+                            point.createdCount > 0
+                              ? Math.max(4, Math.round((point.createdCount / maxDailyValue) * BAR_CHART_HEIGHT))
+                              : 0;
+                          const completedHeight =
+                            point.completedCount > 0
+                              ? Math.max(4, Math.round((point.completedCount / maxDailyValue) * BAR_CHART_HEIGHT))
+                              : 0;
+                          return (
+                            <View
+                              key={point.date}
+                              accessibilityLabel={copy.insights.dayAccessibilityLabel(formatShortDay(point.date), point.createdCount, point.completedCount)}
+                              style={styles.barGroup}>
+                              <View
+                                style={[
+                                  styles.barTrack,
+                                  {
+                                    height: BAR_CHART_HEIGHT,
+                                    borderBottomColor: colors.borderStrong,
+                                  },
+                                ]}>
+                                <View
+                                  style={[
+                                    styles.bar,
+                                    {
+                                      height: createdHeight,
+                                      backgroundColor: colors.brandCyan,
+                                    },
+                                  ]}
+                                />
+                                <View
+                                  style={[
+                                    styles.bar,
+                                    {
+                                      height: completedHeight,
+                                      backgroundColor: colors.statusDone,
+                                    },
+                                  ]}
+                                />
+                              </View>
+                              <AppText
+                                variant="microCaption"
+                                tone="muted"
+                                numberOfLines={1}
+                                style={styles.tabular}>
+                                {formatShortDay(point.date)}
+                              </AppText>
+                            </View>
+                          );
+                        })}
+                      </ScrollView>
+                    )}
+                  </View>
+
+                  {/* Priority breakdown */}
+                  {progress.priorities.length > 0 ? (
+                    <View
+                      style={[
+                        styles.card,
+                        { backgroundColor: colors.bgSurface, borderColor: colors.borderSubtle },
+                      ]}>
+                      <AppText variant="headingSmall" tone="primary">
+                        {copy.insights.priorityHeading}
+                      </AppText>
+                      <View style={styles.breakdownList}>
+                        {progress.priorities.map((metric) => (
+                          <View key={metric.priority} style={styles.breakdownRow}>
+                            <Badge
+                              label={formatPriorityLabel(metric.priority, copy)}
+                              tone={priorityTone(metric.priority)}
+                              size="sm"
+                            />
+                            <AppText
+                              variant="bodySmall"
+                              tone="secondary"
+                              style={styles.tabular}>
+                              {metric.doneCount}/{metric.totalCount} {copy.insights.doneUnit} {metric.pendingCount} {copy.insights.openShortUnit}
+                            </AppText>
+                          </View>
+                        ))}
                       </View>
                     </View>
-                  );
-                })}
-              </View>
-            )}
+                  ) : null}
+                </>
+              ) : null}
+            </View>
+          ) : (
+            <View style={styles.sectionGap}>
+              {activityQuery.isLoading ? (
+                <View style={styles.centeredState}>
+                  <ActivityIndicator color={colors.brandPrimary} />
+                  <AppText variant="bodySmall" tone="muted">
+                    {copy.insights.loadingActivity}
+                  </AppText>
+                </View>
+              ) : activityItems.length === 0 ? (
+                <View
+                  style={[
+                    styles.emptyCard,
+                    { backgroundColor: colors.bgSurface, borderColor: colors.borderSubtle },
+                  ]}>
+                  <Icon name="Clock" size={28} color={colors.textMuted} />
+                  <AppText variant="bodyMedium" tone="muted">
+                    {copy.insights.activityEmpty}
+                  </AppText>
+                </View>
+              ) : (
+                <View
+                  testID={`${testID}-activity-list`}
+                  style={[
+                    styles.activityCard,
+                    { backgroundColor: colors.bgSurface, borderColor: colors.borderSubtle },
+                  ]}>
+                  {activityItems.map((item, idx) => {
+                    const isLast = idx === activityItems.length - 1;
+                    return (
+                      <View
+                        key={item.id}
+                        style={[
+                          styles.activityRow,
+                          !isLast
+                            ? {
+                                borderBottomWidth: StyleSheet.hairlineWidth,
+                                borderBottomColor: colors.borderSubtle,
+                              }
+                            : null,
+                        ]}>
+                        <View
+                          style={[
+                            styles.activityDot,
+                            { backgroundColor: colors.brandPrimary },
+                          ]}
+                        />
+                        <View style={styles.activityBody}>
+                          <AppText variant="bodySmall" tone="primary">
+                            {formatActivityAction(item, copy)}
+                          </AppText>
+                          {item.changedFields.length > 0 ? (
+                            <AppText variant="microCaption" tone="muted">
+                              {copy.insights.changedFields} {formatChangedFields(item.changedFields, t)}
+                            </AppText>
+                          ) : null}
+                          <View style={styles.activityMeta}>
+                            <AppText variant="microCaption" tone="muted">
+                              {formatElapsedTime(item.createdAt, locale)}
+                            </AppText>
+                            {item.cause ? (
+                              <Badge label={item.cause} tone="neutral" size="sm" />
+                            ) : null}
+                          </View>
+                        </View>
+                      </View>
+                    );
+                  })}
+                </View>
+              )}
 
-            {activityQuery.hasNextPage ? (
-              <Button
-                variant="secondary"
-                size="md"
-                fullWidth
-                label={copy.insights.loadMore}
-                loading={activityQuery.isFetchingNextPage}
-                onPress={() => void activityQuery.fetchNextPage()}
-                testID={`${testID}-activity-load-more`}
-              />
-            ) : null}
-          </View>
-        )}
+              {activityQuery.hasNextPage ? (
+                <Button
+                  variant="secondary"
+                  size="md"
+                  fullWidth
+                  label={copy.insights.loadMore}
+                  loading={activityQuery.isFetchingNextPage}
+                  onPress={() => void activityQuery.fetchNextPage()}
+                  testID={`${testID}-activity-load-more`}
+                />
+              ) : null}
+            </View>
+          )}
+        </SwipeNavigator>
       </ScrollView>
     </View>
   );
@@ -756,7 +771,12 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
   },
+  swipeArea: {
+    flexBasis: 'auto',
+    flexShrink: 0,
+  },
   content: {
+    flexGrow: 1,
     paddingHorizontal: SPACING.lg,
     paddingTop: SPACING.sm,
     gap: SPACING.md,

@@ -1,10 +1,11 @@
 import type { TFunction } from 'i18next';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { ModalDialogShell } from '@/components/molecules';
 import { AppText, Avatar, Badge, Button, Icon } from '@/components/ui';
+import { Pressable } from '@/components/ui/pressable';
 import {
   COMPONENT_RADIUS,
   RADIUS,

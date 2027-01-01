@@ -1,9 +1,10 @@
 import * as Haptics from 'expo-haptics';
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import '@/i18n';
 import { AppText } from '@/components/ui';
+import { Pressable } from '@/components/ui/pressable';
 import type { AppLocale } from '@/i18n';
 import { useLocaleStore } from '@/stores/locale-store';
 import {

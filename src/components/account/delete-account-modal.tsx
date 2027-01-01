@@ -1,9 +1,10 @@
 import { useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { BottomSheetShell } from '@/components/molecules';
 import { AppText, Button, Icon, InputField } from '@/components/ui';
+import { Pressable } from '@/components/ui/pressable';
 import { useWorkspaceAccountCopy } from '@/i18n/workspace-account-copy';
 import { accountApi } from '@/lib/account-api';
 import { getErrorMessage } from '@/lib/error-messages';

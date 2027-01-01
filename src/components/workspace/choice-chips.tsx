@@ -1,6 +1,7 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/ui';
+import { Pressable } from '@/components/ui/pressable';
 import { RADIUS, SPACING, useDevFlowTheme } from '@/theme';
 
 export interface ChoiceOption<T extends string> {
